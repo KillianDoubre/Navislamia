@@ -16,6 +16,7 @@ using Utilities;
 
 using Navislamia.Network.Enums;
 using Navislamia.Network.Packets;
+using Navislamia.Network.Packets.Auth;
 using static Navislamia.Network.Packets.PacketExtension;
 
 using Notification;
@@ -95,10 +96,7 @@ namespace Navislamia.Network.Objects
                     {
                         NotificationService.WriteMarkup("[bold red]TS_AG_LOGIN_RESULT bears an invalid checksum![/]");
                         return;
-                    }
-
-                    if (msg.Result == 0)
-                        NetworkService.StartListener();
+                    }                  
                 }
             }
             catch (Exception ex)
