@@ -1,4 +1,4 @@
-﻿using Navislamia.Network.Objects;
+﻿using Navislamia.Network.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,6 +9,6 @@ namespace Navislamia.Network.Packets.Actions.Interfaces
 {
     public interface IGameActionService
     {
-        public int Execute(GameClient client, ISerializablePacket msg);
+        public int Execute(Client client, ISerializablePacket msg);
     }
 }
