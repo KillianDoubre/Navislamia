@@ -12,7 +12,7 @@ namespace Navislamia.Database.Repositories
 {
     public class StringRepository : IRepository
     {
-        const string query = "select [code],[name],[value] from dbo.StringResource";
+        const string query = "select [code],[name],[value] from dbo.StringResource with (nolock)";
 
         IDbConnection dbConnection;
 
@@ -26,7 +26,7 @@ namespace Navislamia.Database.Repositories
 
         public IEnumerable<T> GetData<T>() => (IEnumerable<T>)Data;
 
-        public async Task<IRepository> Init()
+        public async Task<IRepository> Load()
         {
             Data = await dbConnection.QueryAsync<StringResource>(query);
 
