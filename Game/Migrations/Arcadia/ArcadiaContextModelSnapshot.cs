@@ -36,8 +36,17 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("ChannelType")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Left")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Right")
                         .HasColumnType("integer");
@@ -58,10 +67,40 @@ namespace Navislamia.Game.Migrations.Arcadia
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("FileName")
                         .HasColumnType("text");
 
+                    b.Property<long?>("ItemEffectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("ItemEffectOrdinalId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("ModelEffectResourceEntityId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("SetId")
+                        .HasColumnType("bigint");
+
+                    b.Property<short?>("SetParts")
+                        .HasColumnType("smallint");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("ModelEffectResourceEntityId");
+
+                    b.HasIndex("ItemEffectId", "ItemEffectOrdinalId");
+
+                    b.HasIndex("SetId", "SetParts");
 
                     b.ToTable("EffectResources");
                 });
@@ -77,6 +116,12 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("LocalFlag")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("EnhanceType")
                         .HasColumnType("integer");
 
@@ -86,17 +131,24 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<short>("MaxEnhance")
                         .HasColumnType("smallint");
 
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<decimal[]>("Percentage")
-                        .HasMaxLength(20)
                         .HasPrecision(10, 3)
                         .HasColumnType("numeric[]");
 
-                    b.Property<int>("RequiredItemId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("RequiredItemId")
+                        .HasColumnType("bigint");
 
                     b.HasKey("Id", "LocalFlag");
 
-                    b.ToTable("EnhanceResources");
+                    b.HasIndex("RequiredItemId");
+
+                    b.ToTable("EnhanceResources", t =>
+                        {
+                            t.HasCheckConstraint("CK_EnhanceResourceEntity_Percentage_MaxSize20", "cardinality(\"Percentage\") <= 20");
+                        });
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Arcadia.ItemEffectResourceEntity", b =>
@@ -107,17 +159,26 @@ namespace Navislamia.Game.Migrations.Arcadia
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<long>("EffectId")
+                    b.Property<long>("OrdinalId")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("EffectLevel")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("EffectTrigger")
+                        .HasColumnType("integer");
+
                     b.Property<int>("EffectType")
                         .HasColumnType("integer");
 
-                    b.Property<long>("OrdinalId")
-                        .HasColumnType("bigint");
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("TooltipId")
                         .HasColumnType("bigint");
@@ -126,7 +187,9 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric[]");
 
-                    b.HasKey("Id");
+                    b.HasKey("Id", "OrdinalId");
+
+                    b.HasIndex("TooltipId");
 
                     b.ToTable("ItemEffectResources", t =>
                         {
@@ -146,11 +209,9 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .HasColumnType("integer");
 
                     b.Property<short[]>("BaseTypes")
-                        .HasMaxLength(4)
                         .HasColumnType("smallint[]");
 
                     b.Property<decimal[,]>("BaseValues")
-                        .HasMaxLength(8)
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric[]");
 
@@ -160,11 +221,17 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<short>("CoolTimeGroup")
                         .HasColumnType("smallint");
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<byte>("DecreaseType")
                         .HasColumnType("smallint");
 
-                    b.Property<int?>("EffectId")
-                        .HasColumnType("integer");
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("EffectId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("Endurance")
                         .HasColumnType("integer");
@@ -172,12 +239,10 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("Enhance")
                         .HasColumnType("integer");
 
-                    b.Property<long?[]>("EnhanceIds")
-                        .HasMaxLength(2)
+                    b.Property<long[]>("EnhanceIds")
                         .HasColumnType("bigint[]");
 
                     b.Property<decimal[,]>("EnhanceValues")
-                        .HasMaxLength(8)
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric[]");
 
@@ -214,15 +279,16 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("Material")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("NameId")
-                        .HasColumnType("integer");
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("NameId")
+                        .HasColumnType("bigint");
 
                     b.Property<short[]>("OptTypes")
-                        .HasMaxLength(4)
                         .HasColumnType("smallint[]");
 
                     b.Property<decimal[,]>("OptValues")
-                        .HasMaxLength(8)
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric[]");
 
@@ -242,20 +308,20 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<string>("ScriptText")
                         .HasColumnType("text");
 
-                    b.Property<int?>("SetId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("SetId")
+                        .HasColumnType("bigint");
 
-                    b.Property<int>("SetPartFlag")
-                        .HasColumnType("integer");
+                    b.Property<short>("SetPart")
+                        .HasColumnType("smallint");
 
-                    b.Property<int?>("SkillId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("SkillId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("SocketCount")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("StateId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("StateId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("StateLevel")
                         .HasColumnType("integer");
@@ -266,8 +332,8 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("SummonId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("SummonId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("TargetMaxLevel")
                         .HasColumnType("integer");
@@ -279,8 +345,8 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
-                    b.Property<int?>("TooltipId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("TooltipId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("UseMaxLevel")
                         .HasColumnType("integer");
@@ -297,7 +363,33 @@ namespace Navislamia.Game.Migrations.Arcadia
 
                     b.HasKey("Id");
 
-                    b.ToTable("ItemResources");
+                    b.HasIndex("EffectId")
+                        .IsUnique();
+
+                    b.HasIndex("NameId");
+
+                    b.HasIndex("SkillId");
+
+                    b.HasIndex("StateId");
+
+                    b.HasIndex("SummonId");
+
+                    b.HasIndex("TooltipId");
+
+                    b.ToTable("ItemResources", t =>
+                        {
+                            t.HasCheckConstraint("CK_ItemResourceEntity_BaseTypes_MaxSize4", "cardinality(\"BaseTypes\") <= 4");
+
+                            t.HasCheckConstraint("CK_ItemResourceEntity_BaseValues_MaxSize8", "cardinality(\"BaseValues\") <= 8");
+
+                            t.HasCheckConstraint("CK_ItemResourceEntity_EnhanceIds_MaxSize2", "cardinality(\"EnhanceIds\") <= 2");
+
+                            t.HasCheckConstraint("CK_ItemResourceEntity_EnhanceValues_MaxSize8", "cardinality(\"EnhanceValues\") <= 8");
+
+                            t.HasCheckConstraint("CK_ItemResourceEntity_OptTypes_MaxSize4", "cardinality(\"OptTypes\") <= 4");
+
+                            t.HasCheckConstraint("CK_ItemResourceEntity_OptValues_MaxSize8", "cardinality(\"OptValues\") <= 8");
+                        });
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Arcadia.LevelResourceEntity", b =>
@@ -316,47 +408,111 @@ namespace Navislamia.Game.Migrations.Arcadia
 
                     b.HasKey("Level");
 
-                    b.ToTable("LevelResources");
+                    b.ToTable("LevelResources", t =>
+                        {
+                            t.HasCheckConstraint("CK_LevelResourceEntity_JLvs_MaxSize4", "cardinality(\"JLvs\") <= 4");
+                        });
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.ModelEffectResourceEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?[]>("BoneEffectIds")
+                        .HasColumnType("bigint[]");
+
+                    b.Property<string[]>("BoneNames")
+                        .HasColumnType("text[]");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("EffectFileId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("EffectPosition")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("LoopEffect")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EffectFileId")
+                        .IsUnique();
+
+                    b.ToTable("ModelEffectResources");
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Arcadia.SetItemEffectResourceEntity", b =>
                 {
-                    b.Property<int>("SetId")
-                        .HasColumnType("integer");
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
 
-                    b.Property<short>("SetParts")
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<short>("Parts")
                         .HasColumnType("smallint");
 
                     b.Property<short[]>("BaseTypes")
-                        .HasMaxLength(2)
                         .HasColumnType("smallint[]");
 
                     b.Property<decimal[,]>("BaseValues")
-                        .HasMaxLength(8)
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric[]");
 
-                    b.Property<int>("EffectId")
-                        .HasColumnType("integer");
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("EffectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<short[]>("OptTypes")
-                        .HasMaxLength(2)
                         .HasColumnType("smallint[]");
 
                     b.Property<decimal[,]>("OptValues")
-                        .HasMaxLength(8)
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric[]");
 
-                    b.Property<int>("TextId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("TextId")
+                        .HasColumnType("bigint");
 
-                    b.Property<int>("TooltipId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("TooltipId")
+                        .HasColumnType("bigint");
 
-                    b.HasKey("SetId", "SetParts");
+                    b.HasKey("Id", "Parts");
 
-                    b.ToTable("SetItemEffectResources");
+                    b.HasIndex("TextId");
+
+                    b.HasIndex("TooltipId");
+
+                    b.ToTable("SetItemEffectResources", t =>
+                        {
+                            t.HasCheckConstraint("CK_SetItemEffectResourceEntity_BaseTypes_MaxSize4", "cardinality(\"BaseTypes\") <= 4");
+
+                            t.HasCheckConstraint("CK_SetItemEffectResourceEntity_BaseValues_MaxSize8", "cardinality(\"BaseValues\") <= 8");
+
+                            t.HasCheckConstraint("CK_SetItemEffectResourceEntity_OptTypes_MaxSize4", "cardinality(\"OptTypes\") <= 4");
+
+                            t.HasCheckConstraint("CK_SetItemEffectResourceEntity_OptValues_MaxSize8", "cardinality(\"OptValues\") <= 8");
+                        });
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Arcadia.SkillResourceEntity", b =>
@@ -445,6 +601,9 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("CriticalBonus")
                         .HasColumnType("integer");
 
@@ -479,8 +638,11 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
-                    b.Property<int>("DescriptionId")
-                        .HasColumnType("integer");
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("DescriptionId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("EffectType")
                         .HasColumnType("integer");
@@ -512,8 +674,8 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<string>("IconFileName")
                         .HasColumnType("text");
 
-                    b.Property<int>("IconId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("IconId")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("IsCorpse")
                         .HasColumnType("boolean");
@@ -535,6 +697,9 @@ namespace Navislamia.Game.Migrations.Arcadia
 
                     b.Property<int>("IsValid")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<short>("Percentage")
                         .HasColumnType("smallint");
@@ -562,26 +727,23 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("RequiredHp")
                         .HasColumnType("integer");
 
+                    b.Property<int>("RequiredLevel")
+                        .HasColumnType("integer");
+
                     b.Property<int>("RequiredMp")
                         .HasColumnType("integer");
 
-                    b.Property<int>("RequiredStateId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("RequiredStateId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("RequiredTarget")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("RequriedLevel")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("SkillEnchantLinkId")
                         .HasColumnType("integer");
 
                     b.Property<string>("SkillLvupLimit")
                         .HasColumnType("text");
 
-                    b.Property<int>("StateId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("StateId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("StateLevelBase")
                         .HasColumnType("integer");
@@ -606,17 +768,23 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
+                    b.Property<long?>("SummonId")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("Target")
                         .HasColumnType("integer");
 
-                    b.Property<int>("TextId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("TextId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("ToggleGroup")
                         .HasColumnType("integer");
 
-                    b.Property<int>("TooltipId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("TooltipId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("UpgradeIntoSkillId")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("UseOnCharacter")
                         .HasColumnType("boolean");
@@ -703,13 +871,30 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .HasColumnType("integer");
 
                     b.Property<decimal[]>("Values")
-                        .HasMaxLength(19)
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric[]");
 
                     b.HasKey("Id");
 
-                    b.ToTable("SkillResources");
+                    b.HasIndex("DescriptionId");
+
+                    b.HasIndex("RequiredStateId");
+
+                    b.HasIndex("StateId");
+
+                    b.HasIndex("SummonId");
+
+                    b.HasIndex("TextId");
+
+                    b.HasIndex("TooltipId");
+
+                    b.HasIndex("UpgradeIntoSkillId")
+                        .IsUnique();
+
+                    b.ToTable("SkillResources", t =>
+                        {
+                            t.HasCheckConstraint("CK_SkillResourceEntity_Values_MaxSize20", "cardinality(\"Values\") <= 20");
+                        });
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Arcadia.StatResourceEntity", b =>
@@ -723,6 +908,12 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("Agility")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Dexterity")
                         .HasColumnType("integer");
 
@@ -731,6 +922,9 @@ namespace Navislamia.Game.Migrations.Arcadia
 
                     b.Property<int>("Luck")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Strength")
                         .HasColumnType("integer");
@@ -771,14 +965,11 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("BaseEffect")
                         .HasColumnType("integer");
 
-                    b.Property<int>("CastFxId")
-                        .HasColumnType("integer");
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("CastFxPosId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("CastSkillId")
-                        .HasColumnType("integer");
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int[]>("DuplicateGroup")
                         .HasMaxLength(3)
@@ -793,32 +984,26 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("FireInterval")
                         .HasColumnType("integer");
 
-                    b.Property<int>("FxId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("HitFxId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("HitFxPosId")
-                        .HasColumnType("integer");
+                    b.Property<long>("FxId")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("IconFileName")
                         .HasColumnType("text");
 
-                    b.Property<int>("IconId")
-                        .HasColumnType("integer");
+                    b.Property<long>("IconId")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("IsHarmful")
                         .HasColumnType("boolean");
 
-                    b.Property<int>("PosId")
-                        .HasColumnType("integer");
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("PosId")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("ReiterationCount")
                         .HasColumnType("text");
-
-                    b.Property<int>("SpecialOutputFxDelay")
-                        .HasColumnType("integer");
 
                     b.Property<int>("SpecialOutputFxId")
                         .HasColumnType("integer");
@@ -829,23 +1014,17 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("SpecialOutputTimingId")
                         .HasColumnType("integer");
 
-                    b.Property<int>("StateFxId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("StateFxPosId")
-                        .HasColumnType("integer");
-
                     b.Property<int>("StateGroup")
                         .HasColumnType("integer");
 
                     b.Property<short>("StateTimeType")
                         .HasColumnType("smallint");
 
-                    b.Property<int>("TextId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("TextId")
+                        .HasColumnType("bigint");
 
-                    b.Property<int>("TooltipId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("TooltipId")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("UseOnCharacter")
                         .HasColumnType("boolean");
@@ -857,13 +1036,19 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .HasColumnType("boolean");
 
                     b.Property<decimal[]>("Values")
-                        .HasMaxLength(20)
                         .HasPrecision(13, 3)
                         .HasColumnType("numeric[]");
 
                     b.HasKey("Id");
 
-                    b.ToTable("StateResources");
+                    b.HasIndex("TextId");
+
+                    b.HasIndex("TooltipId");
+
+                    b.ToTable("StateResources", t =>
+                        {
+                            t.HasCheckConstraint("CK_StateResourceEntity_Values_MaxSize20", "cardinality(\"Values\") <= 20");
+                        });
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Arcadia.StringResourceEntity", b =>
@@ -873,6 +1058,15 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .HasColumnType("bigint");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Name")
                         .HasColumnType("text");
@@ -903,11 +1097,17 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int[]>("CameraPosition")
                         .HasColumnType("integer[]");
 
-                    b.Property<int>("CardId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("CardId")
+                        .HasColumnType("bigint");
 
-                    b.Property<int>("EvolveIntoSummonId")
-                        .HasColumnType("integer");
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("EvolveTargetId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("EvolveType")
                         .HasColumnType("integer");
@@ -915,8 +1115,8 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<string>("FaceFileName")
                         .HasColumnType("text");
 
-                    b.Property<int>("FaceId")
-                        .HasColumnType("integer");
+                    b.Property<long>("FaceId")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("IllustFileName")
                         .HasColumnType("text");
@@ -930,17 +1130,20 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("Material")
                         .HasColumnType("integer");
 
-                    b.Property<string>("Model")
+                    b.Property<long?>("ModelId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ModelName")
                         .HasColumnType("text");
 
-                    b.Property<int>("ModelId")
-                        .HasColumnType("integer");
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("MotionFileId")
-                        .HasColumnType("integer");
+                    b.Property<long>("MotionFileId")
+                        .HasColumnType("bigint");
 
-                    b.Property<int>("NameId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("NameId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("RidingMotionType")
                         .HasColumnType("integer");
@@ -955,18 +1158,12 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
-                    b.Property<string>("ScriptText")
-                        .HasColumnType("text");
-
                     b.Property<decimal>("Size")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
-                    b.Property<int[]>("SkillIds")
-                        .HasColumnType("integer[]");
-
-                    b.Property<int[]>("SkillTextIds")
-                        .HasColumnType("integer[]");
+                    b.Property<long?[]>("SkillIds")
+                        .HasColumnType("bigint[]");
 
                     b.Property<int>("SlantType")
                         .HasColumnType("integer");
@@ -977,8 +1174,11 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("StandardWalkSpeed")
                         .HasColumnType("integer");
 
-                    b.Property<int>("StatId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("StatId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("StringResourceEntityId")
+                        .HasColumnType("bigint");
 
                     b.Property<decimal>("TargetFxSize")
                         .HasPrecision(10, 2)
@@ -988,8 +1188,8 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric[]");
 
-                    b.Property<int>("TextFeatureId")
-                        .HasColumnType("integer");
+                    b.Property<long>("TextFeatureId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("TextureGroup")
                         .HasColumnType("integer");
@@ -1005,7 +1205,23 @@ namespace Navislamia.Game.Migrations.Arcadia
 
                     b.HasKey("Id");
 
-                    b.ToTable("SummonResources");
+                    b.HasIndex("CardId");
+
+                    b.HasIndex("EvolveTargetId")
+                        .IsUnique();
+
+                    b.HasIndex("ModelId");
+
+                    b.HasIndex("NameId");
+
+                    b.HasIndex("StatId");
+
+                    b.HasIndex("StringResourceEntityId");
+
+                    b.ToTable("SummonResources", t =>
+                        {
+                            t.HasCheckConstraint("CK_SummonResourceEntity_CameraPosition_MaxSize3", "cardinality(\"CameraPosition\") <= 3");
+                        });
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.GlobalVariableEntity", b =>
@@ -1016,6 +1232,15 @@ namespace Navislamia.Game.Migrations.Arcadia
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Name")
                         .HasColumnType("text");
 
@@ -1025,6 +1250,283 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.HasKey("Id");
 
                     b.ToTable("GlobalVariables");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.EffectResourceEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.Models.Arcadia.ModelEffectResourceEntity", null)
+                        .WithMany("BoneEffects")
+                        .HasForeignKey("ModelEffectResourceEntityId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.ItemEffectResourceEntity", "ItemEffect")
+                        .WithMany()
+                        .HasForeignKey("ItemEffectId", "ItemEffectOrdinalId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.SetItemEffectResourceEntity", "Set")
+                        .WithMany()
+                        .HasForeignKey("SetId", "SetParts");
+
+                    b.Navigation("ItemEffect");
+
+                    b.Navigation("Set");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.EnhanceResourceEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.Models.Arcadia.ItemResourceEntity", "RequiredItem")
+                        .WithMany("RequiredByEnhanceResources")
+                        .HasForeignKey("RequiredItemId");
+
+                    b.Navigation("RequiredItem");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.ItemEffectResourceEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", "Tooltip")
+                        .WithMany("ItemEffectToolTips")
+                        .HasForeignKey("TooltipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tooltip");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.ItemResourceEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.Models.Arcadia.EffectResourceEntity", "Effect")
+                        .WithOne("Item")
+                        .HasForeignKey("Navislamia.Game.Models.Arcadia.ItemResourceEntity", "EffectId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", "Name")
+                        .WithMany("ItemResourceNames")
+                        .HasForeignKey("NameId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.SkillResourceEntity", "Skill")
+                        .WithMany("Items")
+                        .HasForeignKey("SkillId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StateResourceEntity", "State")
+                        .WithMany("Items")
+                        .HasForeignKey("StateId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.SummonResourceEntity", "Summon")
+                        .WithMany("Items")
+                        .HasForeignKey("SummonId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", "Tooltip")
+                        .WithMany("ItemResourceTooltips")
+                        .HasForeignKey("TooltipId");
+
+                    b.Navigation("Effect");
+
+                    b.Navigation("Name");
+
+                    b.Navigation("Skill");
+
+                    b.Navigation("State");
+
+                    b.Navigation("Summon");
+
+                    b.Navigation("Tooltip");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.ModelEffectResourceEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.Models.Arcadia.EffectResourceEntity", "EffectFile")
+                        .WithOne("Model")
+                        .HasForeignKey("Navislamia.Game.Models.Arcadia.ModelEffectResourceEntity", "EffectFileId");
+
+                    b.Navigation("EffectFile");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.SetItemEffectResourceEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", "Text")
+                        .WithMany("SetTexts")
+                        .HasForeignKey("TextId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", "Tooltip")
+                        .WithMany("SetTooltips")
+                        .HasForeignKey("TooltipId");
+
+                    b.Navigation("Text");
+
+                    b.Navigation("Tooltip");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.SkillResourceEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", "Description")
+                        .WithMany("SkillDescriptions")
+                        .HasForeignKey("DescriptionId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StateResourceEntity", "RequiredState")
+                        .WithMany("RequiredBySkills")
+                        .HasForeignKey("RequiredStateId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StateResourceEntity", "State")
+                        .WithMany("Skills")
+                        .HasForeignKey("StateId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.SummonResourceEntity", "Summon")
+                        .WithMany("Skills")
+                        .HasForeignKey("SummonId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", "Text")
+                        .WithMany("SkillTexts")
+                        .HasForeignKey("TextId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", "Tooltip")
+                        .WithMany("SkillTooltips")
+                        .HasForeignKey("TooltipId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.SkillResourceEntity", "SkillUpgrade")
+                        .WithOne("Skill")
+                        .HasForeignKey("Navislamia.Game.Models.Arcadia.SkillResourceEntity", "UpgradeIntoSkillId");
+
+                    b.Navigation("Description");
+
+                    b.Navigation("RequiredState");
+
+                    b.Navigation("SkillUpgrade");
+
+                    b.Navigation("State");
+
+                    b.Navigation("Summon");
+
+                    b.Navigation("Text");
+
+                    b.Navigation("Tooltip");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.StateResourceEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", "Text")
+                        .WithMany("StateTexts")
+                        .HasForeignKey("TextId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", "Tooltip")
+                        .WithMany("StateTooltips")
+                        .HasForeignKey("TooltipId");
+
+                    b.Navigation("Text");
+
+                    b.Navigation("Tooltip");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.SummonResourceEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.Models.Arcadia.ItemResourceEntity", "Card")
+                        .WithMany("Cards")
+                        .HasForeignKey("CardId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.SummonResourceEntity", "EvolveTarget")
+                        .WithOne("EvolveSource")
+                        .HasForeignKey("Navislamia.Game.Models.Arcadia.SummonResourceEntity", "EvolveTargetId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.ModelEffectResourceEntity", "Model")
+                        .WithMany("SummonModels")
+                        .HasForeignKey("ModelId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", "Name")
+                        .WithMany("SummonNames")
+                        .HasForeignKey("NameId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StatResourceEntity", "Stat")
+                        .WithMany("Summons")
+                        .HasForeignKey("StatId");
+
+                    b.HasOne("Navislamia.Game.Models.Arcadia.StringResourceEntity", null)
+                        .WithMany("SummonSkillTexts")
+                        .HasForeignKey("StringResourceEntityId");
+
+                    b.Navigation("Card");
+
+                    b.Navigation("EvolveTarget");
+
+                    b.Navigation("Model");
+
+                    b.Navigation("Name");
+
+                    b.Navigation("Stat");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.EffectResourceEntity", b =>
+                {
+                    b.Navigation("Item");
+
+                    b.Navigation("Model");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.ItemResourceEntity", b =>
+                {
+                    b.Navigation("Cards");
+
+                    b.Navigation("RequiredByEnhanceResources");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.ModelEffectResourceEntity", b =>
+                {
+                    b.Navigation("BoneEffects");
+
+                    b.Navigation("SummonModels");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.SkillResourceEntity", b =>
+                {
+                    b.Navigation("Items");
+
+                    b.Navigation("Skill");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.StatResourceEntity", b =>
+                {
+                    b.Navigation("Summons");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.StateResourceEntity", b =>
+                {
+                    b.Navigation("Items");
+
+                    b.Navigation("RequiredBySkills");
+
+                    b.Navigation("Skills");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.StringResourceEntity", b =>
+                {
+                    b.Navigation("ItemEffectToolTips");
+
+                    b.Navigation("ItemResourceNames");
+
+                    b.Navigation("ItemResourceTooltips");
+
+                    b.Navigation("SetTexts");
+
+                    b.Navigation("SetTooltips");
+
+                    b.Navigation("SkillDescriptions");
+
+                    b.Navigation("SkillTexts");
+
+                    b.Navigation("SkillTooltips");
+
+                    b.Navigation("StateTexts");
+
+                    b.Navigation("StateTooltips");
+
+                    b.Navigation("SummonNames");
+
+                    b.Navigation("SummonSkillTexts");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.Models.Arcadia.SummonResourceEntity", b =>
+                {
+                    b.Navigation("EvolveSource");
+
+                    b.Navigation("Items");
+
+                    b.Navigation("Skills");
                 });
 #pragma warning restore 612, 618
         }
