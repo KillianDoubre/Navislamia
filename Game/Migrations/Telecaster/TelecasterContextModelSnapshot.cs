@@ -30,11 +30,20 @@ namespace Navislamia.Game.Migrations.Telecaster
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long>("LeadGuildId")
                         .HasColumnType("bigint");
 
                     b.Property<int>("MaxAllianceCount")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Name")
                         .HasColumnType("text");
@@ -44,7 +53,7 @@ namespace Navislamia.Game.Migrations.Telecaster
 
                     b.HasKey("Id");
 
-                    b.ToTable("Alliances");
+                    b.ToTable("Alliances", (string)null);
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Telecaster.AuctionEntity", b =>
@@ -57,6 +66,12 @@ namespace Navislamia.Game.Migrations.Telecaster
 
                     b.Property<long[]>("BiddersIds")
                         .HasColumnType("bigint[]");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("EndTime")
                         .HasColumnType("timestamp with time zone");
@@ -79,6 +94,9 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<long>("ItemId")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long>("RegistrationTax")
                         .HasColumnType("bigint");
 
@@ -97,7 +115,7 @@ namespace Navislamia.Game.Migrations.Telecaster
 
                     b.HasIndex("SellerId");
 
-                    b.ToTable("Auctions");
+                    b.ToTable("Auctions", (string)null);
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Telecaster.CharacterEntity", b =>
@@ -145,7 +163,7 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<int>("CurrentJob")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime>("DeletedOn")
+                    b.Property<DateTime?>("DeletedOn")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("DkCount")
@@ -163,7 +181,7 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<long>("Gold")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTime>("GuildBlockTime")
+                    b.Property<DateTime?>("GuildBlockTime")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long?>("GuildId")
@@ -215,10 +233,10 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<int>("LoginCount")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime>("LoginTime")
+                    b.Property<DateTime?>("LoginTime")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("LogoutTime")
+                    b.Property<DateTime?>("LogoutTime")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Lv")
@@ -234,13 +252,16 @@ namespace Navislamia.Game.Migrations.Telecaster
                         .HasMaxLength(5)
                         .HasColumnType("integer[]");
 
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Mp")
                         .HasColumnType("integer");
 
                     b.Property<int>("OtpValue")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime>("OtpVerifiedAt")
+                    b.Property<DateTime?>("OtpVerifiedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long?>("PartyId")
@@ -326,7 +347,7 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.HasIndex("SubSummonId")
                         .IsUnique();
 
-                    b.ToTable("Characters");
+                    b.ToTable("Characters", (string)null);
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Telecaster.DungeonEntity", b =>
@@ -340,11 +361,20 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<int>("BestRaidTime")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("LastDungeonRaidWrapUpTime")
                         .HasColumnType("integer");
 
                     b.Property<int>("LastDungeonSiegeFinishTime")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<long?>("OwnerGuildId")
                         .HasColumnType("bigint");
@@ -359,7 +389,7 @@ namespace Navislamia.Game.Migrations.Telecaster
 
                     b.HasIndex("RaidGuildId");
 
-                    b.ToTable("Dungeons");
+                    b.ToTable("Dungeons", (string)null);
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Telecaster.GuildEntity", b =>
@@ -394,6 +424,12 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<int>("Chaos")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("DonationPoint")
                         .HasColumnType("integer");
 
@@ -417,6 +453,9 @@ namespace Navislamia.Game.Migrations.Telecaster
 
                     b.Property<short>("MinRecruitLevel")
                         .HasColumnType("smallint");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Name")
                         .HasColumnType("text");
@@ -449,7 +488,7 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.HasIndex("DungeonId")
                         .IsUnique();
 
-                    b.ToTable("Guilds");
+                    b.ToTable("Guilds", (string)null);
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Telecaster.ItemEntity", b =>
@@ -472,7 +511,10 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<long?>("CharacterId")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTime?>("CreatedOn")
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("ElementalEffectAttackPoint")
@@ -514,6 +556,9 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<int>("Level")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long?>("RelatedAuctionId")
                         .HasColumnType("bigint");
 
@@ -527,9 +572,6 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<int?>("StorageId")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime?>("UpdateTime")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<int>("WearInfo")
                         .HasColumnType("integer");
 
@@ -539,7 +581,7 @@ namespace Navislamia.Game.Migrations.Telecaster
 
                     b.HasIndex("RelatedAuctionId");
 
-                    b.ToTable("Items");
+                    b.ToTable("Items", (string)null);
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Telecaster.ItemStorageEntity", b =>
@@ -553,11 +595,20 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<long>("CharacterId")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("ExpirationTime")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("ItemId")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("RelatedAuctionId")
                         .HasColumnType("bigint");
@@ -588,7 +639,7 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.HasIndex("RelatedItemId")
                         .IsUnique();
 
-                    b.ToTable("ItemStorages");
+                    b.ToTable("ItemStorages", (string)null);
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Telecaster.PartyEntity", b =>
@@ -599,11 +650,20 @@ namespace Navislamia.Game.Migrations.Telecaster
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long>("LeadPartyId")
                         .HasColumnType("bigint");
 
                     b.Property<long>("LeaderId")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Name")
                         .HasColumnType("text");
@@ -621,7 +681,7 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.HasIndex("LeaderId")
                         .IsUnique();
 
-                    b.ToTable("Parties");
+                    b.ToTable("Parties", (string)null);
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Telecaster.PetEntity", b =>
@@ -641,8 +701,17 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<int>("CoolTime")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long>("ItemId")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Name")
                         .HasColumnType("text");
@@ -658,7 +727,7 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.HasIndex("ItemId")
                         .IsUnique();
 
-                    b.ToTable("Pets");
+                    b.ToTable("Pets", (string)null);
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Telecaster.SummonEntity", b =>
@@ -677,6 +746,12 @@ namespace Navislamia.Game.Migrations.Telecaster
 
                     b.Property<long>("CharacterId")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("Exp")
                         .HasColumnType("bigint");
@@ -701,6 +776,9 @@ namespace Navislamia.Game.Migrations.Telecaster
 
                     b.Property<int>("MaxLevel")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Mp")
                         .HasColumnType("integer");
@@ -730,7 +808,7 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.HasIndex("CardItemId")
                         .IsUnique();
 
-                    b.ToTable("Summons");
+                    b.ToTable("Summons", (string)null);
                 });
 
             modelBuilder.Entity("Navislamia.Game.Models.Telecaster.AuctionEntity", b =>
