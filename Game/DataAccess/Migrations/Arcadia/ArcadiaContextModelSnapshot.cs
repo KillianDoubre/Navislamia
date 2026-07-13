@@ -22,7 +22,7 @@ namespace Navislamia.Game.Migrations.Arcadia
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Navislamia.Game.DataAccess.Contexts.BannedWordsResourceEntity", b =>
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Arcadia.BannedWordsResourceEntity", b =>
                 {
                     b.Property<long>("Id")
                         .HasColumnType("bigint");
@@ -493,6 +493,217 @@ namespace Navislamia.Game.Migrations.Arcadia
                         .IsUnique();
 
                     b.ToTable("ModelEffectResources");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Arcadia.NpcResourceEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Accuracy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AiScript")
+                        .HasColumnType("text");
+
+                    b.Property<int>("AttackPoint")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("AttackRange")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("AttackSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("AttackSpeedType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Attackable")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Avoid")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("BeginOfPeriod")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("BeltItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BodyId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BootsItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ChaseRange")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ClothesItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ContactScript")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Defence")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EarringItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EndOfPeriod")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Face")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FaceId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FaceX")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FaceY")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FaceZ")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GlovesItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HairId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HelmItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Hp")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsPeriodic")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("IsRoam")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LocalFlag")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MagicAccuracy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MagicAvoid")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MagicDefence")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MagicPoint")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MagicSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MantleItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ModelFile")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MotionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Mp")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NameId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NecklaceItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OffensiveType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RaceId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RegenTime")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Ring1ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Ring2ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RoamingId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RunSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SexualId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ShieldItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SpawnType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StandardRunSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StandardWalkSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StatId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TextId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TextureGroup")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WalkSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WeaponItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("X")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Y")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Z")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("NpcResources");
                 });
 
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Arcadia.SetItemEffectResourceEntity", b =>
