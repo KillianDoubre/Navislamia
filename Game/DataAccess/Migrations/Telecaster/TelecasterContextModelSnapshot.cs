@@ -154,8 +154,8 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<int>("ChatBlockTime")
                         .HasColumnType("integer");
 
-                    b.Property<string[]>("ClientInfo")
-                        .HasColumnType("text[]");
+                    b.Property<string>("ClientInfo")
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("timestamp with time zone");
