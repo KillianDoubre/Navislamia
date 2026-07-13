@@ -495,6 +495,278 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.ToTable("ModelEffectResources");
                 });
 
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Arcadia.MonsterResourceEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Ability")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Accuracy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Affiliation")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("AttackMotionSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("AttackPoint")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("AttackRange")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("AttackSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Avoid")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CameraX")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CameraY")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CameraZ")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ChaosDropPercentage")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ChaosMax")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ChaosMax2")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ChaosMin")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ChaosMin2")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ChaseRange")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatureTamingCode")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Defence")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DropTableLinkId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Exp")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Exp2")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FightType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FirstAttack")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GoldDropPercentage")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GoldMax")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GoldMax2")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GoldMin")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GoldMin2")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GroupFirstAttack")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Grp")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("HidesenseRange")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("Hp")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Jp")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Jp2")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LocalFlag")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LocationId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MagicAccuracy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MagicAvoid")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MagicDefence")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MagicPoint")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MagicSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MagicType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Material")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Model")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MonsterGradeIcon")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MonsterGroup")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MonsterSkillLinkId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MonsterType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MotionFileId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Mp")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NameId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Race")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RespawnGroup")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ResponseBattle")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ResponseCasting")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ResponseRace")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RunSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Scale")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<string>("ScriptOnDead")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Size")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("SlantType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SpeciesId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StandardRunSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StandardWalkSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StatId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TamingExpMod")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("TamingId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TamingPercentage")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
+                    b.Property<decimal>("TargetFxSize")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<decimal>("TargetX")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<decimal>("TargetY")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<decimal>("TargetZ")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("TextureGroup")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TransformLevel")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VisibleRange")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WalkSpeed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WalkType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WeaponType")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MonsterResources");
+                });
+
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Arcadia.NpcResourceEntity", b =>
                 {
                     b.Property<long>("Id")
