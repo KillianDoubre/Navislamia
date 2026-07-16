@@ -252,7 +252,11 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<short[]>("BaseTypes")
                         .HasColumnType("smallint[]");
 
-                    b.Property<decimal[,]>("BaseValues")
+                    b.Property<decimal[]>("BaseVar1")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric[]");
+
+                    b.Property<decimal[]>("BaseVar2")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric[]");
 
@@ -329,7 +333,11 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<short[]>("OptTypes")
                         .HasColumnType("smallint[]");
 
-                    b.Property<decimal[,]>("OptValues")
+                    b.Property<decimal[]>("OptVar1")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric[]");
+
+                    b.Property<decimal[]>("OptVar2")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric[]");
 
@@ -421,7 +429,9 @@ namespace Navislamia.Game.Migrations.Arcadia
                         {
                             t.HasCheckConstraint("CK_ItemResourceEntity_BaseTypes_MaxSize4", "cardinality(\"BaseTypes\") <= 4");
 
-                            t.HasCheckConstraint("CK_ItemResourceEntity_BaseValues_MaxSize8", "cardinality(\"BaseValues\") <= 8");
+                            t.HasCheckConstraint("CK_ItemResourceEntity_BaseVar1_MaxSize4", "cardinality(\"BaseVar1\") <= 4");
+
+                            t.HasCheckConstraint("CK_ItemResourceEntity_BaseVar2_MaxSize4", "cardinality(\"BaseVar2\") <= 4");
 
                             t.HasCheckConstraint("CK_ItemResourceEntity_EnhanceIds_MaxSize2", "cardinality(\"EnhanceIds\") <= 2");
 
@@ -429,8 +439,114 @@ namespace Navislamia.Game.Migrations.Arcadia
 
                             t.HasCheckConstraint("CK_ItemResourceEntity_OptTypes_MaxSize4", "cardinality(\"OptTypes\") <= 4");
 
-                            t.HasCheckConstraint("CK_ItemResourceEntity_OptValues_MaxSize8", "cardinality(\"OptValues\") <= 8");
+                            t.HasCheckConstraint("CK_ItemResourceEntity_OptVar1_MaxSize4", "cardinality(\"OptVar1\") <= 4");
+
+                            t.HasCheckConstraint("CK_ItemResourceEntity_OptVar2_MaxSize4", "cardinality(\"OptVar2\") <= 4");
                         });
+                });
+
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Arcadia.JobLevelBonusEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal[]>("Agility")
+                        .HasColumnType("numeric[]");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("DefaultAgility")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("DefaultDexterity")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("DefaultIntelligence")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("DefaultLuck")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("DefaultStrength")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("DefaultVitality")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("DefaultWisdom")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal[]>("Dexterity")
+                        .HasColumnType("numeric[]");
+
+                    b.Property<decimal[]>("Intelligence")
+                        .HasColumnType("numeric[]");
+
+                    b.Property<decimal[]>("Luck")
+                        .HasColumnType("numeric[]");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal[]>("Strength")
+                        .HasColumnType("numeric[]");
+
+                    b.Property<decimal[]>("Vitality")
+                        .HasColumnType("numeric[]");
+
+                    b.Property<decimal[]>("Wisdom")
+                        .HasColumnType("numeric[]");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("JobLevelBonuses");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Arcadia.JobResourceEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<short[]>("AvailableJobs")
+                        .HasColumnType("smallint[]");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("JobClass")
+                        .HasColumnType("integer");
+
+                    b.Property<short>("JobDepth")
+                        .HasColumnType("smallint");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("StatId")
+                        .HasColumnType("integer");
+
+                    b.Property<short>("UpJlv")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("UpLv")
+                        .HasColumnType("smallint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("JobResources");
                 });
 
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Arcadia.LevelResourceEntity", b =>
