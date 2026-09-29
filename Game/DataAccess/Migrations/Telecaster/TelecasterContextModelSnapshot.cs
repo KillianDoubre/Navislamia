@@ -760,6 +760,81 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.ToTable("ItemStorages");
                 });
 
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.PaidItemEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AccountId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("BoughtTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CharacterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("CharacterName")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Confirmed")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ConfirmedTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsCancel")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ItemCode")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ItemCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RestItemCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ServerName")
+                        .HasColumnType("text");
+
+                    b.Property<long?>("TakenAccountId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("TakenCharacterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TakenCharacterName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TakenServerName")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("TakenTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ValidTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "CharacterId");
+
+                    b.ToTable("PaidItems");
+                });
+
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.PartyEntity", b =>
                 {
                     b.Property<long>("Id")
