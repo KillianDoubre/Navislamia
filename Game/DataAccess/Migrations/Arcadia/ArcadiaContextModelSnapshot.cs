@@ -185,7 +185,7 @@ namespace Navislamia.Game.Migrations.Arcadia
 
                     b.ToTable("EnhanceResources", t =>
                         {
-                            t.HasCheckConstraint("CK_EnhanceResourceEntity_Percentage_MaxSize20", "cardinality(\"Percentage\") <= 20");
+                            t.HasCheckConstraint("CK_EnhanceResourceEntity_Percentage_MaxSize25", "cardinality(\"Percentage\") <= 25");
                         });
                 });
 
