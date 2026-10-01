@@ -1546,6 +1546,9 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.Property<int>("ForeQuest3")
                         .HasColumnType("integer");
 
+                    b.Property<long>("Gold")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("HateGroupId")
                         .HasColumnType("integer");
 
@@ -1783,6 +1786,22 @@ namespace Navislamia.Game.Migrations.Arcadia
                     b.HasKey("Id");
 
                     b.ToTable("QuestResources");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Arcadia.RandomPoolResourceEntity", b =>
+                {
+                    b.Property<int>("GroupId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("QuestTargetId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TargetLevel")
+                        .HasColumnType("integer");
+
+                    b.HasKey("GroupId", "QuestTargetId");
+
+                    b.ToTable("RandomPoolResources");
                 });
 
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Arcadia.SetItemEffectResourceEntity", b =>

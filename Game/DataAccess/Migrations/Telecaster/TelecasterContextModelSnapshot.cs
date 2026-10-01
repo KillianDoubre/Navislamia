@@ -356,6 +356,40 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.ToTable("Characters");
                 });
 
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.CharacterQuestCompletionEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Code")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CharacterId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("CharacterQuestCompletions");
+                });
+
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.CharacterQuestEntity", b =>
                 {
                     b.Property<long>("Id")
@@ -376,11 +410,17 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Property<DateTime?>("DeletedOn")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("ModifiedOn")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<byte>("Progress")
                         .HasColumnType("smallint");
+
+                    b.Property<double>("RemainingSeconds")
+                        .HasColumnType("double precision");
 
                     b.Property<int>("StartId")
                         .HasColumnType("integer");
@@ -399,7 +439,8 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.HasKey("Id");
 
                     b.HasIndex("CharacterId", "Code")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"DeletedOn\" IS NULL");
 
                     b.ToTable("CharacterQuests");
                 });
@@ -1108,6 +1149,15 @@ namespace Navislamia.Game.Migrations.Telecaster
                     b.Navigation("PreviousGuild");
 
                     b.Navigation("SubSummon");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.CharacterQuestCompletionEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.DataAccess.Entities.Telecaster.CharacterEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.CharacterQuestEntity", b =>
