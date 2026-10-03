@@ -796,6 +796,9 @@ namespace Navislamia.Game.DataAccess.Migrations.Telecaster
                     b.Property<long>("Amount")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("AppearanceCode")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("AuctionId")
                         .HasColumnType("integer");
 
