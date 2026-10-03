@@ -1216,6 +1216,40 @@ namespace Navislamia.Game.DataAccess.Migrations.Telecaster
                     b.ToTable("Summons");
                 });
 
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.SummonSkillEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte>("Level")
+                        .HasColumnType("smallint");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SkillId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("SummonId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SummonId", "SkillId")
+                        .IsUnique();
+
+                    b.ToTable("SummonSkills");
+                });
+
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.AuctionEntity", b =>
                 {
                     b.HasOne("Navislamia.Game.DataAccess.Entities.Telecaster.CharacterEntity", "HighestBidder")
@@ -1458,6 +1492,17 @@ namespace Navislamia.Game.DataAccess.Migrations.Telecaster
                         .IsRequired();
 
                     b.Navigation("CardItem");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.SummonSkillEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.DataAccess.Entities.Telecaster.SummonEntity", "Summon")
+                        .WithMany()
+                        .HasForeignKey("SummonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Summon");
                 });
 
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.AllianceEntity", b =>
