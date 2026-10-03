@@ -349,6 +349,9 @@ namespace Navislamia.Game.DataAccess.Migrations.Telecaster
                     b.Property<long?>("SubSummonId")
                         .HasColumnType("bigint");
 
+                    b.Property<int[]>("SubTitleIds")
+                        .HasColumnType("integer[]");
+
                     b.Property<long[]>("SummonSlotItemIds")
                         .HasMaxLength(6)
                         .HasColumnType("bigint[]");
