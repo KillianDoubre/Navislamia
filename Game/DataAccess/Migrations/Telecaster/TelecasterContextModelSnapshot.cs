@@ -1169,6 +1169,15 @@ namespace Navislamia.Game.DataAccess.Migrations.Telecaster
                     b.Property<DateTime?>("ModifiedOn")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int[]>("RandomOptionTypes")
+                        .HasColumnType("integer[]");
+
+                    b.Property<decimal[]>("RandomOptionValues")
+                        .HasColumnType("numeric[]");
+
+                    b.Property<int[]>("RandomOptionVars")
+                        .HasColumnType("integer[]");
+
                     b.Property<long?>("RelatedAuctionId")
                         .HasColumnType("bigint");
 
