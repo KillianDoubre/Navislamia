@@ -218,6 +218,9 @@ namespace Navislamia.Game.DataAccess.Migrations.Telecaster
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<int?>("AutoAuctionResourceId")
+                        .HasColumnType("integer");
+
                     b.Property<long[]>("BidderIds")
                         .HasColumnType("bigint[]");
 
@@ -251,6 +254,9 @@ namespace Navislamia.Game.DataAccess.Migrations.Telecaster
                     b.Property<long>("RegistrationTax")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("SecrouteOnly")
+                        .HasColumnType("boolean");
+
                     b.Property<long>("SellerId")
                         .HasColumnType("bigint");
 
@@ -265,6 +271,37 @@ namespace Navislamia.Game.DataAccess.Migrations.Telecaster
                     b.HasIndex("SellerId");
 
                     b.ToTable("AuctionListings");
+                });
+
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.AutoAuctionRegistrationEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("LastRegisteredTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ResourceId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResourceId")
+                        .IsUnique();
+
+                    b.ToTable("AutoAuctionRegistrations");
                 });
 
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.CharacterEntity", b =>
