@@ -763,6 +763,12 @@ namespace Navislamia.Game.DataAccess.Migrations.Telecaster
                     b.Property<bool>("Infinite")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("PeriodicBaseDamage")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RemainingFireTicks")
+                        .HasColumnType("integer");
+
                     b.Property<long>("RemainingTicks")
                         .HasColumnType("bigint");
 
