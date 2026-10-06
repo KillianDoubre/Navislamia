@@ -816,6 +816,61 @@ namespace Navislamia.Game.DataAccess.Migrations.Telecaster
                     b.ToTable("CharacterTitleStates");
                 });
 
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.CreatureFarmEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CardItemId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Duration")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsCash")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsUsingCracker")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("MaxLevel")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("NursingTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("RegistrationTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardItemId");
+
+                    b.HasIndex("CharacterId", "Slot")
+                        .IsUnique()
+                        .HasFilter("\"DeletedOn\" IS NULL");
+
+                    b.ToTable("CreatureFarms");
+                });
+
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.DonationScoreEntity", b =>
                 {
                     b.Property<long>("Id")
@@ -1807,6 +1862,17 @@ namespace Navislamia.Game.DataAccess.Migrations.Telecaster
                         .HasForeignKey("Navislamia.Game.DataAccess.Entities.Telecaster.CharacterTitleStateEntity", "CharacterId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.CreatureFarmEntity", b =>
+                {
+                    b.HasOne("Navislamia.Game.DataAccess.Entities.Telecaster.CharacterEntity", "Character")
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Character");
                 });
 
             modelBuilder.Entity("Navislamia.Game.DataAccess.Entities.Telecaster.DonationScoreEntity", b =>
