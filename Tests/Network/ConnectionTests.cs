@@ -107,6 +107,30 @@ public class ConnectionTests
     }
 
     [Test]
+    public async Task Sensitive_send_erases_the_owned_array_and_delivers_the_original_bytes()
+    {
+        var secret = Frame(91, 0x5A);
+        var expected = secret.ToArray();
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connection = new CipherConnection(_serverSide, Key);
+        connection.OnDataReceived = _ => { };
+        connection.OnDisconnected = () => { };
+        connection.OnDataSent = _ => sent.TrySetResult();
+        connection.Start();
+        connection.SendSensitive(secret);
+        Decode(await ReceiveExactly(secret.Length)).Should().Equal(expected);
+        await sent.Task.WaitAsync(Timeout);
+        secret.Should().OnlyContain(b => b == 0);
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        connection.OnDisconnected = () => closed.TrySetResult();
+        _peer.Shutdown(SocketShutdown.Both);
+        await closed.Task.WaitAsync(Timeout);
+        var rejected = Frame(91, 0x6B);
+        connection.SendSensitive(rejected);
+        rejected.Should().OnlyContain(b => b == 0);
+    }
+
+    [Test]
     public async Task Connection_SignalsTheDisconnectWhenThePeerCloses()
     {
         var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

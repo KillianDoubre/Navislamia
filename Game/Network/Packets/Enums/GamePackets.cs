@@ -463,10 +463,20 @@ public enum GamePackets : ushort
     TM_CS_REPORT = 8000,
 
     // TM_CS_SECURITY_NO (9005): the security password the client sends back once the server has asked for
-    // it with TM_SC_REQUEST_SECURITY_NO (9004) — 30 bytes, read and bounded but never verified (see
+    // it with TM_SC_REQUEST_SECURITY_NO (9004) — 30 bytes, pending modes 1/2 verified through auth (see
     // docs/packet-specs/9005-security-no.md §5.4). rzu remaps the id to 8105 from EPIC_9_6_3 on, so 8105
     // must not be declared here, and account(64)/result/security_no_1/_2 only exist from EPIC_9_6_7.
     TM_CS_SECURITY_NO = 9005,
+    // Official GameMessage.h:4156-4221, client SFrame constructors 658940-658a80.
+    TM_SC_REQUEST_SECURITY_NO = 9004,
+    TM_CS_CREATE_SECURITY_NO = 9006,
+    TM_CS_CHANGE_SECURITY_NO = 9007,
+    TM_CS_REQUEST_SECURITY_NO_CHANGE = 9008,
+    TM_SC_CHANGE_SECURITY_NO = 9009,
+    TM_CS_REQUEST_CLEAR_SECURITY_NO = 9010,
+    TM_SC_CLEAR_SECURITY_NO = 9011,
+    TM_CS_CLEAR_SECURITY_NO = 9012,
+    TM_SC_CREATE_SECURITY_NO = 9002,
 
     // TM_CS_HUNTAHOLIC_LEAVE_INSTANCE (4005): 7 bytes, no payload, X(4005, true) in rzu so no version gating
     // and no gated field. The 7.3 client sends it from its HuntaHolic instance window (control

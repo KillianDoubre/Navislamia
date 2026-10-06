@@ -598,3 +598,10 @@ sont des lectures de rzu, de NGemity et du dumping client, pas une observation d
 | 7 | **Déclencheur** : 20 PNJ `NPC_Storage_*` du catalogue 7.3 portent `open_storage()`. | Le dépôt l'advertise déjà (`NpcDialogService` le journalisait en `Debug`) sans savoir l'exécuter ; le socle l'exécute désormais. | Parler à un comptoir et voir la fenêtre s'ouvrir. |
 | 8 | **Le geste exact qui émet le `212` (§7.3)**, et les codes 51/88 non employés (§7.8). | Ni NGemity ni rzu ne renvoient 51/88 ; le socle emploie `NotActable` (5), comme prescrit. | Le premier essai en jeu le dira. |
 | 9 | **Chemin de la fiche** : la carte cite `docs/packet-specs/socle-entrepot-personnage.md`, le fichier réel est `docs/packet-specs/211-212-storage.md`. | Le dev ne renomme pas une fiche livrée par l'archéologue (la carte parente la référence sous ce nom). | Rien à trancher : à savoir pour le QA et le PO. |
+
+## Protection par numéro de sécurité — 2026-10-06
+
+L’ouverture attend désormais l’authentification si les options sont activées :
+`Game/Script/ScriptNPC.cpp:1067-1069`, `GameMessage.cpp:11499-11545`.
+9004 mode 1 puis 9005 et 40001/40000 ; aucun contenu ni 211 avant réussite.
+Voir `socle-numero-securite.md` pour Always, les écarts et les tests.

@@ -5,6 +5,12 @@ namespace Navislamia.Configuration.Options;
 /// </summary>
 public class GameRuleOptions
 {
+    // Official Game/Rule/GameRule.cpp:106-109; declarations GameRule.h:248-251.
+    public bool UseSecurityNo { get; set; }
+    public bool UseSecurityNoForStorage { get; set; }
+    public bool UseSecurityNoForDeletingCharacter { get; set; }
+    public bool CheckStorageSecurityAlways { get; set; } = true;
+
     /// <summary>
     /// <c>GameRule::bIsPKServer</c>: a death costs twice the experience and may drop an item
     /// (docs/packet-specs/socle-mort-joueur.md §4). Off by default, like a regular server.

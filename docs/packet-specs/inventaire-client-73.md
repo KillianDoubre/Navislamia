@@ -32,7 +32,7 @@ Trois sources ont été croisées.
 | 3003 / 3004 | `TS_SC_SHOW_WINDOW` / `TS_SC_GENERAL_MESSAGE_BOX` | fenêtre ou boîte ouverte par un script | **livré le 2026-10-05** (`3003-show-window.md`, `3004-general-message-box.md`) |
 | 650-652, 660 | fenêtres de guilde, icône de guilde | **lot de Codex** (emblème) | — |
 | 9000 / 9001 | `TS_SC_OPEN_URL` / `TS_SC_URL_LIST` | ouverture d'URL (boutique web) | hors périmètre |
-| 9002-9011 | numéro de sécurité | création, changement, effacement (le client envoie aussi 9006-9012) | hors périmètre (décision de Killian, 9005) |
+| 9002-9011 | numéro de sécurité | création, changement, effacement (le client envoie aussi 9006-9012) | vérification livrée ; gestion legacy refusée, outil local |
 | 10001-10025 | boutique d'objets payants | ouverture de la boutique, sans source établie | hors périmètre sans boutique |
 | 6003/6005/6007 | résultats de la ferme | ferme non implémentée (décision) | — |
 | 103, 506 | sans nom (`TM_SC_HAVOC` pour 506) | non établi | — |
@@ -128,8 +128,7 @@ Manquent :
 
 ### Décisions de Killian (2026-10-06)
 
-- Numéro de sécurité (9002-9011) : **à faire** — stockage et vérification du code, transport vers le serveur
-  d'authentification.
+- ~~Numéro de sécurité (9002-9011) : stockage et vérification du code, transport vers l’authentification~~ : livré (`socle-numero-securite.md`) ; gestion legacy non réactivée, provisionnement local masqué.
 - Boutique payante et coffre commercial (10001 et suivants, 9000/9001) : **à faire**.
 - Ferme de créatures (6000-6008) : **à porter** depuis le serveur officiel (cartes Trello `xyPQkALO`, 6002, 6004,
   6006 ; source dans `reference/official2015/` sur le VPS).

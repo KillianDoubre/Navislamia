@@ -2,6 +2,8 @@
 
 public enum AuthPackets : ushort
 {
+    TS_AG_SECURITY_NO_CHECK = 40000,
+    TS_GA_SECURITY_NO_CHECK = 40001,
     TS_GA_LOGIN = 20001,
     TS_AG_LOGIN_RESULT = 20002,
 

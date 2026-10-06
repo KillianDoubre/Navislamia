@@ -29,6 +29,7 @@ public class AccountRepository : IAccountRepository
 
     public void EnsureCreated()
     {
-        _context.Database.EnsureCreated();
+        if (_context.Database.IsRelational()) _context.Database.Migrate();
+        else _context.Database.EnsureCreated();
     }
 }

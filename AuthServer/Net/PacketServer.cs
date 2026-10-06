@@ -4,6 +4,7 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using System.Threading.Tasks;
+using System.Security.Cryptography;
 using Navislamia.Game.Network;
 using Navislamia.Game.Network.Packets;
 using Serilog;
@@ -112,7 +113,7 @@ public sealed class PacketServer
 
             var packet = connection.Read((int)header.Length);
             remaining -= packet.Length;
-            inbox.TryWrite(packet);
+            if (!inbox.TryWrite(packet)) CryptographicOperations.ZeroMemory(packet);
         }
     }
 
@@ -133,6 +134,7 @@ public sealed class PacketServer
                 _logger.Error(ex, "{name}: error handling packet ID {id}", _name,
                     BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(4, 2)));
             }
+            finally { CryptographicOperations.ZeroMemory(packet); }
         }
     }
 }

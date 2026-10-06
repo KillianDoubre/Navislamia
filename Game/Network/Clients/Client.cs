@@ -136,4 +136,6 @@ public class Client : IDisposable
 
         Connection.Disconnect();
     }
+
+    internal bool IsDisposed => Volatile.Read(ref _released) != 0;
 }

@@ -78,6 +78,7 @@ public class NetworkService : INetworkService
     public readonly Navislamia.Game.Maps.Collision.IWorldCollision WorldCollision;
 
     public AuthClient AuthClient { get; set; }
+    public readonly SecurityNoService SecurityNoService;
 
     public UploadClient UploadClient { get; set; }
 
@@ -126,8 +127,16 @@ public class NetworkService : INetworkService
         Navislamia.Game.Services.Guilds.GuildUploadRelay guildUploads = null,
         Navislamia.Game.Services.Friends.IFriendService friendService = null,
         IPlayerLocationService playerLocationService = null,
-        Navislamia.Game.Maps.Collision.IWorldCollision worldCollision = null)
+        Navislamia.Game.Maps.Collision.IWorldCollision worldCollision = null,
+        SecurityNoService securityNoService = null)
     {
+        SecurityNoService = securityNoService;
+        if (securityNoService is not null) securityNoService.SendToAuth = frame =>
+        {
+            if (AuthClient?.Ready != true || AuthClient.Connection?.Connected != true) return false;
+            AuthClient.Connection.SendSensitive(frame);
+            return true;
+        };
         WorldCollision = worldCollision;
         FriendService = friendService;
         PlayerLocationService = playerLocationService;
