@@ -57,6 +57,8 @@ La liste courte et à jour des essais à faire est dans `Bug Noté.md`, *À vér
 
 ## 3. Contenu et données
 
+Plan détaillé, instruit avec les tables du client : `docs/plan-contenu-73.md` (2026-12-15).
+
 - **Épreuve des maîtres** : les quêtes 701 de niveau 148 3601, 3603, 3606 et 3608 ne sont citées par aucun script
   embarqué, contrairement aux 26 autres.
 - **Monstres** : `raid_respawn` du Lua posés dans le monde ouvert, ce que l'officiel ne fait jamais (filtre à
