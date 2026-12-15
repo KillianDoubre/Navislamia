@@ -62,7 +62,7 @@ class Client73PruneTests(unittest.TestCase):
             self.assertEqual(set(), refs["StateResources"])
 
     def test_each_audited_literal_matches_reachable_typed_decision(self):
-        rows = json.loads((ROOT / "docs/packet-specs/audit-litteraux-73.json").read_text(encoding="utf-8"))
+        rows = json.loads((ROOT / "tools/tests/data/audit-litteraux-73.json").read_text(encoding="utf-8"))
         self.assertEqual(134, len(rows))
         self.assertEqual(35, sum(row["keep"] for row in rows))
         catalog = json.loads((ROOT / "DevConsole/npc-dialogs.73.json").read_text(encoding="utf-8-sig"))

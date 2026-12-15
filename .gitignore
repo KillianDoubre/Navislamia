@@ -466,13 +466,18 @@ fabric.properties
 .idea/**/azureSettings.xml
 
 # End of https://www.toptal.com/developers/gitignore/api/jetbrains
+# Documentation stays local, except the packet sheets the agents write (docs/packet-specs).
 /docs/*
-!/docs/world-spawning.md
-!/docs/character-bootstrap.md
-!/docs/npc-dialogs.md
-!/docs/gm-commands.md
-!/docs/reste-a-faire.md
 !/docs/packet-specs/
+/op_codes.md
+/Bug Noté.md
+/CODE_OF_CONDUCT.md
+/CONTRIBUTING.md
+/.github/ISSUE_TEMPLATE/
+
+# Editor settings.
+/.idea/
+/.vscode/
 DevConsole/appsettings.json
 AuthServer/appsettings.json
 launch-client.ps1

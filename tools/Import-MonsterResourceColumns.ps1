@@ -17,12 +17,17 @@ param(
     [string]$SourceDatabase = 'Arcadia',
     [string]$PgHost = 'localhost',
     [string]$PgUser = 'postgres',
-    [string]$PgPassword = '***REMOVED***',
+    [string]$PgPassword,
     [string]$PgDatabase = 'Arcadia',
     [string]$WorkDirectory = $env:TEMP
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (-not $PgPassword) {
+    $settings = Join-Path (Split-Path -Parent $PSScriptRoot) 'DevConsole\appsettings.json'
+    $PgPassword = (Get-Content -Raw $settings | ConvertFrom-Json).Database.Password
+}
 
 # Postgres column -> SQL Server source column. f_fisrt_attack keeps the source's frozen typo.
 $Columns = [ordered]@{

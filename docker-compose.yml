@@ -19,7 +19,7 @@ services:
     restart: always
     environment:
       POSTGRES_USER: "postgres"
-      POSTGRES_PASSWORD: "***REMOVED***"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
     networks:
       - navislamia
   pgAdmin:
@@ -29,7 +29,7 @@ services:
       - "5050:80"
     environment:
       PGADMIN_DEFAULT_EMAIL: "postgres@navislamia.com"
-      PGADMIN_DEFAULT_PASSWORD: "***REMOVED***"
+      PGADMIN_DEFAULT_PASSWORD: "${PGADMIN_PASSWORD:?set PGADMIN_PASSWORD}"
 
 networks:
   navislamia:
