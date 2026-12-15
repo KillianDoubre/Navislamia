@@ -462,12 +462,11 @@ public partial class CharacterService : ICharacterService
 
                 if (kept is not null)
                 {
-                    if (!mayWearMain(kept))
-                    {
-                        return null;
-                    }
-
-                    moves.Add((kept, main));
+                    // onSwapEquip puts everything off first, then Puton(main, spare item): a spare item that fails the
+                    // requirements is refused by TranslateWearPosition and simply stays unworn in the bag
+                    // (GameMessage.cpp:881-925, StructCreature::Puton). Decision of 2026-12-15: the official
+                    // behaviour, not the former all-or-nothing refusal.
+                    moves.Add((kept, mayWearMain(kept) ? main : ItemWearType.None));
                 }
             }
 

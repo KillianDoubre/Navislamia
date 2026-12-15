@@ -57,6 +57,9 @@ public sealed class DeathDropService : IDeathDropService
 
     public async Task DropOnDeathAsync(GameClient client)
     {
+        // Decision of 2026-12-15 (docs/reste-a-faire.md §5): items are lost at death on a PK server only, as the
+        // official server does. Dropping items on a regular server as well is deliberately NOT implemented; do not
+        // add a rule or an option for it without a new decision.
         if (_rules?.CurrentValue?.PkServer != true)
         {
             return;

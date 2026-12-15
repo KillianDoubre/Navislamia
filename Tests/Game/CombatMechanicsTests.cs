@@ -227,12 +227,13 @@ public class CombatMechanicsTests
         world.GetHp(monsterId).Should().Be(before - 100);
     }
 
-    [TestCase(1, 50)] [TestCase(2, 100)]
+    // 300 fire points absorb the reflected fire whole under the official integer division (CombatFormulas.ResistedDamage).
+    [TestCase(1, 0)] [TestCase(2, 100)]
     public void Reflected_damage_uses_the_attacking_monsters_resistance_to_the_reflected_element(int element, int expected)
     {
         var values = new decimal[20]; values[0] = 100; values[6] = 100; values[8] = element;
         var (combat, client, _, monsterId) = Defender(new StateRule(77, Array.Empty<int>(), 0, 0,
-            AttackMechanics.DamageReflect, values), 1, fireResistance: 150);
+            AttackMechanics.DamageReflect, values), 1, fireResistance: 300);
         var world = (MonsterWorldState)typeof(CombatService).GetField("_worldState",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(combat);
         var before = world.GetHp(monsterId);
@@ -240,7 +241,8 @@ public class CombatMechanicsTests
         world.GetHp(monsterId).Should().Be(before - expected);
     }
 
-    [TestCase(150, 60)] [TestCase(300, 0)]
+    // Under 300 points the official integer division leaves the extra damage whole; 300 absorbs it.
+    [TestCase(150, 120)] [TestCase(300, 0)]
     public void Auto_attack_reports_only_the_additional_damage_that_survived_resistance(float resistance, int extra)
     {
         var values = new decimal[20]; values[0] = 120; values[6] = 100; values[8] = 1; values[11] = 99;

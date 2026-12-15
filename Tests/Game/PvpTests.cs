@@ -75,7 +75,7 @@ public class PvpTests
             A.CallTo(() => Stats.Compute(A<ConnectionInfo>._)).ReturnsLazily((ConnectionInfo i) =>
                 new CharacterStatResult(new StatBlock { AttackPointRight = 4000, MagicPoint = 4000, MaxHp = 5000, MaxMp = 1000,
                     AttackRange = 50, AttackSpeed = 100, Critical = -1, AccuracyRight = 1000, MagicAccuracy = 1000,
-                    FireResistance = i.CharacterHandle == 101 ? 150 : 0 }, new StatBlock()));
+                    FireResistance = i.CharacterHandle == 101 ? -300 : 0 }, new StatBlock()));
             var random = A.Fake<ICombatRandom>();
             A.CallTo(() => random.Next(A<int>._)).ReturnsLazily((int max) => max == 10001 ? 5000 : 0);
             A.CallTo(() => Parties.MemberCount(A<GameClient>._)).Returns(2);
@@ -218,7 +218,8 @@ public class PvpTests
         h.Combat.StartAttack(attacker, 101);
         typeof(CombatService).GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Instance)
             .Invoke(h.Combat, new object[] { DateTime.UtcNow.AddSeconds(1) });
-        (5000 - Info(victim).CharacterHp).Should().Be(baseline + baseline / 2);
+        (5000 - Info(victim).CharacterHp).Should().BeCloseTo(baseline * 3, 1u,
+            "the fire share is doubled by -300 points (the extra damage is fractional before resistance)");
     }
 
     [Test]
@@ -252,7 +253,7 @@ public class PvpTests
         foreach (var client in new[] { attacker, victim })
             Info(client).ActiveBuffs.Add(new ActiveBuff(1, 77, 0, 1, 0, uint.MaxValue));
         h.Combat.DamagePlayerByPlayer(attacker, victim, 200);
-        Info(victim).CharacterHp.Should().Be(4800); Info(attacker).CharacterHp.Should().Be(4975);
+        Info(victim).CharacterHp.Should().Be(4800); Info(attacker).CharacterHp.Should().Be(4900);
     }
 
     [TestCase(30001)] [TestCase(231)] [TestCase(232)]
@@ -263,7 +264,7 @@ public class PvpTests
         h.Cast(h.Skills(Row(effect)), caster, victim);
         var frame = h.SkillFrames(caster, SkillPacketType.Fire).Single();
         var damage = BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(67));
-        damage.Should().BeGreaterThan(0).And.BeLessThan(200);
+        damage.Should().BeGreaterThan(200, "-300 fire points double the hit (official integer division)");
         Info(victim).CharacterHp.Should().Be(5000 - damage);
         BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(58)).Should().Be(101);
         BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(62)).Should().Be(Info(victim).CharacterHp);
@@ -448,12 +449,12 @@ public class PvpTests
         using var h = new Harness(); var master = h.Client(100); var victim = h.Client(101);
         Info(master).PkMode = true;
         Info(master).Summons = new[] { new SummonPresence(300, new SummonWorldEntry { Hp = 500, MaxHp = 500,
-            BaseStats = new StatBlock { FireResistance = 150 } }, 100, 100, 0) };
+            BaseStats = new StatBlock { FireResistance = -300 } }, 100, 100, 0) };
         var values = new decimal[20]; values[0] = 1000; values[6] = 100; values[8] = 1;
         A.CallTo(() => h.States.GetRule(77)).Returns(new StateRule(77, Array.Empty<int>(), 0, 0, 44, values));
         Info(victim).ActiveBuffs.Add(new ActiveBuff(1, 77, 0, 1, 0, uint.MaxValue));
         h.Combat.DamagePlayerBySummon(master, victim, 300, 100, true);
-        A.CallTo(() => h.Creatures.SummonReflected(master, 300, 25)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => h.Creatures.SummonReflected(master, 300, 100)).MustHaveHappenedOnceExactly();
         Info(master).CharacterHp.Should().Be(5000); Info(victim).CharacterHp.Should().Be(4900);
     }
 }

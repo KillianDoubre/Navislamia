@@ -993,3 +993,9 @@ base de la branche (`master`) ne touche pas `MonsterWorldState`. Le test n'a **p
 (fichier sans rapport avec le paquet anti-triche) ; à durcir dans une carte dédiée si Killian le
 souhaite.
 
+## Décision du 2026-12-15
+
+`TM_CS_ANTI_HACK` (54), `TM_CS_CHECK_ILLEGAL_USER` (57) et `TM_CS_XTRAP_CHECK` (59) sont **ignorés volontairement** :
+lus et bornés, journalisés en `Debug`, sans réponse, sans sanction, sans déconnexion. Le client 7.3 n'a pas de module
+anti-triche capable de répondre à un défi et aucune utilité n'a été trouvée à ces trames. La décision est rappelée en
+commentaire à chacun des trois bras de `GameClient`. À rouvrir seulement par une nouvelle décision.

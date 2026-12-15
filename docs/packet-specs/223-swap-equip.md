@@ -320,3 +320,14 @@ La §9 décrivait un socle sans effet faute de référence. Le serveur officiel 
   ses observateurs. Aucun résultat sur un succès.
 - Code : `CharacterService.SwapEquipAsync` (une sauvegarde), `EquipmentService.SwapAsync`, tests
   `Tests/Game/SpareEquipmentTests.cs`.
+
+## 12. Décision du 2026-12-15 : le comportement officiel, sans écart
+
+**Remplace l'écart assumé du §11.** Un objet de rechange refusé par ses exigences ne refuse plus tout l'échange :
+comme `onSwapEquip` (`GameMessage.cpp:881-925`), qui retire tout puis remet chaque objet avec
+`StructCreature::Puton` (refus silencieux de `TranslateWearPosition`), l'objet refusé **reste dans le sac, non
+porté**, et le reste de l'échange a lieu. `CharacterService.SwapEquipAsync` lui donne `WearInfo = None` ; il fait
+partie des objets déplacés, donc sa 287 part avec la position -1. `TS_SC_RESULT(223, NotActable)` ne sert plus
+qu'au mort et au personnage introuvable. Test : `A_refused_spare_item_goes_back_to_the_bag_and_the_rest_of_the_swap_happens`.
+Non modélisé, comme avant : les chevauchements de `TranslateWearPosition` entre emplacements principaux (arme à
+deux mains et bouclier tous deux en rechange).

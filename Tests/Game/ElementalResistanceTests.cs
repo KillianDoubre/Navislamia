@@ -55,9 +55,11 @@ public class ElementalResistanceTests
         total.FireResistance.Should().Be(200, "100 flat points amplified by .5 + .5");
     }
 
-    [TestCase(0, 600)] [TestCase(30, 540)] [TestCase(150, 300)]
-    [TestCase(300, 0)] [TestCase(450, 0)] [TestCase(-150, 900)]
-    public void Resistance_uses_fractional_division_and_never_turns_damage_into_healing(float resistance, int expected)
+    // Official integer division (CombatFormulas.ResistedDamage): nothing under 300, all from 300 to 599, double at -300.
+    [TestCase(0, 600)] [TestCase(30, 600)] [TestCase(150, 600)] [TestCase(299.9f, 600)]
+    [TestCase(300, 0)] [TestCase(450, 0)] [TestCase(600, 0)] [TestCase(1000, 0)]
+    [TestCase(-150, 600)] [TestCase(-299, 600)] [TestCase(-300, 1200)] [TestCase(-600, 1800)]
+    public void Resistance_uses_the_official_integer_division_and_never_turns_damage_into_healing(float resistance, int expected)
         => CombatFormulas.ResistedDamage(600, resistance).Should().Be(expected);
 
     private sealed class Dice(params int[] rolls) : ICombatRandom
@@ -71,11 +73,11 @@ public class ElementalResistanceTests
     public void Resistance_follows_critical_and_changes_only_the_matching_element(DamageKind kind)
     {
         var attacker = Combatant.From(new StatBlock { Critical = 100, CriticalPower = 80 }, 1);
-        var target = Combatant.From(new StatBlock { FireResistance = 150 }, 1);
+        var target = Combatant.From(new StatBlock { FireResistance = -300 }, 1);
         var normal = CombatFormulas.Resolve(attacker, target, 600, kind, 0, 0, new Dice(0, 5000), 2);
         var dice = new Dice(0, 5000);
         var fire = CombatFormulas.Resolve(attacker, target, 600, kind, 0, 0, dice, 1);
-        fire.Damage.Should().Be(normal.Damage / 2);
+        fire.Damage.Should().Be(normal.Damage * 2, "-300 points double the hit under the official integer division");
         fire.Flags.Should().Be(HitFlags.Critical);
         dice.Remaining.Should().Be(0, "resistance rolls no additional dice");
     }

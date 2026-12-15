@@ -56,3 +56,9 @@ la compétence 6001 qu'on utilise sur **un autre** joueur mort (§3).
 - Le bit 13 du drapeau d'objet (objet non lâchable) et le type d'objet 4 écarté du tirage du sac ne sont pas identifiés :
   seules les cartes d'invocation liées sont protégées (règle du 203).
 - Une mort par un autre joueur (PvP) ne coûte rien hors serveur PK, et la règle PK de l'immoralité n'existe pas ici.
+
+## Décision du 2026-12-15 : objets perdus à la mort
+
+Les objets ne tombent à la mort que sur un serveur PK (`GameRules:PkServer`), comme l'officiel. **La perte
+d'objets sur un serveur ordinaire n'est pas implémentée, par décision** ; le garde de `DeathDropService.DropOnDeathAsync`
+le dit en commentaire. Ne pas ajouter de règle ni d'option pour cela sans nouvelle décision.

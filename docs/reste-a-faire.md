@@ -84,15 +84,21 @@ La liste courte et à jour des essais à faire est dans `Bug Noté.md`, *À vér
 | 9002, 9004, 9009, 9011 | numéro de sécurité : 9004 émis depuis la fusion ; 9002/9009/9011 (gestion) non émis |
 | 103, 506, 10002, 10022, 10024, 10025 | rôle non établi |
 
-## 5. Décisions à prendre (écarts assumés)
+## 5. Décisions prises le 2026-12-15
 
-- **Résistances élémentaires** : l'officiel divise la résistance par 300 en entiers (son propre TODO le signale comme
-  un bug), donc une résistance sous 300 n'y a aucun effet ; le dépôt applique la formule voulue, proportionnelle.
-- **Échange d'équipement (223)** : refus en bloc si un objet ne passe pas ; l'officiel peut laisser un objet déséquipé.
-- **Mort du joueur** : objets lâchés seulement sur un serveur PK, comme l'officiel ; à trancher si on le veut ailleurs.
-- **Anti-triche 54, 57, 59** : lus et ignorés, à prendre en charge si une utilité est trouvée.
+- **Résistances élémentaires** : division entière officielle (`GetElementalResist / 300` sur un `int`), bug connu de
+  l'officiel reproduit, son commentaire gardé dans `CombatFormulas.ResistedDamage` (`socle-resistances-elementaires.md`).
+- **Échange d'équipement (223)** : comportement officiel, un objet de rechange refusé reste dans le sac et le reste de
+  l'échange a lieu (`223-swap-equip.md` §12).
+- **Objets perdus à la mort** : seulement sur un serveur PK ; ailleurs, non implémenté par décision (commentaire dans
+  `DeathDropService`, `socle-mort-joueur.md`).
+- **Anti-triche 54, 57, 59** : ignorés volontairement, commentaire à chaque bras de `GameClient` (`socle-anti-triche.md`).
+
+Restent ouverts :
+
 - **Codage de `JobResources.JobDepth`** (index ou bit) : `JobDepths` lit les deux, à confirmer par une requête.
 - **Tri d'inventaire** : l'ordre est un choix du dépôt, le comparateur officiel est irrécupérable.
+- **Numéro de sécurité** : l'activer ou non (désactivé par défaut).
 
 ## 6. Écarts connus, petits
 

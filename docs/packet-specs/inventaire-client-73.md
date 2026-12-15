@@ -155,7 +155,7 @@ figuraient nulle part :
 - Ferme de créatures (6000-6008) : **à porter** depuis le serveur officiel (cartes Trello `xyPQkALO`, 6002, 6004,
   6006 ; source dans `reference/official2015/` sur le VPS).
 - ~~Instances 50000, 60000 et 70000 (voir ci-dessus) : à vérifier.~~ Vérifié : contenu 9.4, retiré.
-- Anti-triche 54, 57 et 59 : à prendre en charge si une utilité est trouvée.
+- ~~Anti-triche 54, 57 et 59 : à prendre en charge si une utilité est trouvée.~~ Décision du 2026-12-15 : ignorés volontairement (`socle-anti-triche.md`).
 
 ### Avant d'ouvrir à de vrais joueurs
 

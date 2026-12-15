@@ -85,13 +85,27 @@ public sealed class CombatRandom : ICombatRandom
 /// </summary>
 public static class CombatFormulas
 {
-    /// <summary>Resistance points reduce damage by resistance / 300, after critical and before mana shield.
-    /// Uses floating point division to fix the integer division bug in ProvideTargetInfo (Epic 7).
-    /// Negative resistance increases damage; 300 or more absorbs the hit completely.</summary>
+    /// <summary>
+    /// Elemental resistance, after critical and before mana shield, exactly as the official server computes it:
+    /// <c>calculator.resist.amp -= GetElementalResist(element) / 300</c> (<c>StructCreature::ProvideTargetInfo</c>,
+    /// <c>StructCreature.cpp:6781</c>), where <c>GetElementalResist</c> returns the <b>int</b>
+    /// <c>m_Resist.nResist[element]</c> (<c>StructCreature.h:833</c>). The division is therefore an integer
+    /// division: under 300 points the multiplier stays 1 and resistance does nothing, from 300 to 599 it is 0 and
+    /// the hit is absorbed whole, and -300 or less doubles (and more) the damage.
+    /// <para>
+    /// <b>Known official bug, reproduced on purpose</b> (decision of 2026-12-15, docs/reste-a-faire.md §5): the
+    /// official source carries its own TODO above that line — "running the formula below always yields
+    /// calculator.resist.amp = 1.0f; the behaviour is carried over as is for now, but it is most likely a bug, to be
+    /// fixed later". The intended formula is the proportional <c>1 - resistance / 300.0</c>; it was what this
+    /// repository applied until that decision. Do not "fix" it here without a new decision.
+    /// </para>
+    /// </summary>
     public static int ResistedDamage(int damage, float resistance)
     {
         if (damage <= 0) return 0;
-        return (int)Math.Min(int.MaxValue, Math.Max(0d, Math.Floor(damage * (1d - resistance / 300d))));
+        // m_Resist.nResist is an int: the points are truncated toward zero, then divided by 300 in integers.
+        var amp = 1L - (long)(int)resistance / 300;
+        return (int)Math.Min(int.MaxValue, Math.Max(0L, damage * amp));
     }
 
     /// <summary>The floor the attack interval divides by, so a crushing slow cannot divide by zero.</summary>

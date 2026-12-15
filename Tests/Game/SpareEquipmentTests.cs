@@ -64,18 +64,21 @@ public class SpareEquipmentTests
     }
 
     [Test]
-    public async Task One_refused_spare_item_refuses_the_whole_swap()
+    public async Task A_refused_spare_item_goes_back_to_the_bag_and_the_rest_of_the_swap_happens()
     {
         var sword = new ItemEntity { Id = 1, ItemResourceId = Sword, WearInfo = ItemWearType.Weapon };
         var bow = new ItemEntity { Id = 2, ItemResourceId = Bow, WearInfo = ItemWearType.SpareWeapon };
-        var (service, repository) = Characters(sword, bow);
+        var shield = new ItemEntity { Id = 3, ItemResourceId = Armor, WearInfo = ItemWearType.SpareShield };
+        var (service, repository) = Characters(sword, bow, shield);
 
         var result = await service.SwapEquipAsync(Name, item => item.ItemResourceId != Bow);
 
-        result.Should().BeNull();
-        sword.WearInfo.Should().Be(ItemWearType.Weapon);
-        bow.WearInfo.Should().Be(ItemWearType.SpareWeapon);
-        A.CallTo(() => repository.SaveChangesAsync()).MustNotHaveHappened();
+        result.Should().NotBeNull();
+        result!.Value.Moved.Should().BeEquivalentTo(new[] { sword, bow, shield });
+        sword.WearInfo.Should().Be(ItemWearType.SpareWeapon, "the main item always goes to the spare slot");
+        bow.WearInfo.Should().Be(ItemWearType.None, "onSwapEquip leaves a refused spare item unworn");
+        shield.WearInfo.Should().Be(ItemWearType.Shield);
+        A.CallTo(() => repository.SaveChangesAsync()).MustHaveHappenedOnceExactly();
     }
 
     [Test]

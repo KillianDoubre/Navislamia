@@ -691,7 +691,8 @@ Ported from the official server (`CaptainHerlockServer.exe` 2012-11 and its symb
   multi-hit ones included: their fires start in `CastDamageSequence` once the delay is over.
 - `socle-haine.md`: hate list (see Monster AI). `socle-vitesse-echo.md`: the echoed speed byte is ÷ 7.
 - `socle-mort-joueur.md`: retained loss (`DeathExpLoss`), potions 114, resurrection by another player
-  (`SkillCastKind.Resurrection`, `HIT_REBIRTH` 23), drops on a PK server only. `GameRules` options.
+  (`SkillCastKind.Resurrection`, `HIT_REBIRTH` 23), drops on a PK server only, and **not elsewhere by decision** (2026-12-15,
+  comment in `DeathDropService`). `GameRules` options.
 - `socle-competition-joueurs.md` §10: the duel and player versus player swings.
 
 Kill experience and the death penalty both take `ConnectionInfo.ProgressLock`.
@@ -747,8 +748,8 @@ it preserves other columns and IDs outside the dump. See §11 of the equipment r
 
 **Spare set and swap** (`223-swap-equip.md` §11): positions 24..27 (`WEAR_SPARE_*`) take an item of their main
 twin (0, 1, 22, 23) unjudged and give **no stats**; `TM_CS_SWAP_EQUIP` (223) exchanges the main and spare sets,
-judging each spare item that comes to a main slot — one refusal refuses the whole swap (the official can leave an
-item unworn). **World entry judges the worn items again** (`DB_Login::readEquipItemList`,
+judging each spare item that comes to a main slot — one that fails goes back to the bag unworn and the rest of the
+swap happens, as the official `onSwapEquip` (decision of 2026-12-15; it used to refuse the whole swap). **World entry judges the worn items again** (`DB_Login::readEquipItemList`,
 `EquipmentService.RevalidateWornItemsAsync`, before the stats): a main slot taken twice or an item whose
 requirements fail goes back to the bag, in base too.
 
@@ -815,7 +816,10 @@ Rate alone with var2 in 1..15. Confirmed end to end in game data: item 101221 de
 `ParameterB` (97/99) decodes **elemental resistance bits 0..6** (neutral, fire, water, wind, earth,
 light, dark), from the official `StructMisc.h` flags. Other B bits remain undecoded; the imported data
 also contains late-9.4 accessories with bit-28 masks, unlikely to exist in the 7.3 client.
-See `docs/packet-specs/socle-resistances-elementaires.md` for the resistance rule and verification.
+See `docs/packet-specs/socle-resistances-elementaires.md` for the resistance rule and verification. **The damage
+reduction is the official integer division** (`GetElementalResist(element) / 300` on an `int`: nothing under 300 points,
+the whole hit absorbed from 300 to 599), the official server's own known bug reproduced by decision of 2026-12-15
+(`CombatFormulas.ResistedDamage`).
 
 `StatCatalog` (job/stat reference data) and `ItemStatCatalog` (item id -> precomputed effect list) are
 frozen at startup like `ItemSortCatalog`, so a stat computation never queries the database.
@@ -1470,8 +1474,8 @@ unregistered packet there ends in a DEBUG "Got unknown packet" log. The Epic 7.3
 imports no anti-cheat module at all, and its incoming dispatcher treats `53` as an explicit empty case,
 so the shipped client can neither answer the challenge nor produce the `54` blob. `nLength` semantics
 are not established by the reference - do not interpret the value. NavisLamia declares `54`, describes
-the frame, and consumes the datagram without any disposition; the operational decision (verify, record,
-ignore, or refuse) is still open. See `docs/packet-specs/socle-anti-triche.md`.
+the frame, and consumes the datagram without any disposition. **Decision of 2026-12-15: 54, 57 and 59 are ignored on purpose**
+(read, bounded, logged at Debug; no answer, sanction or disconnect), noted at each dispatch arm. See `docs/packet-specs/socle-anti-triche.md`.
 
 ## Enchères (famille `TM_*_AUCTION_*`, 1300-1310)
 

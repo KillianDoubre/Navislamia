@@ -433,9 +433,9 @@ public class EquipmentService : IEquipmentService
 
     /// <summary>
     /// <c>TM_CS_SWAP_EQUIP</c> (223), <c>onSwapEquip</c>: the main weapon set and the spare one change places. A spare
-    /// item that comes to a main slot meets the wear requirements, and one refusal refuses the swap as a whole
-    /// (the official puts everything off first and can leave a refused item unworn). No result on success: the
-    /// 287 of every moved item, the stats and the 202 to whoever sees the character.
+    /// item that comes to a main slot meets the wear requirements; one that fails is left unworn in the bag, exactly as
+    /// the official server puts everything off and then puts on what it can (its 287 carries wear position -1). No
+    /// result on success: the 287 of every moved item, the stats and the 202 to whoever sees the character.
     /// </summary>
     public async Task SwapAsync(GameClient client)
     {

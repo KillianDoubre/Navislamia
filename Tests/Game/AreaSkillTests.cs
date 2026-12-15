@@ -228,7 +228,7 @@ public class AreaSkillTests
     {
         using var h = new Harness(); var caster = h.Client();
         var states = A.Fake<IStateCatalog>();
-        A.CallTo(() => states.Resolve(77, 1)).Returns(new[] { new StatEffect(StatTarget.FireResistance, 150, false) });
+        A.CallTo(() => states.Resolve(77, 1)).Returns(new[] { new StatEffect(StatTarget.FireResistance, -300, false) });
         h.World.AddState(0, 77, 0, 1, 0, uint.MaxValue);
         h.UseRealCombat(states);
         var vars = Vars(effect == 30011 ? 4 : 9);
@@ -239,7 +239,7 @@ public class AreaSkillTests
         BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(55)).Should().BeGreaterThanOrEqualTo(2);
         var reduced = BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(67));
         var full = BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(112));
-        reduced.Should().Be(full / 2); full.Should().BeGreaterThan(0);
+        reduced.Should().Be(full * 2, "-300 points double the hit (official integer division)"); full.Should().BeGreaterThan(0);
         frame[66].Should().Be(1); frame[111].Should().Be(1);
         h.World.GetHp(0).Should().Be(1000 - reduced);
         h.World.GetHp(1).Should().Be(1000 - full);
@@ -270,7 +270,7 @@ public class AreaSkillTests
     {
         using var h = new Harness(); var primary = h.Client(x: 100); var near = h.Client(101, 125);
         A.CallTo(() => h.Stats.Compute(A<ConnectionInfo>._)).ReturnsLazily((ConnectionInfo info) =>
-            new CharacterStatResult(new StatBlock { FireResistance = info.CharacterHandle == PlayerHandle ? 150 : 0 }, new StatBlock()));
+            new CharacterStatResult(new StatBlock { FireResistance = info.CharacterHandle == PlayerHandle ? -300 : 0 }, new StatBlock()));
         h.UseRealCombat();
         var vars = Vars(effect == 111 ? 2 : effect == 113 ? 8 : effect == 30013 ? 4 : 9);
         if (effect is 113 or 262) { vars[5] = -1; vars[6] = 1; vars[7] = 1; }
@@ -280,7 +280,7 @@ public class AreaSkillTests
         BinaryPrimitives.ReadUInt16LittleEndian(fire.AsSpan(55)).Should().Be(2);
         var reduced = BinaryPrimitives.ReadInt32LittleEndian(fire.AsSpan(67));
         var full = BinaryPrimitives.ReadInt32LittleEndian(fire.AsSpan(112));
-        reduced.Should().Be(full / 2); full.Should().BeGreaterThan(0);
+        reduced.Should().Be(full * 2, "-300 points double the hit (official integer division)"); full.Should().BeGreaterThan(0);
         StorageTestHarness.Session(primary).CharacterHp.Should().Be(1000 - reduced);
         StorageTestHarness.Session(near).CharacterHp.Should().Be(1000 - full);
         fire[66].Should().Be(1); fire[111].Should().Be(1);
@@ -291,7 +291,7 @@ public class AreaSkillTests
     {
         using var h = new Harness(); var primary = h.Client(x: 100); var control = h.Client(101, 125);
         A.CallTo(() => h.Stats.Compute(A<ConnectionInfo>._)).ReturnsLazily((ConnectionInfo info) =>
-            new CharacterStatResult(new StatBlock { FireResistance = info.CharacterHandle == PlayerHandle ? 150 : 0 }, new StatBlock()));
+            new CharacterStatResult(new StatBlock { FireResistance = info.CharacterHandle == PlayerHandle ? -300 : 0 }, new StatBlock()));
         var states = A.Fake<IStateCatalog>(); var values = new decimal[20]; values[0] = .5m; values[4] = 99;
         A.CallTo(() => states.GetRule(77)).Returns(new Navislamia.Game.Services.Casting.StateRule(77,
             Array.Empty<int>(), 0, 0, Navislamia.Game.Services.Combat.AttackMechanics.ManaShield, values));
@@ -306,7 +306,7 @@ public class AreaSkillTests
         h.MonsterService(row).TryCast(primary, 0, MonsterHandle, 1000, out _).Should().BeTrue();
         var fire = h.Frames(primary, SkillPacketType.Fire).Single();
         var reduced = BinaryPrimitives.ReadInt32LittleEndian(fire.AsSpan(67));
-        reduced.Should().Be(full / 2);
+        reduced.Should().Be(full * 2, "-300 points double the hit (official integer division)");
         var info = StorageTestHarness.Session(primary);
         (1000 - info.CharacterHp + 100 - info.CharacterMp).Should().Be(reduced);
         info.CharacterMp.Should().Be(100 - Math.Min(100, reduced / 2));

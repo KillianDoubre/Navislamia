@@ -82,3 +82,24 @@ Les sorts 101/201 vérifient aussi l'ordre résistance → bouclier de mana.
 Les tests utilisent des ressources et connexions en mémoire. La validation en base réelle et avec le
 client reste à faire : équiper/retirer un objet de résistance, ajouter/retirer un état, comparer les pertes
 de PV pour le bon élément et un autre, puis répéter avec une zone et un sort à plusieurs coups.
+
+## Décision du 2026-12-15 : la division entière officielle
+
+**Remplace la « correction volontaire » ci-dessus.** Killian a tranché : le dépôt applique le calcul du serveur
+officiel tel quel. `GetElementalResist` rend l'`int` `m_Resist.nResist[élément]` (`StructCreature.h:833`), et
+`calculator.resist.amp -= GetElementalResist(element) / 300` (`StructCreature.cpp:6781`) est donc une division
+entière :
+
+| résistance (points, tronqués vers zéro) | multiplicateur | effet |
+|---|---|---|
+| -299 à 299 | 1 | aucun |
+| 300 à 599 | 0 | coup entièrement absorbé |
+| 600 et plus | négatif, borné à 0 | coup absorbé |
+| -300 à -599 | 2 | dégâts doublés |
+
+Le commentaire de l'officiel est gardé dans `CombatFormulas.ResistedDamage` : son TODO dit que la formule rend
+toujours `resist.amp = 1.0f` et qu'il s'agit probablement d'un bug, transposé tel quel. La formule voulue,
+proportionnelle (`1 − résistance / 300`), était celle du dépôt jusqu'à cette décision ; ne pas y revenir sans
+nouvelle décision. Tests mis à jour : `ElementalResistanceTests` (cas 0, 30, 150, 299,9, 300, 450, 600, 1 000, -150,
+-299, -300, -600), et `AreaSkillTests`, `CombatMechanicsTests`, `PvpTests`, qui exercent désormais -300 (doublement)
+ou 300 (absorption) au lieu de 150.

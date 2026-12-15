@@ -117,8 +117,9 @@ public interface ICharacterService
 
     /// <summary>
     /// <c>onSwapEquip</c> (223): the weapon, shield and their decorations change places with the spare set. Every
-    /// spare item that would come to a main slot is judged by <paramref name="mayWearMain"/> first, and one refusal
-    /// leaves everything as it was (null). Returns the character and the items that moved.
+    /// spare item that would come to a main slot is judged by <paramref name="mayWearMain"/>; one that fails goes back
+    /// to the bag unworn, as the official server leaves it, and the rest of the swap happens. Returns the character and
+    /// the items that moved (an unworn one included), or null when the character cannot be loaded.
     /// </summary>
     Task<(CharacterEntity Character, IReadOnlyList<ItemEntity> Moved)?> SwapEquipAsync(string characterName,
         Func<ItemEntity, bool> mayWearMain) =>

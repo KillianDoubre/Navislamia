@@ -3775,11 +3775,11 @@ public class GameClient : Client
                 continue;
             }
 
-            // Client anti-cheat datagram (54). The operational disposition is still open — verify,
-            // record, ignore or refuse — so this arm only makes the datagram observable: it never
-            // answers, validates or disconnects. It is deliberately kept out of the
-            // TM_CS_UPDATE/TM_CS_MONSTER_RECOGNIZE/TM_CS_QUERY group above, which is a disposition
-            // already settled ("valid, no reply expected") that does not apply here.
+            // Client anti-cheat datagram (54). Decision of 2026-12-15 (docs/reste-a-faire.md §5): ignored on purpose —
+            // read, bounded, logged at Debug, never answered, never sanctioned, never a disconnect. The 7.3 client has no
+            // anti-cheat module to answer a challenge, and no use for the frame was found. Reopen only with a new
+            // decision. It is deliberately kept out of the TM_CS_UPDATE/TM_CS_MONSTER_RECOGNIZE/TM_CS_QUERY group above,
+            // a disposition settled for another reason ("valid, no reply expected").
             // See docs/packet-specs/socle-anti-triche.md.
             if (header.ID == (ushort)GamePackets.TM_CS_ANTI_HACK)
             {
@@ -3807,6 +3807,8 @@ public class GameClient : Client
             // TM_CS_CHECK_ILLEGAL_USER (57) is declared so that the frame is read instead of being dropped as
             // an undefined id. It must stay before the throwing switch below: a member of GamePackets that
             // reaches it breaks the receive loop.
+            // Decision of 2026-12-15 (docs/reste-a-faire.md §5): ignored on purpose — read, bounded, logged at Debug,
+            // never answered, never sanctioned, never a disconnect; no use for the frame was found.
             if (header.ID == (ushort)GamePackets.TM_CS_CHECK_ILLEGAL_USER)
             {
                 HandleCheckIllegalUser(msgBuffer);
@@ -3816,6 +3818,8 @@ public class GameClient : Client
             // TM_CS_XTRAP_CHECK (59) is declared so that the frame is read and bounded instead of being
             // dropped as an undefined id. It must stay before the throwing switch below: a member of
             // GamePackets that reaches it breaks the receive loop. The arm answers nothing.
+            // Decision of 2026-12-15 (docs/reste-a-faire.md §5): ignored on purpose — read, bounded, logged at Debug,
+            // never answered, never sanctioned, never a disconnect; no use for the frame was found.
             if (header.ID == (ushort)GamePackets.TM_CS_XTRAP_CHECK)
             {
                 HandleXtrapCheck(msgBuffer);
