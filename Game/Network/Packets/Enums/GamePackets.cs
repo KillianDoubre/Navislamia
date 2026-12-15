@@ -260,6 +260,11 @@ public enum GamePackets : ushort
     TM_SC_LEVEL_UPDATE = 1002,
     TM_SC_EXP_UPDATE = 1003,
 
+    // TM_SC_BONUS_EXP_JP (1004): StructPlayer::sendBonusExpJpMsg, after the 1003 of a kill: handle @7, count u16 @11,
+    // then count packed BONUS_INFO records (type i32, rate i32, exp i64, jp i32) of 20 bytes: 13 + 20 x n. Server to
+    // client only (docs/packet-specs/1004-bonus-exp-jp.md).
+    TM_SC_BONUS_EXP_JP = 1004,
+
     TM_CS_GAME_TIME = 1100,
     TM_SC_GAME_TIME = 1101,
 

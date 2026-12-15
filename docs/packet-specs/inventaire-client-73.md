@@ -37,7 +37,7 @@ Trois sources ont été croisées.
 | 10002 | `TS_SC_OPEN_PAID_STORAGE` | sens non établi | non émis |
 | 6003/6005/6007 | résultats de la ferme | dépôt, reprise et soin | **livrés le 2026-10-07** (`6002-foster-creature.md`, `6004-retrieve-creature.md`, `6006-nurse-creature.md`) |
 | 103, 506 | sans nom (`TM_SC_HAVOC` pour 506) | non établi | — |
-| 1004 | `TM_SC_BONUS_EXP_JP` | bonus d'EXP/JP affichés à la mort d'un monstre (officiel `StructMonster::onDead`, 13 o à vide, `socle-recompenses-monstres.md`) | **à faire** (relevé le 2026-12-15) : les bonus PC bang/premium sont appliqués mais jamais affichés |
+| 1004 | `TM_SC_BONUS_EXP_JP` | bonus d'EXP/JP affichés à la mort d'un monstre (officiel `StructMonster::onDead`, 13 o à vide, `socle-recompenses-monstres.md`) | **livré le 2026-12-15** (`1004-bonus-exp-jp.md`) |
 | 10022 / 10024 / 10025 | sans nom | aiguillés par le client (`0x67edd9`, `0x67eecc`, `0x67ee9c`), absents d'`op_codes.md` | non établi |
 
 ## Systèmes absents

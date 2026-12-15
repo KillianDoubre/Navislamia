@@ -1123,7 +1123,7 @@ public partial class CombatService : ICombatService
         var unclaimed = instance.IsDungeonRaidMonster && instance.MonsterType >= 13;
         if (_guilds?.IsObjective(instanceId) != true && (!instance.IsDungeonRaidMonster || instance.MonsterType >= 13))
             _groundItemService.DropForMonster(lootOwner, instance.MonsterId, dropX, dropY, instance.Z, instanceId,
-                lootFactor, following, unclaimed);
+                lootFactor, following, unclaimed, _stats.Compute(lootOwner.ConnectionInfo).Total?.ItemChance ?? 0);
         AwardKill(client, instanceId, targetHandle, instance, lootFactor, dropX, dropY, instance.Z, info.Layer, contribution);
         if (_quests is not null)
             foreach (var member in _parties.RewardMembers(client, dropX, dropY, info.Layer))
@@ -1213,12 +1213,19 @@ public partial class CombatService : ICombatService
                     var pcBangMode = Math.Max(info.PcBangMode, _rules?.CurrentValue?.DefaultPcBangMode ?? 0);
                     var pcBangRate = Progression.MonsterRewardBonuses.PcBangRate(pcBangMode,
                         _rules?.CurrentValue?.AllyPcBangBonusRate ?? 0.1m, _rules?.CurrentValue?.PremiumPcBangBonusRate ?? 1.2m);
+                    // m_fEXPMod and m_fActiveSummonExpAmp of the active states (the Grace: +50 % and +25 %).
+                    var inGame = Progression.InGameBonus.From(info, _states);
                     var bonus = Progression.MonsterRewardBonuses.Apply(exp, jp, info.CharacterStamina, info.CharacterLevel,
                         _rules?.CurrentValue?.StaminaBonusRate ?? 1m, Progression.MonsterRewardBonuses.InDungeon(x, y),
-                        _rules?.CurrentValue?.DungeonRewardBonusRate ?? 0m, HasStaminaSaver(info), pcBangRate);
+                        _rules?.CurrentValue?.DungeonRewardBonusRate ?? 0m, out var bonusLines, HasStaminaSaver(info),
+                        pcBangRate, inGame.ExpMod, pcBangMode);
                     exp = bonus.Exp; jp = bonus.Jp;
-                    // distributeExpToSummons: after the bonuses, before the player's own exp is applied.
-                    _creatures?.ExperienceGained(client, exp);
+                    // distributeExpToSummons: after the bonuses, before the player's own exp is applied; an active
+                    // creature gets input.exp x m_fActiveSummonExpAmp (1, plus the states'), rounded at random
+                    // (GetIntValueByRandom).
+                    _creatures?.ExperienceGained(client, inGame.ActiveSummonExpAmp > 0
+                        ? Rates.RateMath.ScaleRandom(exp, (double)(1 + inGame.ActiveSummonExpAmp), Random.Shared)
+                        : exp);
                     if (info.CharacterStamina != bonus.Stamina)
                     {
                         info.CharacterStamina = bonus.Stamina;
@@ -1235,6 +1242,9 @@ public partial class CombatService : ICombatService
                     info.CharacterChaos += gainedChaos;
                     // Keep notifications and level resolution in the same order as concurrent kill credits.
                     client.Connection.Send(GameCharacterPackets.BuildExpUpdate(info.CharacterHandle, info.CharacterExp, info.CharacterJp));
+                    // onExpChange: SendExpMsg then sendBonusExpJpMsg, only when a bonus applied.
+                    if (GameCharacterPackets.BuildBonusExpJp(info.CharacterHandle, bonusLines) is { } bonusFrame)
+                        client.Connection.Send(bonusFrame);
                     if (gainedChaos > 0)
                     {
                         // procDropChaos: 213 to the region, then StructPlayer::AddChaos's "chaos" property. The kill

@@ -13,6 +13,8 @@ Ordre conseillé : lot 1 (Grâce de Gaïa, le seul vrai contenu 7.3 manquant), l
 
 ## Lot 1 — La Grâce de Gaïa (« Grace »), compétence commune 7.3
 
+**Fait le 2026-12-15** (`docs/packet-specs/1004-bonus-exp-jp.md`).
+
 ### Constat
 
 - **Ce n'est pas un système à part : c'est la compétence 50401, « Grace<Common Skill(version:7.3)> »** (texte

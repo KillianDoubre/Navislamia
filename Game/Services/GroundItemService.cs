@@ -69,12 +69,16 @@ public class GroundItemService : IGroundItemService
         _ = RunAsync();
     }
 
+    /// <summary><c>checkDrop</c>'s <c>fMod = 1 + GetItemChance() × 0.01</c>, never below 0.</summary>
+    public static double ItemChanceFactor(double itemChance) =>
+        double.IsFinite(itemChance) ? Math.Max(0, 1 + itemChance * 0.01) : 1;
+
     public void DropForMonster(GameClient killer, int monsterId, float x, float y, float z,
         long monsterInstanceId = 0, double lootFactor = 1) =>
         DropForMonster(killer, monsterId, x, y, z, monsterInstanceId, lootFactor, null, false);
 
     public void DropForMonster(GameClient killer, int monsterId, float x, float y, float z, long monsterInstanceId,
-        double lootFactor, IReadOnlyList<GameClient> following, bool unclaimed)
+        double lootFactor, IReadOnlyList<GameClient> following, bool unclaimed, double itemChance = 0)
     {
         var entries = _catalog.GetDrops(monsterId);
         if (entries.Count == 0)
@@ -85,7 +89,8 @@ public class GroundItemService : IGroundItemService
 
         // Read once per kill: an event starting mid-roll must not apply to half a table.
         // The level-gap malus of StructMonster::onDead scales every slot's chance, like the rate.
-        var dropRate = _rates.Get(RateType.ItemDrop) * Math.Clamp(lootFactor, 0, 1);
+        // checkDrop: percentage x fMod (1 + the killer's item chance / 100) x fItemDropRate x the level-gap penalty.
+        var dropRate = _rates.Get(RateType.ItemDrop) * Math.Clamp(lootFactor, 0, 1) * ItemChanceFactor(itemChance);
         var cardRate = _rates.Get(RateType.CreatureCardDrop);
 
         IReadOnlyList<DroppedItem> rolled;

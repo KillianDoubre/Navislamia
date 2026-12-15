@@ -24,8 +24,11 @@ public interface IGroundItemService
     /// is the first contributing group's representative, <paramref name="following"/> the next two, and
     /// <paramref name="unclaimed"/> a raid boss's loot, whose order the official leaves empty.
     /// </summary>
+    /// <param name="itemChance">The killer's <c>fItemChance</c> (luck / 5, the Grace's +50…): <c>checkDrop</c> multiplies every
+    /// slot's chance by <c>1 + itemChance × 0.01</c> (<c>StructMonster.cpp:1794</c>, <c>:1820</c>).</param>
     void DropForMonster(GameClient killer, int monsterId, float x, float y, float z, long monsterInstanceId,
-        double lootFactor, System.Collections.Generic.IReadOnlyList<GameClient> following, bool unclaimed) =>
+        double lootFactor, System.Collections.Generic.IReadOnlyList<GameClient> following, bool unclaimed,
+        double itemChance = 0) =>
         DropForMonster(killer, monsterId, x, y, z, monsterInstanceId, lootFactor);
 
     /// <summary>The gold pile of a kill, with the same order as its loot.</summary>

@@ -71,6 +71,7 @@ public partial class SkillCastService : ISkillCastService
     private readonly IEtherealWear _ethereal;
     private readonly IFieldPropUse _propUse;
     private readonly IEventAreaWorldEffects _worldEffects;
+    private readonly IItemCostLedger _costs;
 
     /// <summary>How long past its casting time a prop stays held by a cast that never ended.</summary>
     private const uint PropCastGrace = 200;
@@ -87,8 +88,9 @@ public partial class SkillCastService : ISkillCastService
         Creatures.ICreatureService creatures = null, Dungeons.IDungeonService dungeons = null,
         Huntaholic.IHuntaholicEvents huntaholic = null, IDynamicFieldProps dynamicProps = null, IEtherealWear ethereal = null,
         Compete.ICompeteService compete = null, IFieldPropUse propUse = null,
-        IEventAreaWorldEffects worldEffects = null)
+        IEventAreaWorldEffects worldEffects = null, IItemCostLedger costs = null)
     {
+        _costs = costs;
         _worldEffects = worldEffects;
         _propUse = propUse;
         _compete = compete;
@@ -152,6 +154,14 @@ public partial class SkillCastService : ISkillCastService
 
     public void Cast(GameClient client, GameActionPackets.SkillRequest request)
     {
+        // A learned spell paid in items (the Grace, 50401) is judged on the bag first, which only the database knows.
+        if (_costs is not null && request.Caster == client.ConnectionInfo.CharacterHandle
+            && _catalog.TryGet(request.SkillId, out var paid) && paid.Kind == SkillCastKind.StateByItem)
+        {
+            _ = CastPaidAsync(client, request);
+            return;
+        }
+
         // A prop whose conditions need the bag or the quests (IsUsable) is judged before the cast starts.
         if (_propUse is not null && _catalog.TryGet(request.SkillId, out var asked) && asked.Kind == SkillCastKind.ActivateProp
             && client.ConnectionInfo.TryResolveProp(request.Target, out var propId) && TryGetPropTemplate(propId, out var prop)
@@ -162,6 +172,44 @@ public partial class SkillCastService : ISkillCastService
         }
 
         TryCast(client, request, false);
+    }
+
+    /// <summary>
+    /// <c>StructSkill::Cast</c> for a learned <c>EF_ADD_STATE_BY_USING_ITEM</c> spell: the level asked (1 to 19, within
+    /// the learned one), then <c>NOT_ENOUGH_ITEM</c> unless the bag holds <c>var(level)</c> units of item <c>var0</c>; the
+    /// units are erased when the spell fires (<c>ProcSkill</c>). Before, a learned 314 was refused outright.
+    /// </summary>
+    private async Task CastPaidAsync(GameClient client, GameActionPackets.SkillRequest request)
+    {
+        try
+        {
+            var info = client.ConnectionInfo;
+            if (!info.LearnedSkills.TryGetValue(request.SkillId, out var learned) || learned == 0)
+            {
+                SendCastFailed(client, request, ResultCode.AccessDenied);
+                return;
+            }
+
+            var level = request.SkillLevel >= 1 && request.SkillLevel < learned ? request.SkillLevel : learned;
+            if (!TryGetItemCost(request.SkillId, level, out var itemCode, out var count))
+            {
+                SendCastFailed(client, request, ResultCode.NotActable);
+                return;
+            }
+
+            if (await _costs.CountAsync(info.CharacterName, itemCode) < count)
+            {
+                SendCastFailed(client, request, ResultCode.NotEnoughItem);
+                return;
+            }
+
+            TryCast(client, request with { SkillLevel = (byte)level }, false, null, out _, new ItemCost(itemCode, count));
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(exception, "{clientTag} paid spell {skillId} could not be judged", client.ClientTag, request.SkillId);
+            SendCastFailed(client, request, ResultCode.DBError);
+        }
     }
 
     private async Task CastAfterPropConditionsAsync(GameClient client, GameActionPackets.SkillRequest request,
@@ -284,7 +332,7 @@ public partial class SkillCastService : ISkillCastService
         TryCast(client, request, serverInitiated, null, out _);
 
     private bool TryCast(GameClient client, GameActionPackets.SkillRequest request, bool serverInitiated, ItemCast item,
-        out ResultCode failure)
+        out ResultCode failure, ItemCost cost = null)
     {
         // An item's cast answers its 253 instead (UseItem returns CastSkill's code): no failed ST_Casting then.
         bool Refuse(ResultCode code, out ResultCode reason)
@@ -311,7 +359,7 @@ public partial class SkillCastService : ISkillCastService
             { return Refuse(ResultCode.NotActable, out failure); }
 
         if (!TryValidate(client, request, now, out var fields, out var targetInstanceId, out var skillLevel,
-                out var error, item))
+                out var error, item, cost))
         {
             return Refuse(error, out failure);
         }
@@ -337,7 +385,7 @@ public partial class SkillCastService : ISkillCastService
 
         request = request with { SkillLevel = skillLevel };
         var pending = new PendingCast(request, fields, skillLevel, targetInstanceId, now, unchecked(now + castDelay))
-        { PlayerTarget = ResolvePlayerTarget(targetInstanceId), Item = item };
+        { PlayerTarget = ResolvePlayerTarget(targetInstanceId), Item = item, Cost = cost };
 
         // One cast at a time: a second request while one is being cast is refused, never queued.
         lock (info.CastLock)
@@ -592,7 +640,10 @@ public partial class SkillCastService : ISkillCastService
                 RespawnMonsterAt(client, fields, skillLevel, now);
                 break;
             case SkillCastKind.StateByItem:
-                ApplyDebuff(client, fields, skillLevel, now, targetInstanceId);
+                // STATE_SKILL_FUNCTOR lands on the target the spell has: the caster for a beneficial one (the Grace),
+                // a monster or a player for a harmful one (the lunar chip).
+                if (fields.IsHarmful) ApplyDebuff(client, fields, skillLevel, now, targetInstanceId);
+                else ApplyBuff(client, fields, skillLevel, now);
                 break;
             case SkillCastKind.Return:
                 // TOWN_PORTAL / RETURN_FEATHER / RETURN_BACK_FEATHER: the item use carries the effect (the feather is
@@ -656,6 +707,12 @@ public partial class SkillCastService : ISkillCastService
             cast.Item?.OnFire?.Invoke(client);
         }
 
+        // ProcSkill: a learned spell's price leaves the bag once the spell has landed.
+        if (cast.Cost is { } cost && _costs is not null)
+        {
+            _ = _costs.SpendAsync(client, cost.ItemCode, cost.Count);
+        }
+
         if (!fireSent)
         {
             SendSkill(client, request, fields.Kind, targetInstanceId, SkillPacketType.Fire, 0, 0, hit);
@@ -663,7 +720,8 @@ public partial class SkillCastService : ISkillCastService
 
         // Only a buff or an aura moves the caster's stat block. A heal changes HP, which travels as a
         // property; a debuff and an attack land on a monster.
-        if (fields.Kind is SkillCastKind.Buff or SkillCastKind.Aura)
+        if (fields.Kind is SkillCastKind.Buff or SkillCastKind.Aura
+            || fields.Kind == SkillCastKind.StateByItem && !fields.IsHarmful)
         {
             SendStatRefresh(client, info);
         }
@@ -860,7 +918,7 @@ public partial class SkillCastService : ISkillCastService
 
     private bool TryValidate(GameClient client, GameActionPackets.SkillRequest request, uint now,
         out CastableBuffFields fields, out long targetInstanceId, out byte skillLevel, out ResultCode error,
-        ItemCast item = null)
+        ItemCast item = null, ItemCost cost = null)
     {
         var info = client.ConnectionInfo;
         fields = default;
@@ -932,9 +990,9 @@ public partial class SkillCastService : ISkillCastService
             {
                 skillLevel = item.SkillLevel;
             }
-            else if (fields.Kind == SkillCastKind.StateByItem)
+            else if (fields.Kind == SkillCastKind.StateByItem && cost is null)
             {
-                // Its price is judged on the bag, which only the item use reads.
+                // Its price is judged on the bag first (CastPaidAsync): a cast that did not go through it is refused.
                 error = ResultCode.AccessDenied;
                 return false;
             }
@@ -1048,7 +1106,7 @@ public partial class SkillCastService : ISkillCastService
             return TryResolveDeadPlayer(info, request.Target, out targetInstanceId, out error);
         }
 
-        if (TargetsAMonster(kind))
+        if (TargetsAMonster(kind) && !(kind == SkillCastKind.StateByItem && !fields.IsHarmful))
         {
             if (!info.TryResolveMonster(request.Target, out targetInstanceId))
             {

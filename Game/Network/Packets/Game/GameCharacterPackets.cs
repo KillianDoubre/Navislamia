@@ -305,6 +305,32 @@ public static class GameCharacterPackets
         return packet;
     }
 
+    /// <summary>
+    /// <c>TS_SC_BONUS_EXP_JP</c> (1004), as <c>StructPlayer::sendBonusExpJpMsg</c> writes it (<c>GameMessage.h:2134-2151</c>,
+    /// <c>#pragma pack(1)</c>): handle @7, count u16 @11, then <paramref name="lines"/> as 20-byte records — type i32,
+    /// rate i32 (percent), exp i64, jp i32. Null when there is no line: the official sends nothing then.
+    /// </summary>
+    public static byte[] BuildBonusExpJp(uint handle, IReadOnlyList<Navislamia.Game.Services.Progression.BonusLine> lines)
+    {
+        if (lines is null || lines.Count == 0) return null;
+        var count = Math.Min(lines.Count, ushort.MaxValue);
+        var packet = CreatePacket(GamePackets.TM_SC_BONUS_EXP_JP, HeaderSize + 6 + 20 * count);
+        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(HeaderSize, 4), handle);
+        BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(HeaderSize + 4, 2), (ushort)count);
+        for (var i = 0; i < count; i++)
+        {
+            var at = HeaderSize + 6 + 20 * i;
+            var line = lines[i];
+            BinaryPrimitives.WriteInt32LittleEndian(packet.AsSpan(at, 4), line.Type);
+            BinaryPrimitives.WriteInt32LittleEndian(packet.AsSpan(at + 4, 4), line.RatePercent);
+            BinaryPrimitives.WriteInt64LittleEndian(packet.AsSpan(at + 8, 8), line.Exp);
+            BinaryPrimitives.WriteInt32LittleEndian(packet.AsSpan(at + 16, 4), (int)Math.Clamp(line.Jp, int.MinValue, int.MaxValue));
+        }
+
+        WriteChecksum(packet);
+        return packet;
+    }
+
     public static byte[] BuildEmptyAddedSkillList(uint handle)
     {
         var packet = CreatePacket(GamePackets.TM_SC_ADDED_SKILL_LIST, HeaderSize + 6);

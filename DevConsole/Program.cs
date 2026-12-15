@@ -483,6 +483,7 @@ public class Program
         services.AddSingleton<Navislamia.Game.Services.Casting.CastInterrupts>();
         services.AddSingleton<Navislamia.Game.Services.Casting.ICastInterrupts>(provider =>
             provider.GetRequiredService<Navislamia.Game.Services.Casting.CastInterrupts>());
+        services.AddSingleton<IItemCostLedger, ItemCostLedger>();
         services.AddSingleton<ISkillCastService, SkillCastService>();
         services.AddSingleton<IBuffPersistence, BuffPersistence>();
         services.AddSingleton<INpcResourceRepository, NpcResourceRepository>();

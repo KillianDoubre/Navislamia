@@ -26,7 +26,13 @@ public class StateCatalog : IStateCatalog
     public const int ParameterInc = 1;
     public const int ParameterAmp = 2;
 
-    public static readonly int[] SupportedEffectTypes = { ParameterInc, ParameterAmp };
+    /// <summary>
+    /// <c>EF_AMP_AND_INC_ITEM_CHANCE</c> (201, the Grace's state 314101): <c>fItemChance += (v0 + v1 × level) × 100</c>
+    /// (<c>CalculateStat.cpp:2807</c>). Its EXP parts (v2..v5) are not stats: <see cref="Progression.InGameBonus"/>.
+    /// </summary>
+    public const int AmpAndIncItemChance = 201;
+
+    public static readonly int[] SupportedEffectTypes = { ParameterInc, ParameterAmp, AmpAndIncItemChance };
 
     private static readonly int[] ParameterTriplets = { 0, 1, 2, 3, 4, 5 };
 
@@ -107,6 +113,19 @@ public class StateCatalog : IStateCatalog
         if (state.Values is null || !SupportedEffectTypes.Contains(state.EffectType))
         {
             return Array.Empty<StateEffectTemplate>();
+        }
+
+        if (state.EffectType == AmpAndIncItemChance)
+        {
+            if (state.Values.Length < 2 || (state.Values[0] == 0 && state.Values[1] == 0))
+            {
+                return Array.Empty<StateEffectTemplate>();
+            }
+
+            return new[]
+            {
+                new StateEffectTemplate(StatTarget.ItemChance, (float)state.Values[0] * 100f, (float)state.Values[1] * 100f, false)
+            };
         }
 
         var isPercent = state.EffectType == ParameterAmp;

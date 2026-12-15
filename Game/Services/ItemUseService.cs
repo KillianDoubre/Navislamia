@@ -501,43 +501,12 @@ public class ItemUseService : IItemUseService
         }
     }
 
-    private async Task<long> CountCarriedAsync(string characterName, int itemCode)
-    {
-        var items = await _characterService.GetCarriedItemsAsync(characterName);
-        long total = 0;
-        foreach (var carried in items)
-        {
-            if (carried.ItemResourceId == itemCode && carried.WearInfo == ItemWearType.None) total += carried.Amount;
-        }
-
-        return total;
-    }
+    private Task<long> CountCarriedAsync(string characterName, int itemCode) =>
+        new ItemCostLedger(_characterService).CountAsync(characterName, itemCode);
 
     /// <summary><c>ProcSkill</c>'s <c>EraseItem( costItem, requiredItemCount )</c>, stack by stack.</summary>
-    private async Task SpendCostAsync(GameClient client, int itemCode, long count)
-    {
-        try
-        {
-            var items = await _characterService.GetCarriedItemsAsync(client.ConnectionInfo.CharacterName);
-            foreach (var carried in items)
-            {
-                if (count <= 0) break;
-                if (carried.ItemResourceId != itemCode || carried.WearInfo != ItemWearType.None) continue;
-                var taken = Math.Min(count, carried.Amount);
-                var remaining = await _characterService.ConsumeItemAsync(client.ConnectionInfo.CharacterName,
-                    (uint)carried.Id, taken);
-                if (remaining is null) continue;
-                count -= taken;
-                client.Connection.Send(remaining == 0
-                    ? GameCharacterPackets.BuildDestroyItem((uint)carried.Id)
-                    : GameCharacterPackets.BuildUpdateItemCount((uint)carried.Id, remaining.Value));
-            }
-        }
-        catch (Exception exception)
-        {
-            _logger.Error(exception, "Could not spend the cost of an item spell for {clientTag}", client.ClientTag);
-        }
-    }
+    private Task SpendCostAsync(GameClient client, int itemCode, long count) =>
+        new ItemCostLedger(_characterService).SpendAsync(client, itemCode, count);
 
     /// <summary>One unit of the item spent, its stack update sent; false when it is gone.</summary>
     private async Task<bool> SpendAsync(GameClient client, uint itemHandle)

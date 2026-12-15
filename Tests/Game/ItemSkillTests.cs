@@ -60,7 +60,9 @@ public class ItemSkillTests
 
     private const uint MonsterHandle = 0x40000001;
 
-    private static Harness Build(params CastableBuffFields[] skills)
+    private static Harness Build(params CastableBuffFields[] skills) => Build(null, skills);
+
+    private static Harness Build(IItemCostLedger costs, params CastableBuffFields[] skills)
     {
         var catalog = A.Fake<IBuffCatalog>();
         foreach (var skill in skills)
@@ -83,7 +85,7 @@ public class ItemSkillTests
         }));
         var world = A.Fake<IEventAreaWorldEffects>();
         var service = new SkillCastService(catalog, stats, A.Fake<IStateCatalog>(), monsters, A.Fake<ICombatService>(),
-            A.Fake<IFieldPropCatalog>(), A.Fake<IWarpService>(), runTicks: false, worldEffects: world);
+            A.Fake<IFieldPropCatalog>(), A.Fake<IWarpService>(), runTicks: false, worldEffects: world, costs: costs);
         var connection = new StorageTestHarness.FrameConnection(Array.Empty<byte>());
         var client = StorageTestHarness.NewGameClient(connection);
         var info = StorageTestHarness.Session(client);
@@ -214,6 +216,55 @@ public class ItemSkillTests
         h.Service.Cast(h.Client, new GameActionPackets.SkillRequest(6010, 1, MonsterHandle, 0, 0, 0, 0, 1));
         BinaryPrimitives.ReadUInt16LittleEndian(h.Connection.Sent.Single().AsSpan(52, 2))
             .Should().Be((ushort)ResultCode.AccessDenied);
+    }
+
+    // ---- the Grace (50401): a learned 314 paid in Grace Slivers from the bag ----
+
+    private static readonly decimal[] GraceVars =
+        { 690304m, 1m, 1m, 1m, 1m, 1m, 2m, 2m, 2m, 8m, 12m, 23m, 37m, 55m, 76m, 107m, 129m, 206m, 330m, 500m };
+
+    [Test]
+    public void A_learned_grace_without_its_slivers_is_refused_not_enough_item()
+    {
+        var costs = A.Fake<IItemCostLedger>();
+        A.CallTo(() => costs.CountAsync(A<string>._, 690304)).Returns(7L);
+        var h = Build(costs, Fields(50401, SkillCastKind.StateByItem, 314, state: 314101, vars: GraceVars));
+        h.Info.LearnedSkills[50401] = 9;
+
+        h.Service.Cast(h.Client, new GameActionPackets.SkillRequest(50401, 1, 1, 0, 0, 0, 0, 9));
+
+        BinaryPrimitives.ReadUInt16LittleEndian(h.Connection.Sent.Single().AsSpan(52, 2))
+            .Should().Be((ushort)ResultCode.NotEnoughItem, "level 9 costs var(9) = 8 slivers");
+        A.CallTo(() => costs.SpendAsync(A<GameClient>._, A<int>._, A<long>._)).MustNotHaveHappened();
+    }
+
+    [Test]
+    public void A_learned_grace_lands_on_its_caster_and_spends_its_slivers_when_it_fires()
+    {
+        var costs = A.Fake<IItemCostLedger>();
+        A.CallTo(() => costs.CountAsync(A<string>._, 690304)).Returns(8L);
+        var h = Build(costs, Fields(50401, SkillCastKind.StateByItem, 314, cooldown: 18000m, state: 314101, vars: GraceVars));
+        h.Info.LearnedSkills[50401] = 9;
+
+        h.Service.Cast(h.Client, new GameActionPackets.SkillRequest(50401, 1, 1, 0, 0, 0, 0, 9));
+
+        Steps(h).Should().Contain(SkillPacketType.Fire);
+        lock (h.Info.BuffLock) h.Info.ActiveBuffs.Should().Contain(b => b.StateId == 314101, "a beneficial 314 lands on the caster");
+        A.CallTo(() => costs.SpendAsync(h.Client, 690304, 8L)).MustHaveHappenedOnceExactly();
+        h.Info.SkillCooldowns.Should().ContainKey(50401, "a learned spell arms its cool-down");
+    }
+
+    [Test]
+    public void A_grace_nobody_learned_is_refused_before_the_bag_is_read()
+    {
+        var costs = A.Fake<IItemCostLedger>();
+        var h = Build(costs, Fields(50401, SkillCastKind.StateByItem, 314, state: 314101, vars: GraceVars));
+
+        h.Service.Cast(h.Client, new GameActionPackets.SkillRequest(50401, 1, 1, 0, 0, 0, 0, 1));
+
+        BinaryPrimitives.ReadUInt16LittleEndian(h.Connection.Sent.Single().AsSpan(52, 2))
+            .Should().Be((ushort)ResultCode.AccessDenied);
+        A.CallTo(() => costs.CountAsync(A<string>._, A<int>._)).MustNotHaveHappened();
     }
 
     // ---- the item use: the price of a 314 ----
