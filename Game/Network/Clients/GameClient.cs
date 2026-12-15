@@ -1296,7 +1296,7 @@ public class GameClient : Client
     ///
     /// A malformed frame (length other than 39, or a name without its NUL inside the 31 bytes) is only logged:
     /// no refusal is sent for a frame the client did not build. The server must never emit a 4500 — the 7.3
-    /// client does not route that id (it falls into its "message non traité" log).
+    /// client does not route that id (it falls into its "unprocessed message" log).
     /// </summary>
     private void HandleCompeteRequest(byte[] buffer)
     {
@@ -2066,7 +2066,7 @@ public class GameClient : Client
 
     /// <summary>
     /// <c>TM_CS_STOP_BOOTH</c> (701). Closing with no booth open stays idempotent and answers
-    /// <c>Success</c>: it is a tranché choice, no source fixes it. The items the client declared are
+    /// <c>Success</c>: it is a deliberate choice, no source fixes it. The items the client declared are
     /// forgotten and nothing is persisted — a booth does not survive the session.
     /// </summary>
     private void HandleStopBooth(byte[] packet)
@@ -3858,7 +3858,7 @@ public class GameClient : Client
                 continue;
             }
 
-            // The creature farm (ferme de créatures) socle: TM_CS_REQUEST_FARM_INFO (6000), TM_CS_FOSTER_CREATURE
+            // The creature farm socle: TM_CS_REQUEST_FARM_INFO (6000), TM_CS_FOSTER_CREATURE
             // (6002), TM_CS_RETRIEVE_CREATURE (6004), TM_CS_NURSE_CREATURE (6006) and TM_CS_REQUEST_FARM_MARKET
             // (6008). The five frames are read and bounded; 6000 is answered with a TM_SC_FARM_INFO (6001) filled
             // from the farm's storage, a well formed 6002 with a TM_SC_RESULT_FOSTER (6003, 1 accepted / 0

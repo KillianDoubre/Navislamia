@@ -244,7 +244,7 @@ public class SummonWorldTests
             offsetX.Should().BeGreaterOrEqualTo(-range / 2f).And.BeLessThan(range / 2f);
             offsetY.Should().BeGreaterOrEqualTo(-range / 2f).And.BeLessThan(range / 2f);
             BinaryPrimitives.ReadSingleLittleEndian(entry.AsSpan(20, 4)).Should().Be(4.5f,
-                "NON ÉTABLI 6 leaves z to the caller, and z is never the master's");
+                "z is left to the caller, and z is never the master's");
             entry[24].Should().Be(3, "the layer is the master's");
             BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(64, 4)).Should().Be(MasterHandle);
         }
@@ -393,7 +393,7 @@ public class SummonWorldTests
         entry.Z.Should().Be(4.5f);
         entry.NoiseRange.Should().Be(SummonWorldService.LoginNoiseRange);
         entry.IsFirstEnter.Should().BeTrue();
-        entry.Enhance.Should().Be(0, "nothing fills enhance yet (NON ÉTABLI 7)");
+        entry.Enhance.Should().Be(0, "nothing fills enhance yet (not established)");
     }
 
     // --------------------------------------------------------------------------------------- helpers

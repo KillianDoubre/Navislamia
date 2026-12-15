@@ -1300,7 +1300,7 @@ public partial class SkillCastService : ISkillCastService
     }
 
     /// <summary>
-    /// The kinds whose target is a monster rather than the caster. Taming is one of them since étape 0 of
+    /// The kinds whose target is a monster rather than the caster. Taming is one of them since step 0 of
     /// the socle: the creature spell 4003 is cast at a monster, so an unresolvable handle must answer
     /// <c>NotExist</c> rather than land on the caster.
     /// </summary>

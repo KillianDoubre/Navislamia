@@ -110,7 +110,7 @@ public static class GamePetPackets
     /// <summary>
     /// Reads <c>TM_CS_SET_PET_FILTER</c> (355), whose frame the client builds at <c>SFrame.exe</c>
     /// @<c>0x48e1f0</c> from its <c>PET_PICKUP_FILTER</c> option. Only the exact 15-byte form is read; the
-    /// value is returned raw, its meaning being <c>NON ÉTABLI</c>.
+    /// value is returned raw, its meaning being not established.
     /// </summary>
     public static bool TryReadSetPetFilter(ReadOnlySpan<byte> packet, out uint handle, out uint filter)
     {

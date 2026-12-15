@@ -31,7 +31,7 @@ public sealed class HuntingGrounds
             : Path.Combine(options.RepositoryRoot, "DevConsole", "monster-spawns.73.json");
         if (path is null || !File.Exists(path))
         {
-            Console.WriteLine("Chasse : DevConsole/monster-spawns.73.json introuvable.");
+            Console.WriteLine("Hunt: DevConsole/monster-spawns.73.json not found.");
             return null;
         }
 
@@ -73,12 +73,12 @@ public sealed class HuntingGrounds
 
         if (spots.Count == 0)
         {
-            Console.WriteLine("Chasse : aucune zone de monstres ne correspond.");
+            Console.WriteLine("Hunt: no monster area matches.");
             return null;
         }
 
-        Console.WriteLine($"Chasse : {spots.Count} terrains ({spots.Sum(s => s.Monsters)} monstres" +
-                          (levels.Count > 0 ? $", niveau moyen {spots.Average(s => s.Level).ToString("0", CultureInfo.InvariantCulture)})" : ", niveaux inconnus)"));
+        Console.WriteLine($"Hunt: {spots.Count} grounds ({spots.Sum(s => s.Monsters)} monsters" +
+                          (levels.Count > 0 ? $", average level {spots.Average(s => s.Level).ToString("0", CultureInfo.InvariantCulture)})" : ", levels unknown)"));
         return new HuntingGrounds(spots);
     }
 
@@ -96,7 +96,7 @@ public sealed class HuntingGrounds
         }
         catch (Exception exception)
         {
-            Console.WriteLine($"Chasse : Arcadia illisible ({exception.Message}), terrains choisis sans niveau.");
+            Console.WriteLine($"Hunt: Arcadia unreadable ({exception.Message}), grounds chosen without level.");
         }
 
         return levels;

@@ -93,7 +93,7 @@ public sealed class PetWorldService
     /// Takes one pet out of the world: <c>TS_SC_UNSUMMON_PET</c> (350) then <c>TS_SC_LEAVE</c> (9), both to
     /// the master. The client needs no more than the 350 — it finds the actor by its handle, checks the
     /// <c>objType</c> (7) and removes it itself — so the 9 is the summon socle's symmetry
-    /// (<c>SummonWorldService.Leave</c>), whose real need for a pet is <c>NON ÉTABLI</c>. The <paramref
+    /// (<c>SummonWorldService.Leave</c>), whose real need for a pet is not established. The <paramref
     /// name="session"/> only labels the log line. Returns false, and sends nothing, on a missing connection
     /// or an empty handle.
     /// </summary>

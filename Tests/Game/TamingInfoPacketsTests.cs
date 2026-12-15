@@ -17,7 +17,7 @@ namespace Tests.Game;
 /// scope.
 /// <para>
 /// The frame is server to client only. Nothing emits it yet: the attempt that would — the tamer state, the
-/// card flags and the regional broadcast — is étape 1 of the socle, so this lot delivers the encoder and
+/// card flags and the regional broadcast — is step 1 of the socle, so this lot delivers the encoder and
 /// the receive-loop arm that keeps a declared id away from the throwing switch, nothing more.
 /// </para>
 /// </summary>

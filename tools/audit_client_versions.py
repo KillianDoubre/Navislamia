@@ -63,35 +63,35 @@ def main():
                   | numbers("DevConsole/item-shop.73.json"))
     excluded = json.loads((ROOT / "Game/Services/client-later-content.json").read_text(encoding="utf-8"))
 
-    report = ["| Ressource | Marqueur | Atteignable | Par |", "|---|---|---|---|"]
+    report = ["| Resource | Marker | Reachable | Through |", "|---|---|---|---|"]
     skills = {as_int(r["id"]): r for r in rows("SkillResource")}
     for sid, row in sorted(skills.items()):
         marks = [v for v in (later(row["text_id"]), later(row["tooltip_id"]),
                              later(60000000 + as_int(row["state_id"])) if as_int(row["state_id"]) else None) if v]
         if not marks:
             continue
-        by = [name for name, ok in (("arbre", sid in learnable), ("objet", sid in item_skills),
-                                    ("monstre", sid in monster_skills)) if ok]
-        report.append(f"| compétence {sid} (état {as_int(row['state_id']) or '—'}) | {max(marks)} | "
-                      f"{'oui' if by else 'non'} | {', '.join(by) or '—'} |")
+        by = [name for name, ok in (("tree", sid in learnable), ("item", sid in item_skills),
+                                    ("monster", sid in monster_skills)) if ok]
+        report.append(f"| skill {sid} (state {as_int(row['state_id']) or '—'}) | {max(marks)} | "
+                      f"{'yes' if by else 'no'} | {', '.join(by) or '—'} |")
     for row in rows("ItemResource"):
         iid = as_int(row["id"])
         mark = later(row["name_id"]) or (later(60000000 + as_int(row["state_id"])) if as_int(row["state_id"]) else None)
         if mark:
-            report.append(f"| objet {iid} | {mark} | {'oui' if iid in obtainable else 'non'} | "
-                          f"{'marché, butin ou boutique' if iid in obtainable else '—'} |")
+            report.append(f"| item {iid} | {mark} | {'yes' if iid in obtainable else 'no'} | "
+                          f"{'market, loot or shop' if iid in obtainable else '—'} |")
     for row in rows("QuestResource"):
         qid = as_int(row["id"])
         mark = later(80000000 + qid)
         if mark:
-            report.append(f"| quête {qid} | {mark} | {'non' if qid in excluded['Quests'] else 'oui'} | "
-                          f"{'retirée (ClientLaterContent)' if qid in excluded['Quests'] else 'offerte'} |")
+            report.append(f"| quest {qid} | {mark} | {'no' if qid in excluded['Quests'] else 'yes'} | "
+                          f"{'removed (ClientLaterContent)' if qid in excluded['Quests'] else 'offered'} |")
     for row in rows("NpcResource"):
         nid = as_int(row["id"])
         mark = later(row["name_text_id"]) or later(row["text_id"])
         if mark:
             gone = nid in excluded["Npcs"]
-            report.append(f"| PNJ {nid} | {mark} | {'non' if gone else 'oui'} | {'retiré' if gone else 'posé si son drapeau le permet'} |")
+            report.append(f"| NPC {nid} | {mark} | {'no' if gone else 'yes'} | {'removed' if gone else 'placed if its flag allows'} |")
 
     text = "\n".join(report) + "\n"
     if len(sys.argv) > 2:

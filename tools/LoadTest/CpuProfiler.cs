@@ -56,7 +56,7 @@ public static class CpuProfiler
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            Console.WriteLine($"Profil : capture impossible ({exception.Message}).");
+            Console.WriteLine($"Profile: capture failed ({exception.Message}).");
             return false;
         }
     }
@@ -72,7 +72,7 @@ public static class CpuProfiler
     {
         if (!IsElevated)
         {
-            Console.WriteLine("Profil ETW : le test doit tourner en administrateur (élevé) pour lire les échantillons du noyau.");
+            Console.WriteLine("ETW profile: the test must run as administrator (elevated) to read the kernel samples.");
             return false;
         }
 
@@ -108,7 +108,7 @@ public static class CpuProfiler
         }
         catch (Exception exception)
         {
-            Console.WriteLine($"Profil ETW : capture impossible ({exception.GetType().Name} : {exception.Message}).");
+            Console.WriteLine($"ETW profile: capture failed ({exception.GetType().Name}: {exception.Message}).");
             return false;
         }
     }
@@ -189,7 +189,7 @@ public static class CpuProfiler
                 }
                 catch (Exception exception)
                 {
-                    Console.WriteLine($"  symboles de {file.Name} indisponibles ({exception.Message})");
+                    Console.WriteLine($"  symbols of {file.Name} unavailable ({exception.Message})");
                 }
             }
 

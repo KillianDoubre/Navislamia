@@ -6,7 +6,7 @@ namespace Navislamia.Game.Services;
 /// <remarks>
 /// <see cref="TamingId"/> and <see cref="TamingPercentage"/> are that row's taming columns, carried so the
 /// taming path can reach them from <see cref="MonsterWorldState.TryGetInstance"/> without a database round
-/// trip. Nothing reads <see cref="TamingPercentage"/> yet: the draw at the monster's death is étape 1, and
+/// trip. Nothing reads <see cref="TamingPercentage"/> yet: the draw at the monster's death is step 1, and
 /// it also needs the card flags and the loot skip that do not exist here. <see cref="TamingId"/> is what
 /// <see cref="TamingRules.IsTamable"/> judges.
 /// <para>

@@ -46,7 +46,7 @@ public static class GameQuestPackets
     /// <para>
     /// <c>pendingQuests</c> is written as <c>0</c> and no table follows: the count is proven to exist
     /// (the client's table starts at <c>frame+0xb</c>) but the 8-byte entries themselves are never
-    /// walked by the 7.3 handler and their content is <c>NON ÉTABLI</c> — the socle therefore emits a
+    /// walked by the 7.3 handler and their content is not established — the socle therefore emits a
     /// zero count rather than entries it cannot justify.
     /// </para>
     /// </summary>

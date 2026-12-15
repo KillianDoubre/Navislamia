@@ -56,7 +56,7 @@ public sealed class SummonWorldService
     /// first (<c>TS_SC_ADD_SUMMON_INFO</c>, which carries the same handle), then the object
     /// (<c>TS_SC_ENTER</c>), placed at the master's position plus the caller's jitter palier.
     /// <para>
-    /// <c>NON ÉTABLI</c> 6 leaves the <c>z</c> to the caller, so the summon is placed at the master's
+    /// The <c>z</c> is left to the caller, so the summon is placed at the master's
     /// <c>x</c>/<c>y</c> and layer only.
     /// </para>
     /// </summary>

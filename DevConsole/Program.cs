@@ -614,9 +614,9 @@ public class Program
             Navislamia.Game.Services.Creatures.CreatureFarmStore>();
         services.AddSingleton<Navislamia.Game.Services.Creatures.ICreatureFarmService,
             Navislamia.Game.Services.Creatures.CreatureFarmService>();
-        // Son chemin d'écriture (6002 → 6003): la couture du coût en tickets est enregistrée sans aucune
-        // ligne — la table n'est pas encore chargée, donc elle rend 0 pour toute clé et tout dépôt est
-        // refusé au lieu d'être accepté sans vérification.
+        // Its write path (6002 → 6003): the ticket cost seam is registered without any row — the table is not
+        // loaded yet, so it answers 0 for every key and every deposit is refused instead of being accepted
+        // unchecked.
         services.AddSingleton<Navislamia.Game.Services.Creatures.ICreatureFarmItemCatalog,
             Navislamia.Game.Services.Creatures.CreatureFarmItemCatalog>();
         // The deposit's cost table is the socle's creature-farm-costs.73.json (ConfigureCreatureFarmTicketCosts).

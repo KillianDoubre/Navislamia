@@ -16,8 +16,8 @@ namespace Tests.Game;
 /// each refusal was decided to carry. Every check has its NGemity source (<c>Skill::PrepareTaming</c>,
 /// <c>Chihiro/src/Skills/Skill.cpp:1611-1638</c>), so none of them needs a database, a world or a session.
 /// <para>
-/// The refusal codes of the last fixture are <em>decisions</em>, not observations: étape 0 does not emit
-/// 90-93 because whether the 7.3 client renders them is <c>NON ÉTABLI</c>.
+/// The refusal codes of the last fixture are <em>decisions</em>, not observations: step 0 does not emit
+/// 90-93 because whether the 7.3 client renders them is not established.
 /// </para>
 /// </summary>
 [TestFixture]
@@ -192,7 +192,7 @@ public class TamingRulesTests
     public void ResultCodeOf_CarriesTheDecidedCodes()
     {
         // ResultCode.cs:104-113 already holds all five: the socle only had to decide which check answers
-        // which one. étape 0 emits none of them (class remarks).
+        // which one. Step 0 emits none of them (class remarks).
         TamingRules.ResultCodeOf(TamingRefusal.None).Should().Be(ResultCode.Success);
         TamingRules.ResultCodeOf(TamingRefusal.NotActable).Should().Be(ResultCode.NotActable);
         TamingRules.ResultCodeOf(TamingRefusal.AlreadyTaming).Should().Be(ResultCode.AlreadyTaming);
@@ -302,8 +302,8 @@ public class TamingClassificationTests
 }
 
 /// <summary>
-/// Étape 0.5: the monster's taming columns must be reachable without a database round trip once the world
-/// is loaded, which is what <see cref="MonsterInstance"/> now carries. The draw itself is étape 1.
+/// Step 0.5: the monster's taming columns must be reachable without a database round trip once the world
+/// is loaded, which is what <see cref="MonsterInstance"/> now carries. The draw itself is step 1.
 /// </summary>
 [TestFixture]
 public class MonsterInstanceTamingColumnsTests

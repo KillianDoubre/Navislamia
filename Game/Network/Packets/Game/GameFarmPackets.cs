@@ -28,11 +28,11 @@ public enum NurseResult : byte
 }
 
 /// <summary>
-/// The creature farm (ferme de créatures) socle, <c>6000</c>-<c>6008</c>. All nine ids are
+/// The creature farm socle, <c>6000</c>-<c>6008</c>. All nine ids are
 /// <c>X(&lt;id&gt;, true)</c> in rzu under a <c>// Since EPIC_7_3</c> marker, so 7.3 keeps the plain ids and no
 /// field of the family is version gated. The 7.3 client routes exactly the four server to client ids
 /// <c>6001</c>, <c>6003</c>, <c>6005</c>, <c>6007</c> and drops the five client to server ones as
-/// "message non traité", which is an independent confirmation of the direction of each frame.
+/// "unprocessed message", which is an independent confirmation of the direction of each frame.
 ///
 /// Only the frames this lot needs are modelled. The server reads <c>6000</c>, <c>6002</c>, <c>6004</c>, <c>6006</c>
 /// and <c>6008</c> and emits four answers: <c>6001</c>, the window's content, <c>6003</c> for a deposition (1

@@ -84,7 +84,7 @@ public sealed class Bot
             if (_grounds is not null) await GoHuntingAsync(stop);
             var act = ActAsync(stop);
             await Task.WhenAny(receive, act);
-            if (!stop.IsCancellationRequested) _metrics.Problem("monde : déconnecté par le serveur");
+            if (!stop.IsCancellationRequested) _metrics.Problem("world: disconnected by the server");
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -95,11 +95,11 @@ public sealed class Bot
         }
         catch (TimeoutException timeout)
         {
-            _metrics.Problem($"{(inWorld ? "monde" : "connexion")} : délai dépassé ({timeout.Message})");
+            _metrics.Problem($"{(inWorld ? "world" : "login")}: timeout ({timeout.Message})");
         }
         catch (Exception exception) when (exception is IOException or System.Net.Sockets.SocketException)
         {
-            _metrics.Problem($"{(inWorld ? "monde" : "connexion")} : {exception.GetType().Name} {exception.Message}");
+            _metrics.Problem($"{(inWorld ? "world" : "login")}: {exception.GetType().Name} {exception.Message}");
         }
         finally
         {
@@ -123,19 +123,19 @@ public sealed class Bot
         auth.Send(Frames.AuthVersionFrame());
         auth.Send(Frames.AuthAccountFrame(Account, _options.Password));
         var result = Frames.AuthResultCode(await auth.WaitForAsync(Frames.AuthResult, LoginTimeout, stop));
-        if (result != 0) throw new BotFailure($"auth : compte refusé (code {result}) — lancer « seed » ?");
+        if (result != 0) throw new BotFailure($"auth: account refused (code {result}) — run \"seed\"?");
 
         auth.Send(Frames.AuthServerListFrame());
         var servers = Frames.ServerList(await auth.WaitForAsync(Frames.AuthServerList, LoginTimeout, stop));
-        if (servers.Count == 0) throw new BotFailure("auth : aucun serveur de jeu enregistré");
+        if (servers.Count == 0) throw new BotFailure("auth: no game server registered");
         var server = _options.ServerIndex is { } wanted
             ? servers.FirstOrDefault(s => s.Index == wanted)
             : servers[0];
-        if (server.Ip is null) throw new BotFailure($"auth : serveur {_options.ServerIndex} absent de la liste");
+        if (server.Ip is null) throw new BotFailure($"auth: server {_options.ServerIndex} missing from the list");
 
         auth.Send(Frames.AuthSelectServerFrame(server.Index));
         var (code, key) = Frames.SelectServer(await auth.WaitForAsync(Frames.AuthSelectServerResult, LoginTimeout, stop));
-        if (code != 0) throw new BotFailure($"auth : sélection du serveur refusée (code {code})");
+        if (code != 0) throw new BotFailure($"auth: server selection refused (code {code})");
 
         _metrics.AuthLogin.Record(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         return (_options.GameIp ?? server.Ip, _options.GamePort ?? server.Port, key);
@@ -148,7 +148,7 @@ public sealed class Bot
         game.Send(Frames.AccountWithAuthFrame(Account, key));
         var (_, verified) = Frames.ResultOf(await game.WaitForAsync(Frames.Result, LoginTimeout, stop,
             f => Frames.ResultOf(f).Request == Frames.AccountWithAuth));
-        if (verified != 0) throw new BotFailure($"jeu : clé refusée (code {verified})");
+        if (verified != 0) throw new BotFailure($"game: key refused (code {verified})");
 
         var characters = await CharacterListAsync(game, stop);
         if (characters.Count == 0)
@@ -157,9 +157,9 @@ public sealed class Bot
             game.Send(Frames.CreateCharacterFrame(_templates.For(_index, name, _options.Crowd)));
             var (_, created) = Frames.ResultOf(await game.WaitForAsync(Frames.Result, LoginTimeout, stop,
                 f => Frames.ResultOf(f).Request == Frames.CreateCharacter));
-            if (created != 0) throw new BotFailure($"jeu : création de {name} refusée (code {created})");
+            if (created != 0) throw new BotFailure($"game: creation of {name} refused (code {created})");
             characters = await CharacterListAsync(game, stop);
-            if (characters.Count == 0) throw new BotFailure("jeu : personnage créé mais absent de la liste");
+            if (characters.Count == 0) throw new BotFailure("game: character created but missing from the list");
         }
 
         var (characterName, race) = characters[0];
@@ -169,10 +169,10 @@ public sealed class Bot
         var login = Frames.LoginResultOf(await game.WaitForAsync(Frames.LoginResult, LoginTimeout, stop, other: f =>
         {
             if (Frames.Id(f) == Frames.Result && Frames.ResultOf(f) is { Request: Frames.Login } refused)
-                throw new BotFailure($"jeu : entrée refusée (code {refused.Code})");
+                throw new BotFailure($"game: entry refused (code {refused.Code})");
             Handle(f);
         }));
-        if (login.Result != 0) throw new BotFailure($"jeu : entrée refusée (code {login.Result})");
+        if (login.Result != 0) throw new BotFailure($"game: entry refused (code {login.Result})");
 
         _metrics.WorldEntry.Record(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         lock (_state)
@@ -310,18 +310,18 @@ public sealed class Bot
                 case Frames.Result when f.Length >= 11:
                 {
                     var (request, code) = Frames.ResultOf(f);
-                    if (code != 0) _metrics.Problem($"refus : requête {request} → code {code}");
+                    if (code != 0) _metrics.Problem($"refusal: request {request} → code {code}");
                     if (code != 0 && request == Frames.AttackRequest) _target = 0;
                     break;
                 }
 
                 case Frames.CantAttack when f.Length >= 19:
-                    _metrics.Problem($"refus : attaque impossible (raison {Frames.I32(f, 15)})");
+                    _metrics.Problem($"refusal: cannot attack (reason {Frames.I32(f, 15)})");
                     _target = 0;
                     break;
 
                 case Frames.Disconnect:
-                    _metrics.Problem("monde : TS_SC_DISCONNECT_DESC reçu");
+                    _metrics.Problem("world: TS_SC_DISCONNECT_DESC received");
                     break;
             }
         }
@@ -404,7 +404,7 @@ public sealed class Bot
 
                 if (_pendingChat != 0 && Stopwatch.GetElapsedTime(_pendingChat).TotalSeconds > 5)
                 {
-                    _metrics.Problem("monde : chat sans écho en 5 s");
+                    _metrics.Problem("world: chat without an echo within 5 s");
                     _pendingChat = 0;
                 }
 
@@ -451,7 +451,7 @@ public sealed class Bot
 
                     if (_pendingPartyChat != 0 && Stopwatch.GetElapsedTime(_pendingPartyChat).TotalSeconds > 5)
                     {
-                        _metrics.Problem("monde : chat de groupe sans écho en 5 s");
+                        _metrics.Problem("world: party chat without an echo within 5 s");
                         _pendingPartyChat = 0;
                     }
                 }

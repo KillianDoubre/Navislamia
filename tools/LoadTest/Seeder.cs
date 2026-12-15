@@ -16,7 +16,7 @@ public static class Seeder
     {
         if (options.AuthDatabase is null)
         {
-            Console.WriteLine("Base d'authentification introuvable : lancer l'outil depuis le dépôt (AuthServer/appsettings.json).");
+            Console.WriteLine("Authentication database not found: run the tool from the repository (AuthServer/appsettings.json).");
             return 1;
         }
 
@@ -33,9 +33,9 @@ public static class Seeder
             created++;
         }
 
-        Console.WriteLine($"{options.Count} comptes {LoadOptions.AccountName(options.Prefix, 1)}…" +
-                          $"{LoadOptions.AccountName(options.Prefix, options.Count)} prêts ({created} créés, " +
-                          $"mot de passe « {options.Password} »).");
+        Console.WriteLine($"{options.Count} accounts {LoadOptions.AccountName(options.Prefix, 1)}…" +
+                          $"{LoadOptions.AccountName(options.Prefix, options.Count)} ready ({created} created, " +
+                          $"password \"{options.Password}\").");
         return 0;
     }
 }

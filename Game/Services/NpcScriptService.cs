@@ -502,7 +502,7 @@ public sealed class NpcScriptService : INpcScriptService
             // A prop's or an area's script fails silently, like a Lua error under UseProp or an enter handler.
             if (dialog)
                 client.Connection.Send(GameChatPackets.BuildChat("@SCRIPT", TownTeleportRules.ChatNpc,
-                    "Cette opération n’est pas disponible pour votre personnage ou vos objets."));
+                    "This operation is not available for your character or your items."));
             return null;
         }
     }

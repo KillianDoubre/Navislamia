@@ -66,7 +66,7 @@ public class SecurityNoPacketsTests
         ((ushort)GamePackets.TM_CS_SECURITY_NO).Should().Be(9005);
 
         // The cousin the client sends in the other direction: 9004 is the server's own prompt, so a handler
-        // for it would answer a packet only the server emits (piège 1).
+        // for it would answer a packet only the server emits (trap 1).
         ((ushort)GamePackets.TM_CS_SECURITY_NO).Should().NotBe(9004);
 
         // rzu remaps the id to 8105 from EPIC_9_6_3 on (EPIC_7_3 = 0x070300 is below it); 7.3 stays on 9005

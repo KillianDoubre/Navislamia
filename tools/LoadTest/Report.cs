@@ -18,26 +18,26 @@ public static class Report
         List<ProfileResult>? profiles = null, HuntingGrounds? grounds = null)
     {
         var r = new StringBuilder();
-        var c = CultureInfo.GetCultureInfo("fr-FR");
+        var c = CultureInfo.InvariantCulture;
         string N(double v, string format = "0") => v.ToString(format, c);
 
-        r.AppendLine($"# Test de charge Navislamia — {started:yyyy-MM-dd HH:mm}");
+        r.AppendLine($"# Navislamia load test — {started:yyyy-MM-dd HH:mm}");
         r.AppendLine();
-        r.AppendLine($"- Étapes : {string.Join(", ", o.Stages)} clients, {o.HoldSeconds} s chacune après une montée de {N(o.RampPerSecond, "0.#")} client/s");
-        r.AppendLine($"- Comportement : marche toutes les ~{N(o.MoveInterval, "0.#")} s dans un rayon de {N(o.WalkRadius)}, chat local toutes les ~{N(o.ChatInterval, "0.#")} s, " +
-                     (o.Combat ? $"combat contre les monstres à moins de {N(o.HuntRange)} unités ({N(o.AttackSeconds)} s par cible)" : "sans combat"));
+        r.AppendLine($"- Stages: {string.Join(", ", o.Stages)} clients, {o.HoldSeconds} s each after a ramp of {N(o.RampPerSecond, "0.#")} client/s");
+        r.AppendLine($"- Behaviour: a walk every ~{N(o.MoveInterval, "0.#")} s within a radius of {N(o.WalkRadius)}, local chat every ~{N(o.ChatInterval, "0.#")} s, " +
+                     (o.Combat ? $"combat against the monsters within {N(o.HuntRange)} units ({N(o.AttackSeconds)} s per target)" : "no combat"));
         if (o.Crowd || o.PartySize > 1)
-            r.AppendLine($"- Charge : {(o.Crowd ? "foule — tous les personnages créés de la même race, sur le même point de départ (chacun voit tous les autres)" : "bots répartis sur les trois points de départ")}" +
-                         (o.PartySize > 1 ? $", groupes de {o.PartySize} (création, invitations, chat de groupe toutes les ~{N(o.PartyChatInterval, "0.#")} s)" : ""));
+            r.AppendLine($"- Load: {(o.Crowd ? "crowd — every character created with the same race, on the same start point (each sees all the others)" : "bots spread over the three start points")}" +
+                         (o.PartySize > 1 ? $", parties of {o.PartySize} (creation, invitations, party chat every ~{N(o.PartyChatInterval, "0.#")} s)" : ""));
         if (grounds is not null)
-            r.AppendLine($"- Chasse : {grounds.Spots.Count} terrains de monstres ({grounds.Spots.Sum(s => s.Monsters)} monstres, niveau moyen {N(grounds.Spots.Average(s => s.Level))}), " +
-                         $"un groupe par terrain ; chaque bot devient immortel, niveau {o.HuntLevel}, et s'y téléporte (/immortal, /level, /warp)");
+            r.AppendLine($"- Hunt: {grounds.Spots.Count} monster grounds ({grounds.Spots.Sum(s => s.Monsters)} monsters, average level {N(grounds.Spots.Average(s => s.Level))}), " +
+                         $"one party per ground; each bot becomes immortal, level {o.HuntLevel}, and warps there (/immortal, /level, /warp)");
         if (o.Profile)
-            r.AppendLine($"- Profil CPU : {o.ProfileSeconds} s échantillonnées au milieu de chaque étape (EventPipe, 1 échantillon par ms et par thread actif)");
-        r.AppendLine($"- Serveur observé : {(probe is null ? "aucun (mesures côté client seulement)" : probe.ProcessDescription + (probe.EventPipeAvailable ? ", EventPipe actif" : ", sans EventPipe"))}");
-        r.AppendLine($"- Machine : {Environment.ProcessorCount} cœurs logiques ; les bots tournent sur la même machine que le serveur s'il est observé");
+            r.AppendLine($"- CPU profile: {o.ProfileSeconds} s sampled in the middle of each stage (EventPipe, 1 sample per ms and per active thread)");
+        r.AppendLine($"- Observed server: {(probe is null ? "none (client-side measures only)" : probe.ProcessDescription + (probe.EventPipeAvailable ? ", EventPipe on" : ", no EventPipe"))}");
+        r.AppendLine($"- Machine: {Environment.ProcessorCount} logical cores; the bots run on the same machine as the server when it is observed");
         r.AppendLine();
-        r.AppendLine("Latences en millisecondes, mesurées par les bots entre l'envoi d'une requête et la réponse du serveur : p50 / p95 / p99 / max.");
+        r.AppendLine("Latencies in milliseconds, measured by the bots between sending a request and the server's answer: p50 / p95 / p99 / max.");
         r.AppendLine();
 
         var findings = new List<string>();
@@ -45,33 +45,33 @@ public static class Report
         {
             r.AppendLine($"## {s.Target} clients ({N(s.Seconds)} s)");
             r.AppendLine();
-            r.AppendLine($"En jeu à la fin de l'étape : **{s.InWorld} / {s.Target}**{(s.Connecting > 0 ? $" ({s.Connecting} encore en connexion)" : "")}.");
+            r.AppendLine($"In the world at the end of the stage: **{s.InWorld} / {s.Target}**{(s.Connecting > 0 ? $" ({s.Connecting} still connecting)" : "")}.");
             r.AppendLine();
-            r.AppendLine("| Mesure (client) | n | p50 / p95 / p99 / max |");
+            r.AppendLine("| Measure (client) | n | p50 / p95 / p99 / max |");
             r.AppendLine("|---|---:|---|");
-            Row(r, "Connexion auth (version → clé à usage unique)", s.AuthLogin);
-            Row(r, "Entrée en jeu (TM_CS_LOGIN → TS_SC_LOGIN_RESULT)", s.WorldEntry);
-            Row(r, "Écho de marche (TM_CS_MOVE_REQUEST → TS_SC_MOVE)", s.MoveEcho);
-            Row(r, "Écho de chat (TM_CS_CHAT_REQUEST → TS_SC_CHAT_LOCAL)", s.ChatEcho);
-            Row(r, "Premier coup (TM_CS_ATTACK_REQUEST → TS_SC_ATTACK_EVENT)", s.AttackFirstSwing);
-            if (o.PartySize > 1) Row(r, "Écho du chat de groupe (TM_CS_CHAT_REQUEST type 10 → TS_SC_CHAT)", s.PartyChatEcho);
+            Row(r, "Auth login (version → one-time key)", s.AuthLogin);
+            Row(r, "World entry (TM_CS_LOGIN → TS_SC_LOGIN_RESULT)", s.WorldEntry);
+            Row(r, "Walk echo (TM_CS_MOVE_REQUEST → TS_SC_MOVE)", s.MoveEcho);
+            Row(r, "Chat echo (TM_CS_CHAT_REQUEST → TS_SC_CHAT_LOCAL)", s.ChatEcho);
+            Row(r, "First swing (TM_CS_ATTACK_REQUEST → TS_SC_ATTACK_EVENT)", s.AttackFirstSwing);
+            if (o.PartySize > 1) Row(r, "Party chat echo (TM_CS_CHAT_REQUEST type 10 → TS_SC_CHAT)", s.PartyChatEcho);
             r.AppendLine();
 
             var t = s.Counters;
-            r.AppendLine($"Trafic : {N(t.FramesReceived / s.Seconds)} trames/s et {N(t.BytesReceived / s.Seconds / 1024, "0.0")} Kio/s reçues par l'ensemble des bots, " +
-                         $"{N(t.FramesSent / s.Seconds)} trames/s envoyées. Marches {t.MovesSent} (sans écho en 5 s : {t.MovesLost}), " +
-                         $"chats {t.ChatsSent}, attaques {t.AttacksSent}, coups portés {t.SwingsLanded}, monstres tués {t.Kills}, morts {t.Deaths}" +
-                         (o.PartySize > 1 ? $", entrées dans un groupe {t.PartyJoins}, chats de groupe {t.PartyChatsSent}." : "."));
+            r.AppendLine($"Traffic: {N(t.FramesReceived / s.Seconds)} frames/s and {N(t.BytesReceived / s.Seconds / 1024, "0.0")} KiB/s received by all the bots, " +
+                         $"{N(t.FramesSent / s.Seconds)} frames/s sent. Walks {t.MovesSent} (no echo within 5 s: {t.MovesLost}), " +
+                         $"chats {t.ChatsSent}, attacks {t.AttacksSent}, swings landed {t.SwingsLanded}, monsters killed {t.Kills}, deaths {t.Deaths}" +
+                         (o.PartySize > 1 ? $", party joins {t.PartyJoins}, party chats {t.PartyChatsSent}." : "."));
             r.AppendLine();
 
             if (s.Server is { } srv) WriteServer(r, srv, s, N);
 
             if (s.Problems.Count > 0)
             {
-                r.AppendLine("Problèmes relevés par les bots :");
+                r.AppendLine("Problems reported by the bots:");
                 r.AppendLine();
                 foreach (var (kind, count) in s.Problems.OrderByDescending(p => p.Value))
-                    r.AppendLine($"- {kind} : {count}");
+                    r.AppendLine($"- {kind}: {count}");
                 r.AppendLine();
             }
 
@@ -81,12 +81,12 @@ public static class Report
             findings.AddRange(Findings(s).Select(f => $"**{s.Target} clients** — {f}"));
         }
 
-        r.AppendLine("## Goulets détectés");
+        r.AppendLine("## Bottlenecks");
         r.AppendLine();
         if (findings.Count == 0)
         {
-            r.AppendLine("Aucun seuil dépassé (boucle plus longue que son intervalle, écho de marche p95 > 100 ms, délai d'envoi p99 > 50 ms, " +
-                         "attente de verrous > 50 ms/s, file du pool de threads > 100, CPU > 80 %, bots hors jeu, marches perdues > 1 %).");
+            r.AppendLine("No threshold crossed (loop longer than its interval, walk echo p95 > 100 ms, send delay p99 > 50 ms, " +
+                         "lock wait > 50 ms/s, thread pool queue > 100, CPU > 80 %, bots out of the world, lost walks > 1 %).");
         }
         else
         {
@@ -113,29 +113,29 @@ public static class Report
         string Ms(long samples) => N(samples / p.Seconds, "0");
         static string Cell(string text) => text.Replace("|", "\\|");
 
-        r.AppendLine($"### Profil CPU du serveur ({N(p.Seconds)} s échantillonnées, {p.Kind})");
+        r.AppendLine($"### Server CPU profile ({N(p.Seconds)} s sampled, {p.Kind})");
         r.AppendLine();
         r.AppendLine((p.Kind == "ETW"
-                         ? $"Profil **complet (ETW)** : {p.Samples} échantillons du noyau pour le processus du serveur — noyau, runtime natif (GC, JIT, verrous) et code managé —, "
-                         : $"{p.Samples} échantillons de code managé en cours d'exécution (EventPipe), ") +
-                     $"soit ≈ {Ms(p.Samples)} ms de CPU par seconde " +
-                     $"(≈ {N(p.Samples / p.Seconds / 10.0, "0.0")} % d'un cœur) ; {Pct(p.OwnSamples)} passent par le code du serveur. " +
-                     $"Trace : `{Path.GetFileName(p.TracePath)}` (PerfView, Visual Studio), piles repliées : `{Path.GetFileName(p.FoldedPath ?? "")}` " +
-                     "(https://www.speedscope.app ou flamegraph.pl).");
+                         ? $"**Full (ETW)** profile: {p.Samples} kernel samples for the server process — kernel, native runtime (GC, JIT, locks) and managed code —, "
+                         : $"{p.Samples} samples of running managed code (EventPipe), ") +
+                     $"that is ≈ {Ms(p.Samples)} ms of CPU per second " +
+                     $"(≈ {N(p.Samples / p.Seconds / 10.0, "0.0")} % of a core); {Pct(p.OwnSamples)} go through the server's code. " +
+                     $"Trace: `{Path.GetFileName(p.TracePath)}` (PerfView, Visual Studio), folded stacks: `{Path.GetFileName(p.FoldedPath ?? "")}` " +
+                     "(https://www.speedscope.app or flamegraph.pl).");
         r.AppendLine();
 
         if (p.Modules.Count > 0)
         {
-            r.AppendLine("**Temps par module** (module de la feuille de chaque pile) : " +
+            r.AppendLine("**Time per module** (the module of each stack's leaf): " +
                          string.Join(" · ", p.Modules.Take(10).Select(m => $"{m.Module} {Pct(m.Samples)}")) + ".");
             r.AppendLine();
         }
 
         if (p.HotLines.Count > 0)
         {
-            r.AppendLine("**Lignes chaudes** : la première ligne du code du serveur sur chaque pile, avec ce qu'elle appelle.");
+            r.AppendLine("**Hot lines**: the first line of the server's code on each stack, with what it calls.");
             r.AppendLine();
-            r.AppendLine("| Ligne | Méthode | part | ms/s | appels où le temps passe |");
+            r.AppendLine("| Line | Method | share | ms/s | calls where the time goes |");
             r.AppendLine("|---|---|---:|---:|---|");
             foreach (var line in p.HotLines)
             {
@@ -148,9 +148,9 @@ public static class Report
 
         if (p.Paths.Count > 0)
         {
-            r.AppendLine("**Chemins chauds** : les appels du code du serveur, de la racine à la feuille.");
+            r.AppendLine("**Hot paths**: the server code's calls, from the root to the leaf.");
             r.AppendLine();
-            r.AppendLine("| Chemin | part | ms/s |");
+            r.AppendLine("| Path | share | ms/s |");
             r.AppendLine("|---|---:|---:|");
             foreach (var (path, samples) in p.Paths)
                 r.AppendLine($"| {Cell(path)} | {Pct(samples)} | {Ms(samples)} |");
@@ -159,13 +159,13 @@ public static class Report
 
         if (p.Inclusive.Count > 0)
         {
-            r.AppendLine("<details><summary>Méthodes du serveur, temps inclusif, et méthodes les plus coûteuses en temps propre</summary>");
+            r.AppendLine("<details><summary>Server methods, inclusive time, and the costliest methods in self time</summary>");
             r.AppendLine();
-            r.AppendLine("| Méthode (inclusif) | part |");
+            r.AppendLine("| Method (inclusive) | share |");
             r.AppendLine("|---|---:|");
             foreach (var (method, samples) in p.Inclusive) r.AppendLine($"| {Cell(ShortName(method))} | {Pct(samples)} |");
             r.AppendLine();
-            r.AppendLine("| Méthode (temps propre, tout module) | part |");
+            r.AppendLine("| Method (self time, any module) | share |");
             r.AppendLine("|---|---:|");
             foreach (var (method, samples) in p.Self) r.AppendLine($"| {Cell(ShortName(method))} | {Pct(samples)} |");
             r.AppendLine();
@@ -190,22 +190,22 @@ public static class Report
         double Max(List<double> l) => l.Count == 0 ? 0 : l.Max();
         List<double> Rt(string name) => srv.Runtime.GetValueOrDefault(name) ?? new List<double>();
 
-        r.AppendLine("Serveur :");
+        r.AppendLine("Server:");
         r.AppendLine();
-        r.AppendLine($"- CPU {N(Avg(srv.CpuSamples))} % en moyenne, {N(Max(srv.CpuSamples))} % au plus (part de la machine) ; mémoire {N(Max(srv.WorkingSetMb))} Mo au plus ; {N(Max(srv.Threads))} threads au plus");
+        r.AppendLine($"- CPU {N(Avg(srv.CpuSamples))} % on average, {N(Max(srv.CpuSamples))} % at most (share of the machine); memory {N(Max(srv.WorkingSetMb))} MB at most; {N(Max(srv.Threads))} threads at most");
         if (srv.Runtime.Count > 0)
         {
-            r.AppendLine($"- Pool de threads : {N(Max(Rt("threadpool-thread-count")))} threads au plus, file d'attente {N(Max(Rt("threadpool-queue-length")))} au plus");
-            r.AppendLine($"- GC : {N(Avg(Rt("time-in-gc")), "0.0")} % du temps, {N(Rt("gen-2-gc-count").Sum())} collectes de génération 2, allocation {N(Avg(Rt("alloc-rate")) / 1048576, "0.0")} Mio/s ; exceptions {N(Rt("exception-count").Sum())}");
+            r.AppendLine($"- Thread pool: {N(Max(Rt("threadpool-thread-count")))} threads at most, queue {N(Max(Rt("threadpool-queue-length")))} at most");
+            r.AppendLine($"- GC: {N(Avg(Rt("time-in-gc")), "0.0")} % of the time, {N(Rt("gen-2-gc-count").Sum())} generation 2 collections, allocation {N(Avg(Rt("alloc-rate")) / 1048576, "0.0")} MiB/s; exceptions {N(Rt("exception-count").Sum())}");
         }
 
-        r.AppendLine($"- Verrous : {srv.ContentionCount} attentes, {N(srv.ContentionMs / s.Seconds, "0.0")} ms d'attente par seconde ({N(srv.ContentionMs)} ms au total)");
+        r.AppendLine($"- Locks: {srv.ContentionCount} waits, {N(srv.ContentionMs / s.Seconds, "0.0")} ms of waiting per second ({N(srv.ContentionMs)} ms in total)");
         r.AppendLine();
 
         var loops = srv.Histograms.Where(h => h.Key.StartsWith("navislamia.tick.duration")).ToList();
         if (loops.Count > 0)
         {
-            r.AppendLine("| Boucle | ticks | p50 typique | p95 / p99 de la pire seconde | intervalle |");
+            r.AppendLine("| Loop | ticks | typical p50 | p95 / p99 of the worst second | interval |");
             r.AppendLine("|---|---:|---:|---|---:|");
             foreach (var (key, h) in loops.OrderByDescending(l => l.Value.WorstP99))
             {
@@ -219,7 +219,7 @@ public static class Report
         var other = srv.Histograms.Where(h => h.Key.StartsWith("navislamia.visibility") || h.Key.StartsWith("navislamia.send.delay")).ToList();
         if (other.Count > 0)
         {
-            r.AppendLine("| Mesure (serveur, ms) | n | p50 typique | p95 / p99 de la pire seconde |");
+            r.AppendLine("| Measure (server, ms) | n | typical p50 | p95 / p99 of the worst second |");
             r.AppendLine("|---|---:|---:|---|");
             foreach (var (key, h) in other.OrderBy(o => o.Key))
                 r.AppendLine($"| {Label(key)} | {h.Count} | {N(h.TypicalP50, "0.00")} | {N(h.WorstP95, "0.0")} / {N(h.WorstP99, "0.0")} |");
@@ -229,9 +229,9 @@ public static class Report
         var packets = srv.Histograms.Where(h => h.Key.StartsWith("navislamia.packet")).OrderByDescending(h => h.Value.WorstP99).Take(10).ToList();
         if (packets.Count > 0)
         {
-            r.AppendLine("Traitement synchrone des trames reçues, les dix plus lentes :");
+            r.AppendLine("Synchronous handling of the received frames, the ten slowest:");
             r.AppendLine();
-            r.AppendLine("| Trame | n | p50 typique | p95 / p99 de la pire seconde (ms) |");
+            r.AppendLine("| Frame | n | typical p50 | p95 / p99 of the worst second (ms) |");
             r.AppendLine("|---|---:|---:|---|");
             foreach (var (key, h) in packets)
                 r.AppendLine($"| {Tag(key)} | {h.Count} | {N(h.TypicalP50, "0.000")} | {N(h.WorstP95, "0.00")} / {N(h.WorstP99, "0.00")} |");
@@ -239,10 +239,10 @@ public static class Report
         }
 
         if (srv.Histograms.TryGetValue("navislamia.send.frames", out var frames) && frames.Count > 0)
-            r.AppendLine($"Écritures sur les sockets : {N(frames.Count / s.Seconds)} par seconde, {N(frames.TypicalP50, "0.#")} trame(s) par écriture en médiane " +
-                         $"(p95 {N(frames.WorstP95, "0.#")} dans la pire seconde).");
+            r.AppendLine($"Socket writes: {N(frames.Count / s.Seconds)} per second, {N(frames.TypicalP50, "0.#")} frame(s) per write at the median " +
+                         $"(p95 {N(frames.WorstP95, "0.#")} in the worst second).");
         if (srv.Counters.TryGetValue("navislamia.send.bytes", out var bytes))
-            r.AppendLine($"Le serveur a écrit {N(bytes / s.Seconds / 1024, "0.0")} Kio/s sur ses sockets ; {N(srv.Counters.GetValueOrDefault("navislamia.receive.frames") / s.Seconds)} trames de jeu reçues par seconde.");
+            r.AppendLine($"The server wrote {N(bytes / s.Seconds / 1024, "0.0")} KiB/s on its sockets; {N(srv.Counters.GetValueOrDefault("navislamia.receive.frames") / s.Seconds)} game frames received per second.");
         r.AppendLine();
     }
 
@@ -256,34 +256,34 @@ public static class Report
     }
 
     private static string Label(string key) =>
-        key.StartsWith("navislamia.send.delay") ? "Délai d'envoi (file → socket)"
-        : key.Contains("op=objects") ? "Visibilité des objets (PNJ, monstres, props, objets)"
-        : key.Contains("op=players") ? "Visibilité entre joueurs (diffusion d'une marche)"
+        key.StartsWith("navislamia.send.delay") ? "Send delay (queue → socket)"
+        : key.Contains("op=objects") ? "Object visibility (NPCs, monsters, props, items)"
+        : key.Contains("op=players") ? "Player visibility (a walk's broadcast)"
         : key;
 
     private static IEnumerable<string> Findings(StageResult s)
     {
-        if (s.InWorld < s.Target) yield return $"{s.Target - s.InWorld} bot(s) hors jeu à la fin de l'étape (voir les problèmes).";
-        if (s.MoveEcho.Count > 0 && s.MoveEcho.P95 > 100) yield return $"écho de marche lent : p95 {s.MoveEcho.P95:0} ms.";
-        if (s.ChatEcho.Count > 0 && s.ChatEcho.P95 > 100) yield return $"écho de chat lent : p95 {s.ChatEcho.P95:0} ms.";
-        if (s.PartyChatEcho.Count > 0 && s.PartyChatEcho.P95 > 100) yield return $"écho du chat de groupe lent : p95 {s.PartyChatEcho.P95:0} ms.";
-        if (s.WorldEntry.Count > 0 && s.WorldEntry.P95 > 2000) yield return $"entrée en jeu lente : p95 {s.WorldEntry.P95:0} ms.";
+        if (s.InWorld < s.Target) yield return $"{s.Target - s.InWorld} bot(s) out of the world at the end of the stage (see the problems).";
+        if (s.MoveEcho.Count > 0 && s.MoveEcho.P95 > 100) yield return $"slow walk echo: p95 {s.MoveEcho.P95:0} ms.";
+        if (s.ChatEcho.Count > 0 && s.ChatEcho.P95 > 100) yield return $"slow chat echo: p95 {s.ChatEcho.P95:0} ms.";
+        if (s.PartyChatEcho.Count > 0 && s.PartyChatEcho.P95 > 100) yield return $"slow party chat echo: p95 {s.PartyChatEcho.P95:0} ms.";
+        if (s.WorldEntry.Count > 0 && s.WorldEntry.P95 > 2000) yield return $"slow world entry: p95 {s.WorldEntry.P95:0} ms.";
         if (s.Counters.MovesSent > 0 && s.Counters.MovesLost * 100.0 / s.Counters.MovesSent > 1)
-            yield return $"{s.Counters.MovesLost} marches sur {s.Counters.MovesSent} sans écho en 5 s.";
+            yield return $"{s.Counters.MovesLost} walks out of {s.Counters.MovesSent} without an echo within 5 s.";
         if (s.Server is not { } srv) yield break;
 
-        if (srv.CpuSamples.Count > 0 && srv.CpuSamples.Max() > 80) yield return $"CPU du serveur à {srv.CpuSamples.Max():0} %.";
-        if (srv.ContentionMs / s.Seconds > 50) yield return $"attente de verrous : {srv.ContentionMs / s.Seconds:0} ms par seconde.";
+        if (srv.CpuSamples.Count > 0 && srv.CpuSamples.Max() > 80) yield return $"server CPU at {srv.CpuSamples.Max():0} %.";
+        if (srv.ContentionMs / s.Seconds > 50) yield return $"lock wait: {srv.ContentionMs / s.Seconds:0} ms per second.";
         if (srv.Runtime.GetValueOrDefault("threadpool-queue-length") is { Count: > 0 } queue && queue.Max() > 100)
-            yield return $"file du pool de threads jusqu'à {queue.Max():0} éléments.";
+            yield return $"thread pool queue up to {queue.Max():0} items.";
         foreach (var (key, h) in srv.Histograms.Where(h => h.Key.StartsWith("navislamia.tick.duration")))
         {
             var loop = Tag(key);
             if (LoopBudgetMs.TryGetValue(loop, out var budget) && h.WorstP99 > budget)
-                yield return $"la boucle « {loop} » dépasse son intervalle ({h.WorstP99:0} ms pour {budget:0} ms).";
+                yield return $"the \"{loop}\" loop exceeds its interval ({h.WorstP99:0} ms for {budget:0} ms).";
         }
 
         if (srv.Histograms.FirstOrDefault(h => h.Key.StartsWith("navislamia.send.delay")).Value is { WorstP99: > 50 } send)
-            yield return $"délai d'envoi du serveur : p99 {send.WorstP99:0} ms dans la pire seconde.";
+            yield return $"server send delay: p99 {send.WorstP99:0} ms in the worst second.";
     }
 }

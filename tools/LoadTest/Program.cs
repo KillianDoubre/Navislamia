@@ -30,26 +30,26 @@ switch (options.Command)
         return await RunAsync(options);
     default:
         Console.WriteLine("""
-            Test de charge Navislamia : des clients sans affichage qui se connectent, marchent, parlent et combattent.
+            Navislamia load test: headless clients that log in, walk, talk and fight.
 
               dotnet run --project tools/LoadTest -c Release -- seed [--count 100] [--prefix load] [--password load]
-                  crée les comptes load001…load100 dans la base auth (une fois).
+                  creates the accounts load001…load100 in the auth database (once).
 
               dotnet run --project tools/LoadTest -c Release -- run [--stages 50,100] [--hold 120] [--ramp 5]
-                  monte à 50 clients, tient 120 s, monte à 100, tient 120 s, puis écrit le rapport.
+                  ramps to 50 clients, holds 120 s, ramps to 100, holds 120 s, then writes the report.
 
               dotnet run --project tools/LoadTest -c Release -- seed --prefix heavy --count 500
               dotnet run --project tools/LoadTest -c Release -- heavy
-                  test lourd : comptes heavy001…, 100 puis 250 puis 500 clients serrés sur un même point, groupes de 8,
-                  marche et chat rapides, et profil CPU du serveur (lignes et chemins chauds) à chaque étape.
+                  heavy test: accounts heavy001…, 100 then 250 then 500 clients packed on one point, parties of 8,
+                  fast walk and chat, and the server's CPU profile (hot lines and paths) at each stage.
 
-            Options de run : --auth ip:port, --game ip:port, --auth-key, --game-key, --server-index n,
+            Run options: --auth ip:port, --game ip:port, --auth-key, --game-key, --server-index n,
               --prefix, --password, --no-combat, --move-interval s, --chat-interval s, --walk-radius u,
               --hunt-range u, --attack-seconds s, --crowd | --no-crowd, --parties n, --party-chat-interval s,
-              --profile | --no-profile, --profile-seconds s, --etw (profil CPU complet, en administrateur),
+              --profile | --no-profile, --profile-seconds s, --etw (full CPU profile, as administrator),
               --hunt n, --hunt-level l, --hunt-monster-levels a-b, --server-process DevConsole | --server-pid n,
-              --report fichier.md
-            AuthServer et DevConsole doivent tourner ; les adresses et les clés XRC4 sont lues dans leurs appsettings.
+              --report file.md
+            AuthServer and DevConsole must be running; the addresses and the XRC4 keys are read from their appsettings.
             """);
         return options.Command == "help" ? 0 : 2;
 }
@@ -58,18 +58,18 @@ static async Task<int> RunAsync(LoadOptions options)
 {
     var templates = await CharacterTemplates.LoadAsync(options.TelecasterDatabase, options.Prefix);
     Console.WriteLine(templates.FromDatabase
-        ? $"Apparence copiée de {templates.Count} personnage(s) de Telecaster."
-        : "Apparence par défaut (aucun personnage dans Telecaster).");
+        ? $"Appearance copied from {templates.Count} Telecaster character(s)."
+        : "Default appearance (no character in Telecaster).");
 
     if (options.Place is { } place)
-        Console.WriteLine($"Placement : {await HuntingGrounds.PlaceAsync(options, place.X, place.Y)} personnage(s) {options.Prefix}… remis en ({place.X:0}, {place.Y:0}).");
+        Console.WriteLine($"Placement: {await HuntingGrounds.PlaceAsync(options, place.X, place.Y)} {options.Prefix}… character(s) moved to ({place.X:0}, {place.Y:0}).");
 
     HuntingGrounds? grounds = null;
     if (options.Hunt > 0)
     {
         grounds = await HuntingGrounds.LoadAsync(options);
         if (grounds is not null)
-            Console.WriteLine($"Chasse : permission MJ donnée à {await HuntingGrounds.GrantAsync(options)} personnage(s) {options.Prefix}…, retirée à la fin.");
+            Console.WriteLine($"Hunt: GM permission given to {await HuntingGrounds.GrantAsync(options)} {options.Prefix}… character(s), removed at the end.");
     }
 
     try
@@ -79,14 +79,14 @@ static async Task<int> RunAsync(LoadOptions options)
     finally
     {
         if (grounds is not null)
-            Console.WriteLine($"Chasse : permission MJ retirée à {await HuntingGrounds.RevokeAsync(options)} personnage(s).");
+            Console.WriteLine($"Hunt: GM permission removed from {await HuntingGrounds.RevokeAsync(options)} character(s).");
     }
 }
 
 static async Task<int> RunStagesAsync(LoadOptions options, CharacterTemplates templates, HuntingGrounds? grounds)
 {
     using var probe = ServerProbe.Attach(options);
-    if (probe is not null) Console.WriteLine($"Sonde attachée à {probe.ProcessDescription}.");
+    if (probe is not null) Console.WriteLine($"Probe attached to {probe.ProcessDescription}.");
 
     var metrics = new RunMetrics();
     var stop = new CancellationTokenSource();
@@ -105,15 +105,15 @@ static async Task<int> RunStagesAsync(LoadOptions options, CharacterTemplates te
         Path.GetFileNameWithoutExtension(reportPath) + "-traces");
     var captures = new List<(string Label, string Path, double Seconds)>();
     if (options.Profile && probe is null)
-        Console.WriteLine("Profil : aucun serveur observé sur cette machine, pas d'échantillonnage CPU.");
+        Console.WriteLine("Profile: no server observed on this machine, no CPU sampling.");
     if (options.Etw && !CpuProfiler.IsElevated)
-        Console.WriteLine("Profil ETW : ce processus n'est pas élevé, la capture échouera (lancer le test en administrateur).");
+        Console.WriteLine("ETW profile: this process is not elevated, the capture will fail (run the test as administrator).");
 
     foreach (var target in options.Stages)
     {
         if (stop.IsCancellationRequested) break;
         var stageStart = Stopwatch.GetTimestamp();
-        Console.WriteLine($"— Étape : {target} clients (montée à {options.RampPerSecond} client/s, puis {options.HoldSeconds} s)");
+        Console.WriteLine($"— Stage: {target} clients (ramp at {options.RampPerSecond} client/s, then {options.HoldSeconds} s)");
 
         while (bots.Count < target && !stop.IsCancellationRequested)
         {
@@ -138,7 +138,7 @@ static async Task<int> RunStagesAsync(LoadOptions options, CharacterTemplates te
             capture = Task.Run(async () =>
             {
                 await Task.Delay(TimeSpan.FromSeconds(delay), stop.Token);
-                Console.WriteLine($"  profil CPU ({(options.Etw ? "ETW, complet" : "EventPipe")}) : {window} s d'échantillons → {path}");
+                Console.WriteLine($"  CPU profile ({(options.Etw ? "ETW, full" : "EventPipe")}): {window} s of samples → {path}");
                 var captured = options.Etw
                     ? await CpuProfiler.CaptureEtwAsync(probe.Pid, TimeSpan.FromSeconds(window), path, stop.Token)
                     : await CpuProfiler.CaptureAsync(probe.Pid, TimeSpan.FromSeconds(window), path, stop.Token);
@@ -170,7 +170,7 @@ static async Task<int> RunStagesAsync(LoadOptions options, CharacterTemplates te
             metrics.AuthLogin.Drain(), metrics.WorldEntry.Drain(), metrics.MoveEcho.Drain(), metrics.ChatEcho.Drain(),
             metrics.AttackFirstSwing.Drain(), metrics.PartyChatEcho.Drain(), totals.Delta(), TakeProblems(metrics),
             probe?.Take()));
-        Console.WriteLine($"  fin d'étape : {metrics.InWorld}/{target} en jeu.");
+        Console.WriteLine($"  end of stage: {metrics.InWorld}/{target} in the world.");
     }
 
     stop.Cancel();
@@ -180,7 +180,7 @@ static async Task<int> RunStagesAsync(LoadOptions options, CharacterTemplates te
     var profiles = new List<ProfileResult>();
     foreach (var (label, tracePath, window) in captures)
     {
-        Console.WriteLine($"Analyse du profil {label}…");
+        Console.WriteLine($"Analysing the {label} profile…");
         try
         {
             profiles.Add(options.Etw
@@ -189,12 +189,12 @@ static async Task<int> RunStagesAsync(LoadOptions options, CharacterTemplates te
         }
         catch (Exception exception)
         {
-            Console.WriteLine($"Profil {label} illisible : {exception}");
+            Console.WriteLine($"Profile {label} unreadable: {exception}");
         }
     }
 
     await File.WriteAllTextAsync(reportPath, Report.Write(options, started, probe, results, profiles, grounds));
-    Console.WriteLine($"Rapport : {Path.GetFullPath(reportPath)}");
+    Console.WriteLine($"Report: {Path.GetFullPath(reportPath)}");
     return 0;
 }
 
@@ -214,12 +214,12 @@ static void PrintLive(int target, RunMetrics metrics, ServerProbe? probe, double
     var move = metrics.MoveEcho.Peek();
     var chat = metrics.ChatEcho.Peek();
     var server = probe?.Live();
-    var line = $"  [{elapsed,4:0} s] en jeu {metrics.InWorld}/{target} (+{metrics.Connecting} en connexion)" +
-               $" | marche p95 {(move.Count > 0 ? $"{move.P95:0} ms" : "—")} | chat p95 {(chat.Count > 0 ? $"{chat.P95:0} ms" : "—")}" +
-               $" | problèmes {metrics.Problems.Values.Sum()}";
+    var line = $"  [{elapsed,4:0} s] in world {metrics.InWorld}/{target} (+{metrics.Connecting} connecting)" +
+               $" | walk p95 {(move.Count > 0 ? $"{move.P95:0} ms" : "—")} | chat p95 {(chat.Count > 0 ? $"{chat.P95:0} ms" : "—")}" +
+               $" | problems {metrics.Problems.Values.Sum()}";
     if (server is { } s)
     {
-        line += $" | serveur CPU {s.Cpu:0} % · {s.WorkingSetMb:0} Mo · attente verrous {s.ContentionMsPerSecond:0} ms/s";
+        line += $" | server CPU {s.Cpu:0} % · {s.WorkingSetMb:0} MB · lock wait {s.ContentionMsPerSecond:0} ms/s";
     }
 
     Console.WriteLine(line);

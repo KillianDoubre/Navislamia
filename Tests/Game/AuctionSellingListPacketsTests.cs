@@ -229,9 +229,8 @@ public class AuctionSellingListPacketsTests
     [Test]
     public void SellingListRequest_AnswersThePageTheClientAskedForAndNotAFixedOne()
     {
-        // Morsure : la page de la réponse est celle de la requête. Si le bras écrivait une page
-        // constante (1, comme le prescrit la trame d'ouverture), les deux envois ci-dessous seraient
-        // identiques.
+        // Bite: the page of the answer is the request's. If the arm wrote a constant page (1, as the
+        // opening frame prescribes), the two sends below would be identical.
         var first = new StorageTestHarness.FrameConnection(ClientSellingListFrame(pageNum: 1));
         StorageTestHarness.NewGameClient(first).OnDataReceived(RequestLength);
 

@@ -12,14 +12,14 @@ namespace Navislamia.Game.Services;
 /// <remarks>
 /// <para>
 /// Nothing here touches the database, the world or the wire: the caller supplies what it observed. That is
-/// why the class has no caller yet — the monster's tamer and the player's taming target are étape 1 of the
+/// why the class has no caller yet — the monster's tamer and the player's taming target are step 1 of the
 /// socle, and the repository cannot yet look a card up by code (its storage repository loads an item by
 /// handle or by character only).
 /// </para>
 /// <para>
 /// The refusals are the ones the reference answers <c>TS_RESULT_NOT_ACTABLE</c> with, except for the health
-/// check; <see cref="ResultCodeOf"/> is the precise code table the socle decided. <b>étape 0 does not emit
-/// those codes</b>: whether the 7.3 client renders 90-93 at all is <c>NON ÉTABLI</c>, and the cast path
+/// check; <see cref="ResultCodeOf"/> is the precise code table the socle decided. <b>step 0 does not emit
+/// those codes</b>: whether the 7.3 client renders 90-93 at all is not established, and the cast path
 /// still answers <c>NOT_ACTABLE</c> (5), exactly like the reference does for those four cases.
 /// </para>
 /// </remarks>

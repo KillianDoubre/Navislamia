@@ -127,7 +127,7 @@ public class PetPickupTests
 
     [Test]
     public void PetPickupFilter_CollectsGoldWhateverTheFilter() =>
-        PetPickupFilter.Collects(0, null).Should().BeTrue("gold has no client record (NON ÉTABLI)");
+        PetPickupFilter.Collects(0, null).Should().BeTrue("gold has no client record (not established)");
 
     [Test]
     public async Task TryFindNearest_SkipsTheTypesTheFilterExcludes()

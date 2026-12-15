@@ -52,7 +52,7 @@ public sealed class ServerProbe : IDisposable
         }
         catch (Exception exception)
         {
-            Console.WriteLine($"Sonde : EventPipe indisponible ({exception.Message}) — CPU et mémoire seulement.");
+            Console.WriteLine($"Probe: EventPipe unavailable ({exception.Message}) — CPU and memory only.");
         }
 
         _sampler = Task.Run(SampleAsync);
@@ -92,7 +92,7 @@ public sealed class ServerProbe : IDisposable
             var candidates = Process.GetProcessesByName(options.ServerProcess);
             if (candidates.Length > 1)
             {
-                Console.WriteLine($"Sonde : {candidates.Length} processus {options.ServerProcess}, préciser --server-pid.");
+                Console.WriteLine($"Probe: {candidates.Length} {options.ServerProcess} processes, give --server-pid.");
                 return null;
             }
 
@@ -101,7 +101,7 @@ public sealed class ServerProbe : IDisposable
 
         if (process is null)
         {
-            Console.WriteLine($"Sonde : aucun processus {options.ServerProcess} sur cette machine, mesures côté client seulement.");
+            Console.WriteLine($"Probe: no {options.ServerProcess} process on this machine, client-side measures only.");
             return null;
         }
 

@@ -22,7 +22,7 @@ public class SummonCardSkillListPacketsTests
 
     /// <summary>
     /// An arbitrary, clearly non-zero card handle: the client fills offset 7 from its own card window
-    /// ([fenêtre+0x4C4]), so no constant value exists to assert — only the position and the byte order are
+    /// ([window+0x4C4]), so no constant value exists to assert — only the position and the byte order are
     /// measurable server-side.
     /// </summary>
     private const uint ItemHandle = 0x0A0B0C0D;

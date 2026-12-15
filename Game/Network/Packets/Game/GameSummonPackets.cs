@@ -181,7 +181,7 @@ public static class GameSummonPackets
     /// The frame is <b>broadcast to the region of the monster</b>, not sent to the tamer alone (NGemity
     /// <c>Messages.cpp:809-810</c>); nothing in this repository can do that yet, and no caller emits it
     /// either — when an attempt starts, when it is abandoned and the draw at the monster's death are
-    /// étape 1 of the socle, whose tamer state and card lookup do not exist here. This builder only
+    /// step 1 of the socle, whose tamer state and card lookup do not exist here. This builder only
     /// encodes what it is given.
     /// </para>
     /// </summary>

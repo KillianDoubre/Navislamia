@@ -135,7 +135,7 @@ public sealed class LoadOptions
         for (var i = 1; i < args.Length; i++)
         {
             var name = args[i];
-            string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{name} attend une valeur");
+            string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{name} expects a value");
             double Number() => double.Parse(Next(), CultureInfo.InvariantCulture);
 
             switch (name)
@@ -193,13 +193,13 @@ public sealed class LoadOptions
         }
 
         if (options.Prefix.Length == 0 || !options.Prefix.All(char.IsAsciiLetter) || options.Prefix.Length > 15)
-            throw new ArgumentException("--prefix : 1 à 15 lettres ASCII (le nom de personnage est préfixe + 3 chiffres)");
+            throw new ArgumentException("--prefix: 1 to 15 ASCII letters (the character name is the prefix + 3 digits)");
         if (options.PartySize is 1 or < 0 or > 8)
-            throw new ArgumentException("--parties : taille de groupe de 2 à 8 (0 = sans groupe)");
+            throw new ArgumentException("--parties: a party size of 2 to 8 (0 = no party)");
         if (options.ProfileSeconds <= 0)
-            throw new ArgumentException("--profile-seconds : une durée positive");
+            throw new ArgumentException("--profile-seconds: a positive duration");
         if (options.Stages.Length == 0 || options.Stages.Any(n => n <= 0))
-            throw new ArgumentException("--stages : une liste de nombres de clients positifs, par exemple 50,100");
+            throw new ArgumentException("--stages: a list of positive client counts, for example 50,100");
         return options;
     }
 

@@ -72,7 +72,7 @@ public sealed class CharacterTemplates
             }
             catch (Exception exception)
             {
-                Console.WriteLine($"Apparence : Telecaster illisible ({exception.Message}), apparence par défaut.");
+                Console.WriteLine($"Appearance: Telecaster unreadable ({exception.Message}), default appearance.");
             }
         }
 
