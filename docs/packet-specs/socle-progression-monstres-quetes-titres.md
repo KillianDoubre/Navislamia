@@ -116,3 +116,10 @@ Python PostgreSQL d'équipement reste explicite et n'a pas été rejoué dans ce
 serveur réussie. La base temporaire a été arrêtée après les vérifications.
 Vérification client encore nécessaire : icônes à l'entrée en vue, raid, concurrence de deux groupes,
 stamina, offres Lua, obtention/changement de titre et reconnexion.
+
+## Profils sans action : vérifiés (2026-12-15)
+
+Les 19 profils « sans compétence configurée » ont été recherchés dans les 16 copies locales de
+`ETC_run_monster_skill.lua` (Epic 7 à Epic 9, toutes régions, source officielle) : aucune branche pour les 13 monstres
+qui ne sont pas des pièges. Leur déclencheur `trigger` n'y fait rien ; ils restent inertes, comme chez l'officiel. Les 6
+pièges anti-bot (130041…150049) ne sont pas reconstruits, par décision (`docs/plan-contenu-73.md`, lot 5).

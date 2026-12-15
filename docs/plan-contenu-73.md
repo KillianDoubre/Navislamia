@@ -170,6 +170,13 @@ noté dans la fiche.
 
 ## Lot 5 — Les 19 profils d'IA sans action
 
+**Fait le 2026-12-15 (conclusion : rien à ajouter).** Les 16 copies de `ETC_run_monster_skill.lua` présentes en local
+(Epic 7 Part 4, Epic 8 Part 1-2, Epic 9 Part 1 et ses huit variantes régionales, la source officielle
+`program/server/GameServer` et `ServerRelease`), ainsi que les 1 235 fichiers Lua de `A:\Rappelz Kiff\Rappelz`,
+n'ont **aucune branche** pour les 13 monstres restants (31, 32, 84, 85, 251, 252, 255, 256, 917, 937, 941, 942, 946).
+Leur déclencheur appelle `trigger`, qui ne fait alors rien chez l'officiel : les laisser inertes **est** le comportement
+officiel. Les 6 pièges anti-bot ne sont pas reconstruits (décision du 2026-12-15).
+
 ### Constat
 
 | Monstres | Nature | Source |
