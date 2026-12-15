@@ -62,6 +62,24 @@ public sealed class ServerProbe : IDisposable
 
     public string ProcessDescription => $"{_process.ProcessName} (pid {_process.Id})";
 
+    public int Pid => _process.Id;
+
+    /// <summary>The server's own folder, where its PDBs sit: the profiler resolves source lines from it.</summary>
+    public string? SymbolDirectory
+    {
+        get
+        {
+            try
+            {
+                return Path.GetDirectoryName(_process.MainModule?.FileName);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+    }
+
     public static ServerProbe? Attach(LoadOptions options)
     {
         Process? process = null;

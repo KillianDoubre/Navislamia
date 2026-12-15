@@ -19,9 +19,10 @@ public sealed class CharacterTemplates
 
     public bool FromDatabase { get; private init; }
 
-    public LobbyCharacterInfo For(int index, string name)
+    public LobbyCharacterInfo For(int index, string name, bool crowd = false)
     {
-        var template = _templates[index % _templates.Count];
+        // A crowd shares one race, hence one starting point of the Island of Trainees.
+        var template = _templates[crowd ? 0 : index % _templates.Count];
         return new LobbyCharacterInfo
         {
             Sex = template.Sex,

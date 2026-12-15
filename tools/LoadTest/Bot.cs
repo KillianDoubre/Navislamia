@@ -38,6 +38,15 @@ public sealed class Bot
     private long _attackAt;
     private int _chatSequence;
 
+    // Parties (--parties): the first bot of each group of PartySize creates the party and invites the others, who
+    // join on the INVITE line, through the chat commands the party window sends (docs/packet-specs/socle-groupe.md).
+    private readonly bool _partyLeader;
+    private readonly HashSet<string> _partyJoined = new(StringComparer.OrdinalIgnoreCase);
+    private string _partyName;
+    private bool _inParty;
+    private long _pendingPartyChat;
+    private string _characterName = "";
+
     public Bot(int index, LoadOptions options, CharacterTemplates templates, RunMetrics metrics)
     {
         _index = index;
@@ -45,6 +54,8 @@ public sealed class Bot
         _templates = templates;
         _metrics = metrics;
         _random = new Random(options.Seed + index);
+        _partyLeader = options.PartySize > 1 && (index - 1) % options.PartySize == 0;
+        _partyName = $"{options.Prefix}P{(index - 1) / Math.Max(1, options.PartySize) + 1:000}";
     }
 
     public string Account => LoadOptions.AccountName(_options.Prefix, _index);
@@ -88,6 +99,13 @@ public sealed class Bot
         {
             if (connecting) _metrics.EndConnecting();
             if (inWorld) _metrics.LeaveWorld();
+            // A party outlives its members' logout and the server's restart: the leader dissolves the test party.
+            if (_partyLeader && _inParty && _game?.Connected == true)
+            {
+                _game.Send(Frames.ChatFrame("/pdestroy"));
+                await Task.Delay(200, CancellationToken.None);
+            }
+
             _game?.Dispose();
         }
     }
@@ -130,7 +148,7 @@ public sealed class Bot
         if (characters.Count == 0)
         {
             var name = LoadOptions.CharacterName(_options.Prefix, _index);
-            game.Send(Frames.CreateCharacterFrame(_templates.For(_index, name)));
+            game.Send(Frames.CreateCharacterFrame(_templates.For(_index, name, _options.Crowd)));
             var (_, created) = Frames.ResultOf(await game.WaitForAsync(Frames.Result, LoginTimeout, stop,
                 f => Frames.ResultOf(f).Request == Frames.CreateCharacter));
             if (created != 0) throw new BotFailure($"jeu : création de {name} refusée (code {created})");
@@ -139,6 +157,7 @@ public sealed class Bot
         }
 
         var (characterName, race) = characters[0];
+        _characterName = characterName;
         var start = Stopwatch.GetTimestamp();
         game.Send(Frames.LoginFrame(characterName, race));
         var login = Frames.LoginResultOf(await game.WaitForAsync(Frames.LoginResult, LoginTimeout, stop, other: f =>
@@ -260,6 +279,10 @@ public sealed class Bot
                     break;
                 }
 
+                case Frames.Chat when f.Length >= 31:
+                    OnChat(Frames.ChatOf(f));
+                    break;
+
                 case Frames.ChatLocal when f.Length >= 11:
                     if (Frames.U32(f, 7) == _handle && _pendingChat != 0)
                     {
@@ -296,6 +319,48 @@ public sealed class Bot
         }
     }
 
+    /// <summary>The <c>@PARTY</c> lines a party window parses, and the echo of the bot's own party chat.</summary>
+    private void OnChat((string Sender, byte Type, string Message) chat)
+    {
+        if (chat.Type == Frames.PartyChatType && chat.Sender == _characterName && _pendingPartyChat != 0)
+        {
+            _metrics.PartyChatEcho.Record(Stopwatch.GetElapsedTime(_pendingPartyChat).TotalMilliseconds);
+            _pendingPartyChat = 0;
+            return;
+        }
+
+        if (chat.Type != Frames.PartySystemChatType || chat.Sender != "@PARTY") return;
+        var fields = chat.Message.Split('|');
+        switch (fields[0])
+        {
+            case "INVITE" when fields.Length >= 5 && !_inParty:
+                _game!.Send(Frames.ChatFrame($"/pjoin {fields[3]} {fields[4]}"));
+                break;
+            case "JOIN":
+                _inParty = true;
+                _metrics.PartyJoins.Increment();
+                break;
+            case "CREATE":
+            case "PINFO":
+            case "ERROR_ALREADY_PARTY_MEMBER":
+            case "ERROR_YOU_CAN_JOIN_ONLY_ONE_PARTY":
+                _inParty = true;
+                break;
+            case "NEW" when fields.Length >= 2:
+                _partyJoined.Add(fields[1]);
+                break;
+            case "ALREADY_EXIST":
+                // A party of that name survives from an earlier run under another leader: take another name.
+                _partyName = $"{_options.Prefix}P{_index:000}x{_random.Next(1000):000}";
+                break;
+            case "DESTROY":
+            case "KICK":
+                _inParty = false;
+                _partyJoined.Clear();
+                break;
+        }
+    }
+
     private void Die()
     {
         if (_dead) return;
@@ -313,6 +378,8 @@ public sealed class Bot
         var nextChat = Stopwatch.GetTimestamp() + Seconds(_random.NextDouble() * _options.ChatInterval);
         var nextHunt = Stopwatch.GetTimestamp() + Seconds(2 + _random.NextDouble() * 3);
         long attackUntil = 0, resurrectAt = 0;
+        var nextParty = Stopwatch.GetTimestamp() + Seconds(3 + _random.NextDouble() * 2);
+        var nextPartyChat = Stopwatch.GetTimestamp() + Seconds(_random.NextDouble() * Math.Max(1, _options.PartyChatInterval));
         var game = _game!;
 
         while (!stop.IsCancellationRequested && game.Connected)
@@ -343,6 +410,42 @@ public sealed class Bot
                     }
 
                     continue;
+                }
+
+                if (_options.PartySize > 1)
+                {
+                    if (_partyLeader && now > nextParty)
+                    {
+                        if (!_inParty)
+                        {
+                            game.Send(Frames.ChatFrame($"/pcreate {_partyName}"));
+                        }
+                        else
+                        {
+                            var group = (_index - 1) / _options.PartySize * _options.PartySize;
+                            for (var member = group + 2; member <= group + _options.PartySize; member++)
+                            {
+                                var name = LoadOptions.CharacterName(_options.Prefix, member);
+                                if (!_partyJoined.Contains(name)) game.Send(Frames.ChatFrame($"/pinvite {name}"));
+                            }
+                        }
+
+                        nextParty = now + Seconds(_inParty && _partyJoined.Count >= _options.PartySize - 1 ? 60 : 5);
+                    }
+
+                    if (_inParty && _options.PartyChatInterval > 0 && now > nextPartyChat)
+                    {
+                        game.Send(Frames.ChatFrame($"party {_index} {++_chatSequence}", Frames.PartyChatType));
+                        _metrics.PartyChatsSent.Increment();
+                        if (_pendingPartyChat == 0) _pendingPartyChat = now;
+                        nextPartyChat = now + Seconds(_options.PartyChatInterval * (0.75 + _random.NextDouble() * 0.5));
+                    }
+
+                    if (_pendingPartyChat != 0 && Stopwatch.GetElapsedTime(_pendingPartyChat).TotalSeconds > 5)
+                    {
+                        _metrics.Problem("monde : chat de groupe sans écho en 5 s");
+                        _pendingPartyChat = 0;
+                    }
                 }
 
                 if (now > nextChat)

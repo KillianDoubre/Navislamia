@@ -38,6 +38,9 @@ public static class Frames
     public const ushort Warp = 12;
     public const ushort ChatRequest = 20;
     public const ushort ChatLocal = 21;
+    public const ushort Chat = 22;
+    public const byte PartyChatType = 0x0A;
+    public const byte PartySystemChatType = 100;
     public const ushort Disconnect = 28;
     public const ushort Version = 50;
     public const ushort AttackRequest = 100;
@@ -198,15 +201,23 @@ public static class Frames
         });
 
     /// <summary>TM_CS_CHAT_REQUEST: target[21], request id, count (message + NUL), type, message.</summary>
-    public static byte[] ChatFrame(string message)
+    public static byte[] ChatFrame(string message, byte type = 0)
     {
         var bytes = Encoding.ASCII.GetBytes(message);
         return Build(ChatRequest, 24 + bytes.Length + 1, p =>
         {
             p[22] = (byte)(bytes.Length + 1);
-            p[23] = 0;
+            p[23] = type;
             bytes.CopyTo(p[24..]);
         });
+    }
+
+    /// <summary>TS_SC_CHAT: sender[21] @7, length u16 @28, type @30, message from @31 (GameChatPackets.BuildChat).</summary>
+    public static (string Sender, byte Type, string Message) ChatOf(byte[] f)
+    {
+        if (f.Length < 31) return ("", 0, "");
+        var length = Math.Min(BinaryPrimitives.ReadUInt16LittleEndian(f.AsSpan(28)), f.Length - 31);
+        return (ReadAscii(f.AsSpan(7, 21)), f[30], ReadAscii(f.AsSpan(31, Math.Max(0, length))));
     }
 
     public static byte[] AttackFrame(uint handle, uint target) => Build(AttackRequest, 8, p =>

@@ -62,6 +62,7 @@ public sealed class RunMetrics
     public readonly Recorder MoveEcho = new();
     public readonly Recorder ChatEcho = new();
     public readonly Recorder AttackFirstSwing = new();
+    public readonly Recorder PartyChatEcho = new();
 
     public readonly Counter FramesSent = new();
     public readonly Counter FramesReceived = new();
@@ -73,6 +74,8 @@ public sealed class RunMetrics
     public readonly Counter Kills = new();
     public readonly Counter SwingsLanded = new();
     public readonly Counter Deaths = new();
+    public readonly Counter PartyJoins = new();
+    public readonly Counter PartyChatsSent = new();
 
     private int _connecting;
     private int _inWorld;

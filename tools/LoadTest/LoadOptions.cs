@@ -37,6 +37,21 @@ public sealed class LoadOptions
     public float HuntRange { get; private set; } = 250;
     public double AttackSeconds { get; private set; } = 15;
 
+    /// <summary>Every bot created with the first race's look, so they all start on the same point and see each other.</summary>
+    public bool Crowd { get; private set; }
+
+    /// <summary>Bots grouped in parties of this size (2 to 8) through the party window's chat commands; 0 = none.</summary>
+    public int PartySize { get; private set; }
+
+    /// <summary>Seconds between two party chat lines of a party member (0 = none).</summary>
+    public double PartyChatInterval { get; private set; } = 15;
+
+    /// <summary>CPU sampling of the server during each stage (EventPipe), analysed into hot lines and paths after the run.</summary>
+    public bool Profile { get; private set; }
+
+    /// <summary>Length of the sampled window, centred in each stage's hold.</summary>
+    public int ProfileSeconds { get; private set; } = 20;
+
     public string ServerProcess { get; private set; } = "DevConsole";
     public int? ServerPid { get; private set; }
     public string? ReportPath { get; private set; }
@@ -57,6 +72,26 @@ public sealed class LoadOptions
         if (args.Length == 0) return options;
 
         options.Command = args[0].ToLowerInvariant();
+        if (options.Command == "heavy")
+        {
+            // The heavy preset: a crowd on one point (every bot sees every other one), parties of eight, fast walks and
+            // chat, three stages up to 500 clients, and the server's CPU sampled in each. Any option below overrides it.
+            options.Command = "run";
+            options.Prefix = "heavy";
+            options.Stages = new[] { 100, 250, 500 };
+            options.HoldSeconds = 90;
+            options.RampPerSecond = 20;
+            options.MoveInterval = 1.5;
+            options.ChatInterval = 8;
+            options.WalkRadius = 200;
+            options.HuntRange = 500;
+            options.Crowd = true;
+            options.PartySize = 8;
+            options.PartyChatInterval = 10;
+            options.Profile = true;
+            options.ProfileSeconds = 20;
+        }
+
         for (var i = 1; i < args.Length; i++)
         {
             var name = args[i];
@@ -86,6 +121,13 @@ public sealed class LoadOptions
                 case "--walk-radius": options.WalkRadius = (float)Number(); break;
                 case "--hunt-range": options.HuntRange = (float)Number(); break;
                 case "--attack-seconds": options.AttackSeconds = Number(); break;
+                case "--crowd": options.Crowd = true; break;
+                case "--no-crowd": options.Crowd = false; break;
+                case "--parties": options.PartySize = int.Parse(Next()); break;
+                case "--party-chat-interval": options.PartyChatInterval = Number(); break;
+                case "--profile": options.Profile = true; break;
+                case "--no-profile": options.Profile = false; break;
+                case "--profile-seconds": options.ProfileSeconds = int.Parse(Next()); break;
                 case "--server-process": options.ServerProcess = Next(); break;
                 case "--server-pid": options.ServerPid = int.Parse(Next()); break;
                 case "--report": options.ReportPath = Next(); break;
@@ -95,6 +137,10 @@ public sealed class LoadOptions
 
         if (options.Prefix.Length == 0 || !options.Prefix.All(char.IsAsciiLetter) || options.Prefix.Length > 15)
             throw new ArgumentException("--prefix : 1 à 15 lettres ASCII (le nom de personnage est préfixe + 3 chiffres)");
+        if (options.PartySize is 1 or < 0 or > 8)
+            throw new ArgumentException("--parties : taille de groupe de 2 à 8 (0 = sans groupe)");
+        if (options.ProfileSeconds <= 0)
+            throw new ArgumentException("--profile-seconds : une durée positive");
         if (options.Stages.Length == 0 || options.Stages.Any(n => n <= 0))
             throw new ArgumentException("--stages : une liste de nombres de clients positifs, par exemple 50,100");
         return options;

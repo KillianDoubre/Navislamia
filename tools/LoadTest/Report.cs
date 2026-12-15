@@ -14,7 +14,8 @@ public static class Report
         ["regeneration"] = 3000,
     };
 
-    public static string Write(LoadOptions o, DateTime started, ServerProbe? probe, List<StageResult> stages)
+    public static string Write(LoadOptions o, DateTime started, ServerProbe? probe, List<StageResult> stages,
+        List<ProfileResult>? profiles = null)
     {
         var r = new StringBuilder();
         var c = CultureInfo.GetCultureInfo("fr-FR");
@@ -25,6 +26,11 @@ public static class Report
         r.AppendLine($"- Étapes : {string.Join(", ", o.Stages)} clients, {o.HoldSeconds} s chacune après une montée de {N(o.RampPerSecond, "0.#")} client/s");
         r.AppendLine($"- Comportement : marche toutes les ~{N(o.MoveInterval, "0.#")} s dans un rayon de {N(o.WalkRadius)}, chat local toutes les ~{N(o.ChatInterval, "0.#")} s, " +
                      (o.Combat ? $"combat contre les monstres à moins de {N(o.HuntRange)} unités ({N(o.AttackSeconds)} s par cible)" : "sans combat"));
+        if (o.Crowd || o.PartySize > 1)
+            r.AppendLine($"- Charge : {(o.Crowd ? "foule — tous les personnages créés de la même race, sur le même point de départ (chacun voit tous les autres)" : "bots répartis sur les trois points de départ")}" +
+                         (o.PartySize > 1 ? $", groupes de {o.PartySize} (création, invitations, chat de groupe toutes les ~{N(o.PartyChatInterval, "0.#")} s)" : ""));
+        if (o.Profile)
+            r.AppendLine($"- Profil CPU : {o.ProfileSeconds} s échantillonnées au milieu de chaque étape (EventPipe, 1 échantillon par ms et par thread actif)");
         r.AppendLine($"- Serveur observé : {(probe is null ? "aucun (mesures côté client seulement)" : probe.ProcessDescription + (probe.EventPipeAvailable ? ", EventPipe actif" : ", sans EventPipe"))}");
         r.AppendLine($"- Machine : {Environment.ProcessorCount} cœurs logiques ; les bots tournent sur la même machine que le serveur s'il est observé");
         r.AppendLine();
@@ -45,12 +51,14 @@ public static class Report
             Row(r, "Écho de marche (TM_CS_MOVE_REQUEST → TS_SC_MOVE)", s.MoveEcho);
             Row(r, "Écho de chat (TM_CS_CHAT_REQUEST → TS_SC_CHAT_LOCAL)", s.ChatEcho);
             Row(r, "Premier coup (TM_CS_ATTACK_REQUEST → TS_SC_ATTACK_EVENT)", s.AttackFirstSwing);
+            if (o.PartySize > 1) Row(r, "Écho du chat de groupe (TM_CS_CHAT_REQUEST type 10 → TS_SC_CHAT)", s.PartyChatEcho);
             r.AppendLine();
 
             var t = s.Counters;
             r.AppendLine($"Trafic : {N(t.FramesReceived / s.Seconds)} trames/s et {N(t.BytesReceived / s.Seconds / 1024, "0.0")} Kio/s reçues par l'ensemble des bots, " +
                          $"{N(t.FramesSent / s.Seconds)} trames/s envoyées. Marches {t.MovesSent} (sans écho en 5 s : {t.MovesLost}), " +
-                         $"chats {t.ChatsSent}, attaques {t.AttacksSent}, coups portés {t.SwingsLanded}, monstres tués {t.Kills}, morts {t.Deaths}.");
+                         $"chats {t.ChatsSent}, attaques {t.AttacksSent}, coups portés {t.SwingsLanded}, monstres tués {t.Kills}, morts {t.Deaths}" +
+                         (o.PartySize > 1 ? $", entrées dans un groupe {t.PartyJoins}, chats de groupe {t.PartyChatsSent}." : "."));
             r.AppendLine();
 
             if (s.Server is { } srv) WriteServer(r, srv, s, N);
@@ -63,6 +71,9 @@ public static class Report
                     r.AppendLine($"- {kind} : {count}");
                 r.AppendLine();
             }
+
+            var profile = profiles?.FirstOrDefault(p => p.Label == $"{s.Target}-clients");
+            if (profile is not null) WriteProfile(r, profile, N);
 
             findings.AddRange(Findings(s).Select(f => $"**{s.Target} clients** — {f}"));
         }
@@ -80,6 +91,72 @@ public static class Report
         }
 
         return r.ToString();
+    }
+
+    /// <summary>The CPU profile of a stage: hot lines, hot paths and the methods they spend their time in.</summary>
+    private static void WriteProfile(StringBuilder r, ProfileResult p, Func<double, string, string> n)
+    {
+        string N(double v, string f = "0") => n(v, f);
+        string Pct(long samples) => p.Samples == 0 ? "—" : N(samples * 100.0 / p.Samples, "0.0") + " %";
+        string Ms(long samples) => N(samples / p.Seconds, "0");
+        static string Cell(string text) => text.Replace("|", "\\|");
+
+        r.AppendLine($"### Profil CPU du serveur ({N(p.Seconds)} s échantillonnées)");
+        r.AppendLine();
+        r.AppendLine($"{p.Samples} échantillons de code managé en cours d'exécution, soit ≈ {Ms(p.Samples)} ms de CPU par seconde " +
+                     $"(≈ {N(p.Samples / p.Seconds / 10.0, "0.0")} % d'un cœur) ; {Pct(p.OwnSamples)} passent par le code du serveur. " +
+                     $"Trace : `{Path.GetFileName(p.TracePath)}` (PerfView, Visual Studio), piles repliées : `{Path.GetFileName(p.FoldedPath ?? "")}` " +
+                     "(https://www.speedscope.app ou flamegraph.pl).");
+        r.AppendLine();
+
+        if (p.HotLines.Count > 0)
+        {
+            r.AppendLine("**Lignes chaudes** : la première ligne du code du serveur sur chaque pile, avec ce qu'elle appelle.");
+            r.AppendLine();
+            r.AppendLine("| Ligne | Méthode | part | ms/s | appels où le temps passe |");
+            r.AppendLine("|---|---|---:|---:|---|");
+            foreach (var line in p.HotLines)
+            {
+                var callees = string.Join(" ; ", line.TopCallees.Select(c => $"{ShortName(c.Callee)} {Pct(c.Samples)}"));
+                r.AppendLine($"| `{Cell(line.Location)}` | {Cell(ShortName(line.Method))} | {Pct(line.Samples)} | {Ms(line.Samples)} | {Cell(callees)} |");
+            }
+
+            r.AppendLine();
+        }
+
+        if (p.Paths.Count > 0)
+        {
+            r.AppendLine("**Chemins chauds** : les appels du code du serveur, de la racine à la feuille.");
+            r.AppendLine();
+            r.AppendLine("| Chemin | part | ms/s |");
+            r.AppendLine("|---|---:|---:|");
+            foreach (var (path, samples) in p.Paths)
+                r.AppendLine($"| {Cell(path)} | {Pct(samples)} | {Ms(samples)} |");
+            r.AppendLine();
+        }
+
+        if (p.Inclusive.Count > 0)
+        {
+            r.AppendLine("<details><summary>Méthodes du serveur, temps inclusif, et méthodes les plus coûteuses en temps propre</summary>");
+            r.AppendLine();
+            r.AppendLine("| Méthode (inclusif) | part |");
+            r.AppendLine("|---|---:|");
+            foreach (var (method, samples) in p.Inclusive) r.AppendLine($"| {Cell(ShortName(method))} | {Pct(samples)} |");
+            r.AppendLine();
+            r.AppendLine("| Méthode (temps propre, tout module) | part |");
+            r.AppendLine("|---|---:|");
+            foreach (var (method, samples) in p.Self) r.AppendLine($"| {Cell(ShortName(method))} | {Pct(samples)} |");
+            r.AppendLine();
+            r.AppendLine("</details>");
+            r.AppendLine();
+        }
+    }
+
+    /// <summary>A method name without its parameter list, which TraceEvent spells out in full.</summary>
+    private static string ShortName(string method)
+    {
+        var paren = method.IndexOf('(');
+        return paren > 0 ? method[..paren] : method;
     }
 
     private static void Row(StringBuilder r, string label, Summary s) => r.AppendLine($"| {label} | {s.Count} | {s.Format()} |");
@@ -164,6 +241,7 @@ public static class Report
         if (s.InWorld < s.Target) yield return $"{s.Target - s.InWorld} bot(s) hors jeu à la fin de l'étape (voir les problèmes).";
         if (s.MoveEcho.Count > 0 && s.MoveEcho.P95 > 100) yield return $"écho de marche lent : p95 {s.MoveEcho.P95:0} ms.";
         if (s.ChatEcho.Count > 0 && s.ChatEcho.P95 > 100) yield return $"écho de chat lent : p95 {s.ChatEcho.P95:0} ms.";
+        if (s.PartyChatEcho.Count > 0 && s.PartyChatEcho.P95 > 100) yield return $"écho du chat de groupe lent : p95 {s.PartyChatEcho.P95:0} ms.";
         if (s.WorldEntry.Count > 0 && s.WorldEntry.P95 > 2000) yield return $"entrée en jeu lente : p95 {s.WorldEntry.P95:0} ms.";
         if (s.Counters.MovesSent > 0 && s.Counters.MovesLost * 100.0 / s.Counters.MovesSent > 1)
             yield return $"{s.Counters.MovesLost} marches sur {s.Counters.MovesSent} sans écho en 5 s.";

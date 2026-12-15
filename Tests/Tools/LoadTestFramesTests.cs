@@ -99,10 +99,24 @@ public class LoadTestFramesTests
         chat[30].Should().Be(0);
         Encoding.ASCII.GetString(chat, 31, 12).Should().Be("loadtest 1 1");
 
+        // The party chat of --parties: the same frame, type 10 (ChatType.Party).
+        Frames.ChatFrame("party 1 1", Frames.PartyChatType)[30].Should().Be(0x0A);
+
         AssertHeader(Frames.AttackFrame(1, 2), Frames.AttackRequest, 15);
         AssertHeader(Frames.ResurrectionFrame(1), Frames.Resurrection, 12);
         AssertHeader(Frames.TimeSyncFrame(5), Frames.TimeSync, 11);
         AssertHeader(Frames.CancelActionFrame(1), Frames.CancelAction, 11);
+    }
+
+    [Test]
+    public void The_party_lines_are_read_with_the_layout_the_server_writes()
+    {
+        var line = GameChatPackets.BuildChat("@PARTY", 100, "INVITE|Heavy001|heavyP001|7|1234|");
+        Frames.Id(line).Should().Be(Frames.Chat);
+        var (sender, type, message) = Frames.ChatOf(line);
+        sender.Should().Be("@PARTY");
+        type.Should().Be(Frames.PartySystemChatType);
+        message.Should().Be("INVITE|Heavy001|heavyP001|7|1234|");
     }
 
     [Test]

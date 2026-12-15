@@ -28,9 +28,16 @@ switch (options.Command)
               dotnet run --project tools/LoadTest -c Release -- run [--stages 50,100] [--hold 120] [--ramp 5]
                   monte à 50 clients, tient 120 s, monte à 100, tient 120 s, puis écrit le rapport.
 
+              dotnet run --project tools/LoadTest -c Release -- seed --prefix heavy --count 500
+              dotnet run --project tools/LoadTest -c Release -- heavy
+                  test lourd : comptes heavy001…, 100 puis 250 puis 500 clients serrés sur un même point, groupes de 8,
+                  marche et chat rapides, et profil CPU du serveur (lignes et chemins chauds) à chaque étape.
+
             Options de run : --auth ip:port, --game ip:port, --auth-key, --game-key, --server-index n,
               --prefix, --password, --no-combat, --move-interval s, --chat-interval s, --walk-radius u,
-              --hunt-range u, --attack-seconds s, --server-process DevConsole | --server-pid n, --report fichier.md
+              --hunt-range u, --attack-seconds s, --crowd | --no-crowd, --parties n, --party-chat-interval s,
+              --profile | --no-profile, --profile-seconds s, --server-process DevConsole | --server-pid n,
+              --report fichier.md
             AuthServer et DevConsole doivent tourner ; les adresses et les clés XRC4 sont lues dans leurs appsettings.
             """);
         return options.Command == "help" ? 0 : 2;
@@ -58,6 +65,12 @@ static async Task<int> RunAsync(LoadOptions options)
     var results = new List<StageResult>();
     var started = DateTime.Now;
     var totals = new CounterSnapshot(metrics);
+    var reportPath = options.ReportPath ?? $"loadtest-{started:yyyyMMdd-HHmm}.md";
+    var traceDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(reportPath))!,
+        Path.GetFileNameWithoutExtension(reportPath) + "-traces");
+    var captures = new List<(string Label, string Path, double Seconds)>();
+    if (options.Profile && probe is null)
+        Console.WriteLine("Profil : aucun serveur observé sur cette machine, pas d'échantillonnage CPU.");
 
     foreach (var target in options.Stages)
     {
@@ -74,6 +87,24 @@ static async Task<int> RunAsync(LoadOptions options)
 
         var holdEnd = Stopwatch.GetTimestamp() + (long)(options.HoldSeconds * Stopwatch.Frequency);
         var lastLine = 0L;
+
+        // The CPU sampling window sits in the middle of the hold, once the ramp's logins are over.
+        Task? capture = null;
+        if (options.Profile && probe is not null)
+        {
+            Directory.CreateDirectory(traceDirectory);
+            var window = Math.Min(options.ProfileSeconds, options.HoldSeconds);
+            var delay = Math.Max(0, (options.HoldSeconds - window) / 2.0);
+            var label = $"{target}-clients";
+            var path = Path.Combine(traceDirectory, label + ".nettrace");
+            capture = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(delay), stop.Token);
+                Console.WriteLine($"  profil CPU : {window} s d'échantillons → {path}");
+                if (await CpuProfiler.CaptureAsync(probe.Pid, TimeSpan.FromSeconds(window), path, stop.Token))
+                    lock (captures) captures.Add((label, path, window));
+            });
+        }
         while (Stopwatch.GetTimestamp() < holdEnd && !stop.IsCancellationRequested)
         {
             await Task.Delay(500);
@@ -82,19 +113,45 @@ static async Task<int> RunAsync(LoadOptions options)
             PrintLive(target, metrics, probe, Stopwatch.GetElapsedTime(stageStart).TotalSeconds);
         }
 
+        if (capture is not null)
+        {
+            try
+            {
+                await capture;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
         var seconds = Stopwatch.GetElapsedTime(stageStart).TotalSeconds;
         results.Add(new StageResult(target, seconds, metrics.InWorld, metrics.Connecting,
             metrics.AuthLogin.Drain(), metrics.WorldEntry.Drain(), metrics.MoveEcho.Drain(), metrics.ChatEcho.Drain(),
-            metrics.AttackFirstSwing.Drain(), totals.Delta(), TakeProblems(metrics), probe?.Take()));
+            metrics.AttackFirstSwing.Drain(), metrics.PartyChatEcho.Drain(), totals.Delta(), TakeProblems(metrics),
+            probe?.Take()));
         Console.WriteLine($"  fin d'étape : {metrics.InWorld}/{target} en jeu.");
     }
 
     stop.Cancel();
     await Task.WhenAny(Task.WhenAll(bots), Task.Delay(TimeSpan.FromSeconds(15)));
 
-    var path = options.ReportPath ?? $"loadtest-{started:yyyyMMdd-HHmm}.md";
-    await File.WriteAllTextAsync(path, Report.Write(options, started, probe, results));
-    Console.WriteLine($"Rapport : {Path.GetFullPath(path)}");
+    // The analysis is CPU heavy: it runs once the bots are gone, never during a measured stage.
+    var profiles = new List<ProfileResult>();
+    foreach (var (label, tracePath, window) in captures)
+    {
+        Console.WriteLine($"Analyse du profil {label}…");
+        try
+        {
+            profiles.Add(CpuProfiler.Analyze(label, tracePath, window, probe?.SymbolDirectory));
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine($"Profil {label} illisible : {exception.Message}");
+        }
+    }
+
+    await File.WriteAllTextAsync(reportPath, Report.Write(options, started, probe, results, profiles));
+    Console.WriteLine($"Rapport : {Path.GetFullPath(reportPath)}");
     return 0;
 }
 
@@ -127,16 +184,17 @@ static void PrintLive(int target, RunMetrics metrics, ServerProbe? probe, double
 
 public sealed record StageResult(int Target, double Seconds, int InWorld, int Connecting,
     Summary AuthLogin, Summary WorldEntry, Summary MoveEcho, Summary ChatEcho, Summary AttackFirstSwing,
-    CounterDelta Counters, Dictionary<string, long> Problems, StageServerStats? Server);
+    Summary PartyChatEcho, CounterDelta Counters, Dictionary<string, long> Problems, StageServerStats? Server);
 
 public sealed record CounterDelta(long FramesSent, long FramesReceived, long BytesReceived, long MovesSent,
-    long MovesLost, long ChatsSent, long AttacksSent, long SwingsLanded, long Kills, long Deaths);
+    long MovesLost, long ChatsSent, long AttacksSent, long SwingsLanded, long Kills, long Deaths,
+    long PartyJoins = 0, long PartyChatsSent = 0);
 
 /// <summary>Turns the run's running counters into per-stage amounts.</summary>
 public sealed class CounterSnapshot
 {
     private readonly RunMetrics _metrics;
-    private CounterDelta _last = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    private CounterDelta _last = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     public CounterSnapshot(RunMetrics metrics) => _metrics = metrics;
 
@@ -144,12 +202,13 @@ public sealed class CounterSnapshot
     {
         var now = new CounterDelta(_metrics.FramesSent.Value, _metrics.FramesReceived.Value, _metrics.BytesReceived.Value,
             _metrics.MovesSent.Value, _metrics.MovesLost.Value, _metrics.ChatsSent.Value, _metrics.AttacksSent.Value,
-            _metrics.SwingsLanded.Value, _metrics.Kills.Value, _metrics.Deaths.Value);
+            _metrics.SwingsLanded.Value, _metrics.Kills.Value, _metrics.Deaths.Value, _metrics.PartyJoins.Value,
+            _metrics.PartyChatsSent.Value);
         var delta = new CounterDelta(now.FramesSent - _last.FramesSent, now.FramesReceived - _last.FramesReceived,
             now.BytesReceived - _last.BytesReceived, now.MovesSent - _last.MovesSent, now.MovesLost - _last.MovesLost,
             now.ChatsSent - _last.ChatsSent, now.AttacksSent - _last.AttacksSent, now.SwingsLanded - _last.SwingsLanded,
             now.Kills - _last.Kills,
-            now.Deaths - _last.Deaths);
+            now.Deaths - _last.Deaths, now.PartyJoins - _last.PartyJoins, now.PartyChatsSent - _last.PartyChatsSent);
         _last = now;
         return delta;
     }
