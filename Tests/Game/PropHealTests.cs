@@ -19,7 +19,7 @@ using Navislamia.Game.Services.Props;
 
 namespace Tests.Game;
 
-/// <summary>The HuntaHolic healing props' skills and the layer props (docs/packet-specs/socle-huntaholic.md §8).</summary>
+/// <summary>The HuntaHolic healing props' skills and the layer props.</summary>
 [TestFixture]
 public class PropHealTests
 {

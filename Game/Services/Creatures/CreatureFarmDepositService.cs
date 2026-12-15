@@ -26,12 +26,12 @@ public interface ICreatureFarmDepositService
 
 /// <summary>
 /// <c>FosterCreature</c> (<c>GameMessage.cpp:11860-11908</c>), ported point by point in the reference's own
-/// order (docs/packet-specs/6002-foster-creature.md §5.2): the card, the ticket cost of its summon's
-/// <c>(rate, form, enhance)</c>, the ticket stacks, the cracker stacks, the free slot, the farm row, then the
-/// consumption — never the other way round, so a refusal never costs a ticket.
+/// order: the card, the ticket cost of its summon's <c>(rate, form, enhance)</c>, the ticket stacks, the
+/// cracker stacks, the free slot, the farm row, then the consumption — never the other way round, so a
+/// refusal never costs a ticket.
 /// <para>
-/// Three things the 2015 source does and the 7.3 era contradicts are deliberately not ported (§6.4): the
-/// missing <c>break</c> that would consume one stack per entry, <c>is_cash</c> left unassigned, and the
+/// Three things the 2015 source does and the 7.3 era contradicts are deliberately not ported: the missing
+/// <c>break</c> that would consume one stack per entry, <c>is_cash</c> left unassigned, and the
 /// <c>limit_*</c> refusals. A negative <c>ticket_count</c>/<c>cracker_count</c> is refused here: the parser
 /// bounds the frame, not the counters inside it, and a negative sum could otherwise satisfy the cost while
 /// erasing nothing (a fourth trap of the same family).
@@ -76,7 +76,7 @@ public sealed class CreatureFarmDepositService : ICreatureFarmDepositService
         }
 
         // T >= 1: no reference defines a deposition paid with nothing, and a zero-ticket frame would otherwise
-        // be priced against a cost of 0 when the ticket table is absent (§6.4).
+        // be priced against a cost of 0 when the ticket table is absent.
         if (request.Tickets is null || request.Tickets.Length == 0)
         {
             _logger.Warning("Refused a deposition of {characterName}: the frame carries no ticket_info entry",
@@ -99,7 +99,7 @@ public sealed class CreatureFarmDepositService : ICreatureFarmDepositService
         if (cost <= 0)
         {
             // The 7.3 table answers 0 for an absent key too, so the two cases share the refusal; the log tells
-            // the operator which one it is (docs/packet-specs/6002-foster-creature.md §5.5, A VERIFIER 1).
+            // the operator which one it is.
             _logger.Warning("Refused a deposition of {characterName}: no ticket cost for (rate {rate}, form {form}, "
                 + "enhance {enhance}) — the farm's cost table is not loaded", characterName, summonResource.Rate,
                 summonResource.Form, enhance);

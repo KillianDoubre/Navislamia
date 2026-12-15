@@ -10,7 +10,7 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// <c>target_player</c> @7, <c>mode</c> @11, then an inventory record (<c>TS_ITEM_TRADE_INFO</c>) @12 —
 /// 85 bytes in this client, so <b>97</b> in all, the size the official server writes (<c>0x61</c>,
 /// <c>onAddItem</c>). The record's <c>uid</c> sits @20 and its <c>count</c> @28: an item is named by its
-/// uid, and gold travels in the count. See <c>docs/packet-specs/280-trade.md</c>.
+/// uid, and gold travels in the count.
 /// </summary>
 public static class PlayerTradePackets
 {

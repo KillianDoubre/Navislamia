@@ -5,9 +5,8 @@ using Navislamia.Game.Network.Clients;
 namespace Navislamia.Game.Services.Props;
 
 /// <summary>
-/// The life of the world's props (docs/packet-specs/socle-props.md), as the official <c>StructFieldProp</c> and
-/// <c>FieldPropManager</c> run it. A prop with no use count, regen time or life time is always there and tracked by
-/// nobody; the others come and go.
+/// The life of the world's props, as the official <c>StructFieldProp</c> and <c>FieldPropManager</c> run it. A prop
+/// with no use count, regen time or life time is always there and tracked by nobody; the others come and go.
 /// </summary>
 public interface IFieldPropStates
 {

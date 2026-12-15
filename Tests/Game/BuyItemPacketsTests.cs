@@ -23,7 +23,6 @@ namespace Tests.Game;
 /// <summary>
 /// <c>TM_CS_BUY_ITEM</c> (251): the shop window sends one fixed 13-byte frame per catalogue line the
 /// player validated, and the branch that reads it must keep it away from the throwing switch.
-/// See docs/packet-specs/251-buy-item.md.
 /// </summary>
 [TestFixture]
 public class BuyItemPacketTests
@@ -233,8 +232,7 @@ public class BuyItemPacketTests
 
 /// <summary>
 /// The transaction side of the open window: what a purchase costs, what it sends back, in which order,
-/// and what it answers when it cannot be made. The reference is
-/// <c>WorldSession.cpp:733-814</c>; see docs/packet-specs/251-buy-item.md §5.2 and §6.
+/// and what it answers when it cannot be made. The reference is <c>WorldSession.cpp:733-814</c>;
 /// </summary>
 [TestFixture]
 public class MarketTradeTests

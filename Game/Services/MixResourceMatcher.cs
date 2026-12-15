@@ -7,7 +7,7 @@ namespace Navislamia.Game.Services;
 
 /// <summary>
 /// One stack of the inventory as a rule condition reads it. Every field comes from one of the two rows
-/// the item is made of (docs/packet-specs/socle-artisanat-ressources.md §6.1):
+/// the item is made of:
 /// <list type="bullet">
 /// <item><c>ItemCode</c>, <c>Level</c>, <c>Enhance</c>, <c>Flag</c>, <c>Count</c> — the item instance
 /// (<c>ItemEntity.ItemResourceId</c>, <c>Level</c>, <c>Enhance</c>, <c>Flag</c>, <c>Amount</c>);</item>
@@ -66,8 +66,8 @@ public readonly record struct MixResolution(MixResourceEntity Rule, IReadOnlyLis
 /// <c>post_arrange_check_material_info</c>, <c>MixManager.cpp:139-607</c>): the first rule of the table whose
 /// <c>sub_material_count</c> matches, whose target accepts the main material, and for which every sub condition
 /// finds a stack — <b>the first unclaimed stack, in frame order, that satisfies it</b> — wins. The stacks are then
-/// rearranged in condition order and the cross conditions (same item, same summon, socket comparisons…) judged.
-/// It replaces the positional pairing ported from NGemity (socle-artisanat-objets-officiel.md §1).
+/// rearranged in condition order and the cross conditions (same item, same summon, socket comparisons…) judged. It
+/// replaces the positional pairing ported from NGemity.
 /// </summary>
 public static class MixResourceMatcher
 {

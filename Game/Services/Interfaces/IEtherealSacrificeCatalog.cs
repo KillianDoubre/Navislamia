@@ -5,8 +5,8 @@ namespace Navislamia.Game.Services;
 /// <summary>
 /// What an item resource can give when it is sacrificed to charge an Ethereal Stone
 /// (<c>TM_CS_TRANSMIT_ETHEREAL_DURABILITY</c>, 263): its wear type, which decides whether the object is
-/// an equipment at all, and the ethereal durability the resource can carry.
-/// The catalog reads the two columns once; it interprets neither (§5.4 of the packet's fiche).
+/// an equipment at all, and the ethereal durability the resource can carry. The catalog reads the two
+/// columns once; it interprets neither.
 /// </summary>
 public interface IEtherealSacrificeCatalog
 {

@@ -146,7 +146,7 @@ public static class ItemWearRules
     /// <summary>
     /// The requirements gate of <c>TM_CS_PUTON_ITEM</c> (200) and <c>TM_CS_PUTON_ITEM_SET</c> (281),
     /// in the order of the official server's <c>StructCreature::TranslateWearPosition</c>
-    /// (<c>0x140080e40</c>, sheet §5.2):
+    /// (<c>0x140080e40</c>):
     /// <list type="number">
     /// <item>an item that declares no port at all (<c>wear_type</c> -1) refuses everyone
     /// (<c>0x140080e57</c>) — the official reaches it through <c>StructItem::IsWearable</c>
@@ -155,14 +155,13 @@ public static class ItemWearRules
     /// level (<c>0x140080ea9</c>, <c>0x140080eb2</c>). The official compares it to
     /// <c>max(GetLevel(), m_nUnitExpertLevel)</c>; no equivalent of that expert level is established
     /// in this server, so the character level alone decides, which is stricter and an assumed
-    /// deviation (sheet §7.3). This step also carries the official's own <c>use_min_level</c> lower
-    /// bound, which the <c>max()</c> makes redundant;</item>
+    /// deviation. This step also carries the official's own <c>use_min_level</c> lower bound, which
+    /// the <c>max()</c> makes redundant;</item>
     /// <item>the ceiling <c>use_max_level</c>, where <c>0</c> means no ceiling at all
     /// (<c>0x140080ed0</c>, <c>0x140080ec4</c>).</item>
     /// </list>
     /// Race, class and job depth come next in the official (<c>StructPlayer::TranslateWearPosition</c>)
-    /// and are not judged here: the columns they read are empty in this server's data
-    /// (sheet §5.6, lot 2).
+    /// and are not judged here: the columns they read are empty in this server's data.
     /// </summary>
     public static bool IsWearAllowed(ItemWearType wearType, int rank, int useMinLevel, int useMaxLevel,
         int characterLevel)

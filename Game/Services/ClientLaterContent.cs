@@ -9,7 +9,7 @@ namespace Navislamia.Game.Services;
 /// What the 7.3 client cannot play, read from the client itself by tools/export_client_later_content.py: the quests
 /// whose title it marks as a later epic (the Cubric Labyrinth, 3600-3609, version 7.4), the NPCs that stand only for
 /// them, and the instance dungeons whose map tile is not in its archive (Cubric, 30000, on m006_001). They are not
-/// offered, placed or entered (docs/plan-contenu-73.md, lot 2). The data stays in Arcadia.
+/// offered, placed or entered. The data stays in Arcadia.
 /// </summary>
 public static class ClientLaterContent
 {

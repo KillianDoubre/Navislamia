@@ -6,16 +6,16 @@ namespace Navislamia.Game.DataAccess.Repositories.Interfaces;
 
 /// <summary>
 /// The commercial storage (item shop) container: the rows of one character, and the real takeout that
-/// leaves them (docs/packet-specs/socle-stockage-commercial-conteneur.md §5.4).
+/// leaves them.
 /// <para>
-/// The character name is the entry point rather than an account id, exactly like
-/// <see cref="IStorageRepository"/>: the account that may take from the container is the one of the
-/// character in session, read from the character table instead of from the session state, so ownership has
-/// a single source of truth (§5.6 point 6).
+/// The character name is the entry point rather than an account id, exactly like <see
+/// cref="IStorageRepository"/>: the account that may take from the container is the one of the character
+/// in session, read from the character table instead of from the session state, so ownership has a single
+/// source of truth.
 /// </para>
 /// <para>
-/// No method resolves a row from its uid alone: the owner conditions travel with every query (§5.2.3), so
-/// a forged or foreign uid can only ever answer "no such row".
+/// No method resolves a row from its uid alone: the owner conditions travel with every query, so a forged
+/// or foreign uid can only ever answer "no such row".
 /// </para>
 /// </summary>
 public interface IPaidItemRepository
@@ -35,7 +35,7 @@ public interface IPaidItemRepository
     /// <summary>
     /// Takes <paramref name="count"/> units off the line: <c>rest_item_count</c> is lowered and the
     /// <c>taken_*</c> columns of the taker are stamped. Nothing else is written — the row is never deleted
-    /// and <c>confirmed</c> is never touched (§5.6).
+    /// and <c>confirmed</c> is never touched.
     /// </summary>
     Task<CommercialTakeoutResult> ConsumeAsync(string characterName, uint uid, ushort count);
 }

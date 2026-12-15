@@ -13,8 +13,7 @@ using Serilog;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The trade half of the player booth: what other players see of a booth and what they do with it
-/// (docs/packet-specs/705-buy-from-booth.md).
+/// The trade half of the player booth: what other players see of a booth and what they do with it.
 /// <list type="bullet">
 /// <item><description>an open booth is published in the owner's status mask
 /// (<see cref="CreatureStatus.PlayerSellBooth"/> or <see cref="CreatureStatus.PlayerBuyBooth"/>) to the

@@ -21,7 +21,6 @@ namespace Tests.Game;
 /// <summary>
 /// <c>TM_CS_SELL_ITEM</c> (252): the trade window the merchant opened sends one fixed 13-byte frame per
 /// sold line, and the branch that reads it must keep it away from the throwing switch.
-/// See docs/packet-specs/252-sell-item.md.
 /// </summary>
 [TestFixture]
 public class SellItemPacketTests
@@ -258,8 +257,7 @@ public class SellItemPacketTests
 
 /// <summary>
 /// The transaction side of the open window: what a sale pays, what it sends back, in which order, and
-/// what it answers when it cannot be made. The reference is <c>WorldSession.cpp:1021-1072</c>; see
-/// docs/packet-specs/252-sell-item.md §5.2.
+/// what it answers when it cannot be made. The reference is <c>WorldSession.cpp:1021-1072</c>;
 /// </summary>
 [TestFixture]
 public class MarketSellTests
@@ -518,9 +516,9 @@ public class MarketSellTests
     [Test]
     public async Task Sell_RefusesAnItemWhoseRankIsOutsideThePriceScale()
     {
-        // The reference indexes its own scale out of bounds for such a rank (GameContent.cpp:200, :214): no
+        // The reference indexes its own scale out of bounds for such a rank (GameContent.cpp:200,:214): no
         // price can be reproduced, so the sale is refused with the code a non-sellable item gets. The
-        // conduct is reserved (docs/packet-specs/252-sell-item.md A VERIFIER 6).
+        // conduct is reserved.
         Item(OutOfScaleCode, amount: 1);
         var service = Seller();
         var (client, connection, info) = _seller;
@@ -586,9 +584,8 @@ public class MarketSellTests
 }
 
 /// <summary>
-/// The price rule itself, without a client or a store: the scale of
-/// <c>GameContent::GetItemSellPrice</c> (<c>GameContent.cpp:195-220</c>) and the truncation it applies on
-/// every turn of its loop. docs/packet-specs/252-sell-item.md §5.3.
+/// The price rule itself, without a client or a store: the scale of <c>GameContent::GetItemSellPrice</c>
+/// (<c>GameContent.cpp:195-220</c>) and the truncation it applies on every turn of its loop.
 /// </summary>
 [TestFixture]
 public class MarketSellPriceTests
@@ -596,7 +593,7 @@ public class MarketSellPriceTests
     [Test]
     public void SellPrice_TruncatesEveryIncrementLikeTheReference()
     {
-        // The emulation of §5.3: for price 2, rank 2 and level 5, each of the four turns adds
+        // The emulation: for price 2, rank 2 and level 5, each of the four turns adds
         // (2 * 0.4f * 0.01f) * 100f, which is 0.80000001 and truncates to 0, so the total stays 2 and a
         // quarter of it truncates to 0. Adding the four turns up before truncating — the other reading of
         // the reference, and the reason this rule is still reserved — would give 5.2 and 1 here.

@@ -23,11 +23,10 @@ using Navislamia.Game.Services.Stats;
 namespace Tests.Game;
 
 /// <summary>
-/// TM_CS_RESURRECTION (513) — the death/respawn foundation, see
-/// docs/packet-specs/socle-mort-respawn.md. The frame is fixed at 12 bytes: the 7-byte header, the
-/// 4-byte handle at offset 7 and the 1-byte type at offset 11. The dispatch is exercised against the
-/// real receive loop on purpose: a member of <see cref="GamePackets"/> that no branch claims reaches
-/// the final switch and throws "Unknown Packet Type" inside that loop.
+/// TM_CS_RESURRECTION (513) — the death/respawn foundation, The frame is fixed at 12 bytes: the
+/// 7-byte header, the 4-byte handle at offset 7 and the 1-byte type at offset 11. The dispatch is
+/// exercised against the real receive loop on purpose: a member of <see cref="GamePackets"/> that no
+/// branch claims reaches the final switch and throws "Unknown Packet Type" inside that loop.
 /// </summary>
 [TestFixture]
 public class ResurrectionPacketTests
@@ -427,7 +426,7 @@ public class ResurrectionPacketTests
     private const int ResurrectionScrollId = 910004;
     private const int ScrollHandle = 77;
 
-    // --- RT_UsePotion: a resurrection potion (docs/packet-specs/socle-mort-joueur.md §2) ---
+    // --- RT_UsePotion: a resurrection potion ---
 
     [Test]
     public void ResurrectByItem_ConsumesOneScrollAndComesBackInPlace()

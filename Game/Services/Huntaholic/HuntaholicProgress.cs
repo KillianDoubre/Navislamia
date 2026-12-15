@@ -4,7 +4,7 @@ namespace Navislamia.Game.Services.Huntaholic;
 
 /// <summary>
 /// What a session holds of HuntaHolic and saves with its progress: the points (<c>huntaholicpoint</c>) and
-/// the entries left today (<c>huntaholic_ent</c>). See docs/packet-specs/socle-huntaholic.md.
+/// the entries left today (<c>huntaholic_ent</c>).
 /// </summary>
 public readonly record struct HuntaholicProgress(int Point, int EnterCount);
 

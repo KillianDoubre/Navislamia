@@ -11,7 +11,7 @@ namespace Tests.Game;
 
 /// <summary>
 /// EF_AUTO_RESURRECTION_AFTER_REMOVE_STATE (3321), StructPlayer::onAfterRemoveState: the state the death trigger
-/// 314084 puts (314085) brings its dead owner back when it ends. socle-passifs-etats-combat.md.
+/// 314084 puts (314085) brings its dead owner back when it ends.
 /// </summary>
 public partial class StateProcsTests
 {

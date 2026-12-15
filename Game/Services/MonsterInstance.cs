@@ -6,21 +6,18 @@ namespace Navislamia.Game.Services;
 /// <remarks>
 /// <see cref="TamingId"/> and <see cref="TamingPercentage"/> are that row's taming columns, carried so the
 /// taming path can reach them from <see cref="MonsterWorldState.TryGetInstance"/> without a database round
-/// trip (docs/packet-specs/socle-apprivoisement-invocation.md §11, étape 0.5). Nothing reads
-/// <see cref="TamingPercentage"/> yet: the draw at the monster's death is étape 1, and it also needs the
-/// card flags and the loot skip that do not exist here. <see cref="TamingId"/> is what
+/// trip. Nothing reads <see cref="TamingPercentage"/> yet: the draw at the monster's death is étape 1, and
+/// it also needs the card flags and the loot skip that do not exist here. <see cref="TamingId"/> is what
 /// <see cref="TamingRules.IsTamable"/> judges.
 /// <para>
-/// <see cref="Hp"/> is the real maximum (<see cref="MonsterCombatStats.MaxHp"/>), not the <c>hp</c> column:
-/// the column is only the resource's adjustment on top of level and vitality. <see cref="Combat"/> is shared
-/// by every instance of the resource. <see cref="SkillLinkId"/> is <c>monster_skill_link_id</c>, the key of
-/// its skills in <see cref="MonsterSkillCatalog"/>. <see cref="MonsterGroup"/> and <see cref="GroupFirstAttack"/>
-/// are <c>monster_group</c> and <c>f_group_first_attack</c>, read by the official group aggro
-/// (<see cref="MonsterAiRules.JoinsGroupAttack"/>). <see cref="Rewards"/> is the reward block of the same
-/// row, read by <see cref="MonsterRewardRules"/> at the monster's death (docs/packet-specs/
-/// socle-recompenses-monstres.md §9.1). <see cref="CreatureGroup"/> is <c>grp</c>, the <c>CREATURE_TYPE</c> that
-/// <c>StructMonster::GetCreatureGroup</c> returns, read by the hunting expertise (<see cref="Creatures.CreatureExpertise"/>). <see cref="FightType"/> is
-/// <c>fight_type</c>, read by <see cref="MonsterFightType"/> (whether it may attack or walk).
+/// <see cref="Hp"/> is the real maximum (<see cref="MonsterCombatStats.MaxHp"/>), not the <c>hp</c> column: the column is only the resource's adjustment
+/// on top of level and vitality. <see cref="Combat"/> is shared by every instance of the resource. <see cref="SkillLinkId"/> is
+/// <c>monster_skill_link_id</c>, the key of its skills in <see cref="MonsterSkillCatalog"/>. <see cref="MonsterGroup"/> and <see
+/// cref="GroupFirstAttack"/> are <c>monster_group</c> and <c>f_group_first_attack</c>, read by the official group aggro (<see
+/// cref="MonsterAiRules.JoinsGroupAttack"/>). <see cref="Rewards"/> is the reward block of the same row, read by <see cref="MonsterRewardRules"/> at the
+/// monster's death. <see cref="CreatureGroup"/> is <c>grp</c>, the <c>CREATURE_TYPE</c> that <c>StructMonster::GetCreatureGroup</c> returns, read by the
+/// hunting expertise (<see cref="Creatures.CreatureExpertise"/>). <see cref="FightType"/> is <c>fight_type</c>, read by <see cref="MonsterFightType"/>
+/// (whether it may attack or walk).
 /// </para>
 /// </remarks>
 public readonly record struct MonsterInstance(

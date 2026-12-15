@@ -15,8 +15,8 @@ using Navislamia.Game.Services;
 namespace Tests.Game;
 
 /// <summary>
-/// The mix types ported from the official <c>MixManager</c> (docs/packet-specs/socle-artisanat-objets-officiel.md):
-/// creature cards, item level, recycling, appearance, elements, sockets and ethereal durability.
+/// The mix types ported from the official <c>MixManager</c>: creature cards, item level, recycling, appearance,
+/// elements, sockets and ethereal durability.
 /// </summary>
 [TestFixture]
 public class CraftingOfficialMixTests

@@ -14,7 +14,6 @@ namespace Tests.Game;
 /// after the header), and it has no server to client answer — the state reaches the client through bit 11
 /// of the status mask of TM_SC_STATUS_CHANGE (500) only. rzu renames the id to 1800 from EPIC_9_6_3 on,
 /// so 1800 must stay undeclared for this Epic.
-/// See docs/packet-specs/800-turn-on-pk-mode.md §3.1, §5.1-§5.3.
 /// </summary>
 [TestFixture]
 public class TurnOnPkModePacketsTests
@@ -211,9 +210,9 @@ public class TurnOnPkModePacketsTests
     [Test]
     public void Packet800AndTheGmCommandPublishTheSameFrame()
     {
-        // The fiche (§5.2) requires both send sites to publish the same mask. The command /pk and the
-        // client's own packet now share GameClient.SendActorStatus; this is the frame-level proof that a
-        // state set before the packet arrives survives the mask the packet republishes.
+        // Both send sites must publish the same mask. The command /pk and the client's
+        // own packet now share GameClient.SendActorStatus; this is the frame-level proof that a state
+        // set before the packet arrives survives the mask the packet republishes.
         var frame = ClientFrame();
         var connection = new StorageTestHarness.FrameConnection(frame);
         var client = StorageTestHarness.NewGameClient(connection);

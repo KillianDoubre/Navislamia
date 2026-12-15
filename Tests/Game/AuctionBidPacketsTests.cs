@@ -9,15 +9,14 @@ using Navislamia.Game.Network.Packets.Game;
 namespace Tests.Game;
 
 /// <summary>
-/// TM_CS_AUCTION_BID (1306), the bid placed on an announcement of the auction house: 19 bytes, header
-/// plus int32 auction_uid and int64 price — the only 64-bit field of the family's requests, hence the only
-/// one a reader can get wrong while still reading the right field. The 7.3 client writes it (SFrame.exe
+/// TM_CS_AUCTION_BID (1306), the bid placed on an announcement of the auction house: 19 bytes, header plus
+/// int32 auction_uid and int64 price — the only 64-bit field of the family's requests, hence the only one
+/// a reader can get wrong while still reading the right field. The 7.3 client writes it (SFrame.exe
 /// construction routine 0x48CA70 and sender 0x48DE30, reached from the single stub 0x49E397) and never
 /// receives it. It is the one act of the family with no dedicated TS_SC_AUCTION_* answer: the client reads
 /// a TM_SC_RESULT (id 0) whose request_msg_id is 1306, an explicit case of its result handler 0x66DB80.
 /// Nothing executes the bid and no result code is established for a well-formed frame, so the arm reads,
-/// logs and answers nothing (spec §5.7, §7.1).
-/// See docs/packet-specs/1306-auction-bid.md.
+/// logs and answers nothing.
 /// </summary>
 [TestFixture]
 public class AuctionBidPacketsTests
@@ -77,9 +76,9 @@ public class AuctionBidPacketsTests
             "an id absent from GamePackets is dropped as \"Undefined packet ID\" before any dispatch, " +
             "and one present without a dispatch arm reaches the throwing switch");
 
-        // The dated trap of the sheet (§4.5): rzu gives TS_CS_AUCTION_BID the id 2306 from EPIC_9_6_3 on;
-        // in 7.3 the bid is 1306, and the later value must not be declared here — 2306 would be a second
-        // member for one act, and the receive loop would answer to an id no 7.3 client ever sends.
+        // A dated trap: rzu gives TS_CS_AUCTION_BID the id 2306 from EPIC_9_6_3 on; in 7.3
+        // the bid is 1306, and the later value must not be declared here — 2306 would be a second member
+        // for one act, and the receive loop would answer to an id no 7.3 client ever sends.
         Enum.IsDefined(typeof(GamePackets), (ushort)2306).Should().BeFalse();
         ((ushort)GamePackets.TM_CS_AUCTION_BID).Should().NotBe(2306);
 
@@ -103,7 +102,7 @@ public class AuctionBidPacketsTests
 
         // The header is the repository's own seven bytes, auction_uid the next four and price the last
         // eight: no padding, no second field, and the price is the only 64-bit field of the family's
-        // requests (spec §3.1).
+        // requests.
         GameAuctionPackets.BidRequestAuctionUidOffset.Should().Be(7);
         (GameAuctionPackets.BidRequestPriceOffset - GameAuctionPackets.BidRequestAuctionUidOffset).Should().Be(4);
         (GameAuctionPackets.BidRequestSize - GameAuctionPackets.BidRequestPriceOffset).Should().Be(8);
@@ -149,8 +148,8 @@ public class AuctionBidPacketsTests
     public void Request_CarriesThePriceInSixtyFourBits()
     {
         // 5 000 000 000 is above int.MaxValue: read as an int32, the field would come back truncated (or
-        // negative). The sheet measures a 64-bit field (spec §3.1) filled by a client whose price control
-        // holds a 64-bit integer (spec §2).
+        // negative). Measured in the client: a 64-bit field filled by a client whose price control holds a
+        // 64-bit integer.
         const long price = 5_000_000_000L;
         var frame = ClientBidFrame(auctionUid: 1, price: price);
 
@@ -187,7 +186,7 @@ public class AuctionBidPacketsTests
     {
         // The field is an int32 in rzu (TS_CS_AUCTION_BID.h): a negative uid must come back negative
         // instead of being widened into a huge unsigned value. What the server should answer then is not
-        // established (spec §7.2), so only the reading is asserted here.
+        // established, so only the reading is asserted here.
         GameAuctionPackets.TryReadAuctionBid(ClientBidFrame(auctionUid: -1), out var auctionUid, out _)
             .Should().BeTrue();
 
@@ -212,8 +211,8 @@ public class AuctionBidPacketsTests
     public void TryReadAuctionBid_ReadsAPaddedFrameAndLeavesThePaddingAlone()
     {
         // The reader is a size gate, not an equality gate: the receive loop has already bounded the frame,
-        // and only the twelve known payload bytes are read. The sheet leaves "refuse Length > 19 or only
-        // < 19" to Killian (spec §7.5), so the arm accepts the longer frame like 1300, 1302 and 1304 do.
+        // and only the twelve known payload bytes are read. "refuse Length > 19 or only <
+        // 19" is left Killian, so the arm accepts the longer frame like 1300, 1302 and 1304 do.
         var frame = ClientBidFrame(auctionUid: 3, price: 12_345L).Concat(new byte[] { 0xAA, 0xBB }).ToArray();
 
         GameAuctionPackets.TryReadAuctionBid(frame, out var auctionUid, out var price).Should().BeTrue();
@@ -237,10 +236,10 @@ public class AuctionBidPacketsTests
     [Test]
     public void AuctionBidRequest_ExecutesNothingAndAnswersNothing()
     {
-        // The sheet is explicit: the bid is neither executed nor answered in this lot. Nothing in the
+        // By design: the bid is neither executed nor answered in this lot. Nothing in the
         // server knows the announcement auction_uid targets, and no ResultCode for a well-formed bid is
-        // established (spec §5.7, §7.1): answering Success would claim a bid that never happened, and
-        // answering a refusal would invent a code. The client therefore gets no frame back at all.
+        // established: answering Success would claim a bid that never happened, and answering a refusal
+        // would invent a code. The client therefore gets no frame back at all.
         var connection = new StorageTestHarness.FrameConnection(ClientBidFrame(auctionUid: 77, price: 5_000L));
         var client = StorageTestHarness.NewGameClient(connection);
 
@@ -258,7 +257,7 @@ public class AuctionBidPacketsTests
         // 18 bytes is a frame no client can build. The refusal is a TS_SC_RESULT carrying the request id —
         // never a TM_SC_AUCTION_* error frame, which exists in no reference and in no client — and it is
         // the family's own InvalidArgument, the code the three sibling lots use for a request the client
-        // could not have sent (spec §5.7, §13).
+        // could not have sent.
         var frame = new byte[RequestLength - 1];
         Array.Copy(ClientBidFrame(), frame, frame.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(0, 4), (uint)frame.Length);

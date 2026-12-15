@@ -20,7 +20,7 @@ namespace Tests.Game;
 /// The six modes of <c>WorldSession::onStorage</c> on this repository's container: the window opens from
 /// the NPC trigger (211 + the contents in 207 + the storage_gold property), the item modes move a stack
 /// between the character rows and the account rows of the item table and answer through the item frames,
-/// and the refusals are the ones the fiche assumes. See docs/packet-specs/211-212-storage.md §5.3.
+/// and the refusals are the assumed ones.
 /// </summary>
 [TestFixture]
 public class StorageServiceTests
@@ -211,7 +211,7 @@ public class StorageServiceTests
     [TestCase(127, TestName = "Handle_RefusesAModeOutsideTheFive_127")]
     // rzu types the field int8_t, so 128..255 are negative for the reference client and reach its silent
     // default: break (WorldSession.cpp:1673-1675). The field is a byte here and refusals are the assumed
-    // divergence (§6): both ends of that range answer NotActable rather than nothing.
+    // divergence: both ends of that range answer NotActable rather than nothing.
     [TestCase(128, TestName = "Handle_RefusesAModeOutsideTheFive_128IsMinus128Signed")]
     [TestCase(255, TestName = "Handle_RefusesAModeOutsideTheFive_255IsMinusOneSigned")]
     public async Task Handle_RefusesAModeOutsideTheFive(byte mode)
@@ -252,8 +252,8 @@ public class StorageServiceTests
     public async Task Handle_RefusesANonPositiveCountWithNotEnoughMoney(int mode, long count)
     {
         // WorldSession.cpp:1603-1606 answers NOT_ENOUGH_MONEY for a unit count of zero or less. The counter
-        // of the gold modes is read the same way here, before the mode family is looked at (§5.2, §6.2):
-        // both gold modes answer NotEnoughMoney rather than NotActable for a count of zero or less.
+        // of the gold modes is read the same way here, before the mode family is looked at: both gold modes
+        // answer NotEnoughMoney rather than NotActable for a count of zero or less.
         var harness = Build();
 
         await Send(harness, (byte)mode, count);
@@ -269,7 +269,7 @@ public class StorageServiceTests
         long amount, long expectedCarried, long expectedStored)
     {
         // Modes 2/3 of the official onStorage: the stored gold is the account's, and both balances are
-        // written in one save (socle-entrepot-or.md §2).
+        // written in one save.
         var harness = Build();
         harness.Session.CharacterGold = carried;
         A.CallTo(() => harness.Repository.GetStorageGoldAsync(Character)).Returns(Task.FromResult(stored));

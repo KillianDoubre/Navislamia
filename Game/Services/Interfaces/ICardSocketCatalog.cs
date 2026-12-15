@@ -11,7 +11,7 @@ public interface ICardSocketCatalog
     /// <summary>
     /// The socketing template of an item resource. Returns <c>false</c> when the catalog does not know
     /// the resource: the caller must then refuse, since neither a socket count nor a soul stone nature
-    /// can be read off an unknown resource (fiche §5.3 point 3).
+    /// can be read off an unknown resource.
     /// </summary>
     bool TryGetTemplate(long itemResourceId, out ItemSocketTemplate template);
 }

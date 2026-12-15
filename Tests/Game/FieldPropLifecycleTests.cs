@@ -15,7 +15,7 @@ using NUnit.Framework;
 
 namespace Tests.Game;
 
-/// <summary>The official StructFieldProp/FieldPropManager life of a world prop (socle-props.md).</summary>
+/// <summary>The official StructFieldProp/FieldPropManager life of a world prop.</summary>
 [TestFixture]
 public class FieldPropLifecycleTests
 {

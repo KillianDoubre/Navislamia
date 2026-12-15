@@ -9,8 +9,7 @@ namespace Navislamia.Game.Services.Weight;
 /// The weight rules of the official server (<c>CaptainHerlockServer.exe</c>, Epic 7 Part 4) and NGemity,
 /// which agree: an item weighs its resource's <c>weight</c> times its count (<c>Item::GetWeight</c>), a worn
 /// item weighs nothing (<c>Inventory::Push</c> takes it back through the weight modifier), and the carried
-/// weight against the maximum slows the walk (<c>StructPlayer::GetMoveSpeed</c>). See
-/// <c>docs/packet-specs/socle-poids.md</c>.
+/// weight against the maximum slows the walk (<c>StructPlayer::GetMoveSpeed</c>).
 /// </summary>
 public static class WeightRules
 {

@@ -7,9 +7,9 @@ using Navislamia.Game.Network.Clients;
 namespace Navislamia.LoadTest;
 
 /// <summary>
-/// The frames a bot sends and the fields it reads, at the Epic 7.3 sizes the server reads them at
-/// (CLAUDE.md, the packet sheets of docs/packet-specs). Header: <c>uint Length</c>, <c>ushort ID</c>,
-/// <c>byte Checksum</c> = sum of the first six bytes.
+/// The frames a bot sends and the fields it reads, at the Epic 7.3 sizes the server reads them at.
+/// Header: <c>uint Length</c>, <c>ushort ID</c>, <c>byte
+/// Checksum</c> = sum of the first six bytes.
 /// </summary>
 public static class Frames
 {

@@ -10,8 +10,7 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// The <c>result</c> byte of <c>TM_SC_RESULT_NURSE</c> (6007) — the nursing's verdict, established for 7.3
 /// by two concordant sources (the official <c>onNurseCreature</c>, <c>GameMessage.cpp:11921-11941</c>, and
 /// the client's own branch <c>0x613c94-0x613d24</c>). <c>0</c> leaves the client silent, <c>1</c> and
-/// <c>2</c> show two distinct message boxes and mark the slot as nursed. See
-/// docs/packet-specs/6006-nurse-creature.md §3.2-§3.3.
+/// <c>2</c> show two distinct message boxes and mark the slot as nursed.
 /// </summary>
 public enum NurseResult : byte
 {
@@ -35,15 +34,13 @@ public enum NurseResult : byte
 /// <c>6001</c>, <c>6003</c>, <c>6005</c>, <c>6007</c> and drops the five client to server ones as
 /// "message non traité", which is an independent confirmation of the direction of each frame.
 ///
-/// Only the frames this lot needs are modelled. The server reads <c>6000</c>, <c>6002</c>, <c>6004</c>,
-/// <c>6006</c> and <c>6008</c> and emits four answers: <c>6001</c>, the window's content, <c>6003</c> for a
-/// deposition (1 accepted, 0 refused, docs/packet-specs/6002-foster-creature.md §5.6), <c>6005</c> for a
-/// retrieval (1 the card is regained, 0 refused, docs/packet-specs/6004-retrieve-creature.md §5.3) and
-/// <c>6007</c> for a nursing (0 failed, 1 no reward, 2 rewarded, docs/packet-specs/6006-nurse-creature.md §3.2-§3.3).
+/// Only the frames this lot needs are modelled. The server reads <c>6000</c>, <c>6002</c>, <c>6004</c>, <c>6006</c>
+/// and <c>6008</c> and emits four answers: <c>6001</c>, the window's content, <c>6003</c> for a deposition (1
+/// accepted, 0 refused), <c>6005</c> for a retrieval (1 the card is regained, 0 refused) and <c>6007</c> for a
+/// nursing (0 failed, 1 no reward, 2 rewarded).
 ///
 /// Nothing here decides when a farm fills, what a ticket costs or how long a creature stays: the entries come from
-/// the farm's storage (<c>CreatureFarmService</c>, docs/packet-specs/socle-ferme-creatures-officielle.md §5.6), and
-/// an empty farm is the 8-byte frame.
+/// the farm's storage (<c>CreatureFarmService</c>), and an empty farm is the 8-byte frame.
 /// </summary>
 public static class GameFarmPackets
 {
@@ -63,10 +60,9 @@ public static class GameFarmPackets
 
     /// <summary>
     /// Total size of <c>TM_SC_RESULT_RETRIEVE</c> (6005), the answer to a retrieval: the 7-byte header and the
-    /// single <c>result</c> byte. The 7.3 server builds exactly 8 bytes in <c>onRetrieveCreature</c>
-    /// (<c>movl $0x8,0x80(%rsp)</c> and <c>movw $0x1775,0x84(%rsp)</c>, 0x14011e7e1-0x14011e7eb) and the client
-    /// reads one byte at +7 and nothing else (<c>mov 0x7(%ecx),%dl</c>, 0x67231e).
-    /// See docs/packet-specs/6004-retrieve-creature.md §3.3.
+    /// single <c>result</c> byte. The 7.3 server builds exactly 8 bytes in <c>onRetrieveCreature</c> (<c>movl
+    /// $0x8,0x80(%rsp)</c> and <c>movw $0x1775,0x84(%rsp)</c>, 0x14011e7e1-0x14011e7eb) and the client reads
+    /// one byte at +7 and nothing else (<c>mov 0x7(%ecx),%dl</c>, 0x67231e).
     /// </summary>
     public const int ResultRetrieveLength = HeaderSize + 1;
 
@@ -76,15 +72,14 @@ public static class GameFarmPackets
     /// <summary>
     /// The retrieval is accepted: the card is rendered, the farmed experience granted and the farm row removed
     /// (<c>GameMessage.cpp:11916</c>, and the 7.3 binary's <c>setne</c> at 0x14011e801-0x14011e803). The value
-    /// is 1 even when no experience is granted, because the cap of the summon's own curve was reached
-    /// (docs/packet-specs/6004-retrieve-creature.md §5.3, §5.5 point 7).
+    /// is 1 even when no experience is granted, because the cap of the summon's own curve was reached.
     /// </summary>
     public const byte RetrieveResultAccepted = 1;
 
     /// <summary>
     /// The retrieval is refused: any failed exit of <c>RegainSummon</c> — the card is not the character's, it
     /// is not farmed, no farm row names it, it carries no summon, or its summon's form is neither the first
-    /// nor the second one (an evolved form is refused, §5.5 point 2).
+    /// nor the second one (an evolved form is refused).
     /// </summary>
     public const byte RetrieveResultRefused = 0;
 
@@ -158,7 +153,7 @@ public static class GameFarmPackets
     /// Total size of <c>TM_SC_RESULT_FOSTER</c> (6003), the answer to 6002: the 7-byte header and the single
     /// <c>result</c> byte. The 7.3 server builds exactly 8 bytes (<c>movl $0x8</c> and <c>movw $0x1773</c> in
     /// <c>onFosterCreature</c>, 0x14011e681-0x14011e6b6) and the client reads one byte at +7 and nothing else
-    /// (<c>mov 0x7(%ecx),%dl</c>, 0x67225e). See docs/packet-specs/6002-foster-creature.md §3.3.
+    /// (<c>mov 0x7(%ecx),%dl</c>, 0x67225e).
     /// </summary>
     public const int FosterResultLength = HeaderSize + 1;
 
@@ -180,8 +175,8 @@ public static class GameFarmPackets
 
     /// <summary>
     /// One entry of the <c>ticket_info</c> array of 6002: the handle of the stack the client offers and how
-    /// many of it. Which item resource is a ticket is not established (§7.6), so the values are carried
-    /// verbatim and never interpreted.
+    /// many of it. Which item resource is a ticket is not established, so the values are carried verbatim
+    /// and never interpreted.
     /// </summary>
     public readonly record struct FosterTicket(uint TicketHandle, int TicketCount);
 
@@ -205,15 +200,15 @@ public static class GameFarmPackets
     /// One <c>TS_FARM_SUMMON_INFO</c> entry of <c>TM_SC_FARM_INFO</c> (6001), 120 bytes on the wire.
     ///
     /// <c>Index</c> (<c>int32</c> at +0) has no established domain: the client copies the whole entry with a
-    /// <c>memcpy</c> and never reads the field back (§7.2). <c>Duration</c>, <c>ElaspedTime</c> (the reference's
-    /// own spelling) and <c>RefreshTime</c> have no established unit or origin (§7.3), <c>Exp</c> no
-    /// established model (§7.4), and <c>UsingCash</c>/<c>UsingCracker</c> no established meaning (§7.6). All of
-    /// them are therefore supplied by the caller and written verbatim; this type invents no default.
+    /// <c>memcpy</c> and never reads the field back. <c>Duration</c>, <c>ElaspedTime</c> (the reference's own
+    /// spelling) and <c>RefreshTime</c> have no established unit or origin, <c>Exp</c> no established model, and
+    /// <c>UsingCash</c>/<c>UsingCracker</c> no established meaning. All of them are therefore supplied by the
+    /// caller and written verbatim; this type invents no default.
     ///
-    /// <c>CardInfo</c> is the 75-byte base item motif of the entry. The sheet names
-    /// <see cref="ItemFixedInfoWriter.FromItem"/> as the way an <c>ItemEntity</c> becomes that motif, but
-    /// which object a <c>card_info</c> describes — the player's card or a catalogue row — is not established
-    /// (§7.9), so the writer takes the motif from its caller instead of choosing the object itself.
+    /// <c>CardInfo</c> is the 75-byte base item motif of the entry. <see
+    /// cref="ItemFixedInfoWriter.FromItem"/> is the way an <c>ItemEntity</c> becomes that motif, but which
+    /// object a <c>card_info</c> describes — the player's card or a catalogue row — is not established, so
+    /// the writer takes the motif from its caller instead of choosing the object itself.
     /// </summary>
     public readonly record struct FarmSummonInfo(
         int Index,
@@ -381,10 +376,10 @@ public static class GameFarmPackets
 
     /// <summary>
     /// <c>TM_SC_RESULT_FOSTER</c> (6003): the 7-byte header and the <c>result</c> byte at +7, 8 bytes total.
-    /// The reference answers unconditionally once the frame is well formed
-    /// (docs/packet-specs/6002-foster-creature.md §5.6): <see cref="FosterResultAccepted"/> when the card was
-    /// taken in, <see cref="FosterResultRefused"/> on any failed exit. The value is passed verbatim — the
-    /// client copies the byte into its internal event without ever testing it.
+    /// The reference answers unconditionally once the frame is well formed: <see
+    /// cref="FosterResultAccepted"/> when the card was taken in, <see cref="FosterResultRefused"/> on any
+    /// failed exit. The value is passed verbatim — the client copies the byte into its internal event without
+    /// ever testing it.
     /// </summary>
     public static byte[] BuildResultFoster(byte result)
     {
@@ -403,8 +398,7 @@ public static class GameFarmPackets
     /// <c>TM_SC_RESULT_NURSE</c> (6007), the answer to <c>TM_CS_NURSE_CREATURE</c> (6006): <c>result</c>
     /// (<c>i8</c>) at offset 7, 8 bytes in all. The frame the client routes at <c>0x672280</c>; a
     /// <c>Failed</c> leaves it silent, the two other values make it show its message box and mark the slot
-    /// as nursed. The gift itself is never in this frame — the farm's script inserts it (see
-    /// docs/packet-specs/6006-nurse-creature.md §3.3, §5.3).
+    /// as nursed. The gift itself is never in this frame — the farm's script inserts it.
     /// </summary>
     public static byte[] BuildResultNurse(NurseResult result)
     {
@@ -469,9 +463,9 @@ public static class GameFarmPackets
 
     /// <summary>
     /// <c>TM_SC_RESULT_RETRIEVE</c> (6005): the 7-byte header and the <c>result</c> byte at +7, 8 bytes total. The
-    /// reference answers once the frame is well formed (docs/packet-specs/6004-retrieve-creature.md §5.2): the
-    /// value is passed verbatim — the client never tests it, it copies it into its own event object — and a
-    /// malformed request is not answered at all, so 0 always means a refusal of a well formed request.
+    /// reference answers once the frame is well formed: the value is passed verbatim — the client never tests it,
+    /// it copies it into its own event object — and a malformed request is not answered at all, so 0 always means
+    /// a refusal of a well formed request.
     /// <para>
     /// The builder sits at the end of the class rather than next to <c>BuildFarmInfo</c> so that its insertion
     /// point stays out of the zone the sibling farm branches already claim.

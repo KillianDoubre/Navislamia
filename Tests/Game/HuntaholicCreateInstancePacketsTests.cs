@@ -13,7 +13,6 @@ namespace Tests.Game;
 /// in <c>0x563c20</c>: <c>memset(frame, 0, 0x38)</c>, <c>Length = 0x38</c>, <c>ID = 0xfa3</c>, the room name
 /// copied bounded to 31 bytes at +7, one byte at +38 and the password copied bounded to 17 bytes at +39, the
 /// frame ending at +56. rzu's <c>X(4003, true)</c> means no version gating and no gated field.
-/// See docs/packet-specs/4003-huntaholic-create-instance.md.
 /// </summary>
 [TestFixture]
 public class HuntaholicCreateInstancePacketsTests
@@ -147,7 +146,7 @@ public class HuntaholicCreateInstancePacketsTests
     public void TryReadCreateInstance_ReadsMaxMemberCountAtOffsetThirtyEight(sbyte maxMemberCount)
     {
         // The value is not validated: nothing in rzu, NGemity or the client bounds it, so the reader only
-        // reports the byte it found. Its domain is a game policy question (NON ÉTABLI (5) of the sheet).
+        // reports the byte it found. Its domain is a game policy question.
         var packet = ClientFrame("room", maxMemberCount);
 
         GameHuntaholicPackets.TryReadCreateInstance(packet, out var request).Should().BeTrue();
@@ -210,8 +209,8 @@ public class HuntaholicCreateInstancePacketsTests
     public void TryReadCreateInstance_ReportsAnEmptyPasswordAsNoPassword()
     {
         // The client skips the bounded copy when its password field is empty, so the 17 bytes stay as the
-        // memset left them. Whether an empty password is a public room or a refusal is a game policy question
-        // (NON ÉTABLI (6) of the sheet): the reader only reports that none was supplied.
+        // memset left them. Whether an empty password is a public room or a refusal is a game policy
+        // question: the reader only reports that none was supplied.
         GameHuntaholicPackets.TryReadCreateInstance(ClientFrame("room", 8), out var request).Should().BeTrue();
 
         request.PasswordLength.Should().Be(0);
@@ -260,7 +259,7 @@ public class HuntaholicCreateInstancePacketsTests
     {
         // A 31-byte name leaves no NUL in the field: the 7.3 client cannot produce it (its window accepts 30
         // characters), so the frame is not one of ours. Refusing keeps the reader from ever stepping past the
-        // field's last byte — the failure mode the sheet warns about is a name that spills over
+        // field's last byte — the failure mode to avoid is a name that spills over
         // max_member_count.
         var packet = ClientFrame(new string('A', 31), 9);
 

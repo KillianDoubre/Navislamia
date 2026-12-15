@@ -18,13 +18,12 @@ namespace Tests.Game;
 /// shape a real 7.3 client sends.
 /// <para>
 /// The repository applies nothing yet: which of a character's two summons a rename targets, the accepted
-/// length of a name and the answer to send are all unsettled (fiche §7(c), §7(d), §7(e)). The dispatch
-/// tests therefore assert that the frame is consumed and journalised <strong>without any answer and
-/// without any rename</strong> — not a working rename.
+/// length of a name and the answer to send are all unsettled. The dispatch tests therefore assert that
+/// the frame is consumed and journalised <strong>without any answer and without any rename</strong> —
+/// not a working rename.
 /// </para>
 /// The dispatch is exercised against the real receive loop on purpose: a member of <see cref="GamePackets"/>
 /// that no branch claims reaches the final switch and throws "Unknown Packet Type" inside that loop.
-/// See docs/packet-specs/323-change-summon-name.md.
 /// </summary>
 [TestFixture]
 public class ChangeSummonNamePacketsTests
@@ -101,7 +100,6 @@ public class ChangeSummonNamePacketsTests
     public void TheServerToClientTwin322_IsDeclaredForTheOfficialWindow()
     {
         // The official Lua now opens 322 and retains the target for the following 323.
-        // See docs/packet-specs/322-show-summon-name-change.md.
         Enum.IsDefined(typeof(GamePackets), (ushort)322).Should().BeTrue(
             "the official rename window now emits 322");
     }
@@ -120,7 +118,7 @@ public class ChangeSummonNamePacketsTests
         GameActionPackets.ChangeSummonNameMaxLength.Should().Be(UsableNameLength,
             "the 19th byte of the field is the NUL terminator");
 
-        // Seen from the payload (fiche §3.2): the name sits at offset 0.
+        // Seen from the payload: the name sits at offset 0.
         (GameActionPackets.ChangeSummonNameOffset - Marshal.SizeOf<Header>()).Should().Be(0);
         (GameActionPackets.ChangeSummonNameOffset + GameActionPackets.ChangeSummonNameFieldSize)
             .Should().Be(PacketLength, "the name field is the last field of the frame");
@@ -199,7 +197,7 @@ public class ChangeSummonNamePacketsTests
     {
         // An empty field is a read value, not a malformed frame: the NUL at offset 7 is what the client
         // writes for an empty input. No minimum length is enforced here — the accepted minimum is not
-        // established (fiche §7(e)) — so the caller receives the empty value as it stands.
+        // established — so the caller receives the empty value as it stands.
         GameActionPackets.TryReadChangeSummonName(ClientFrame(string.Empty), out var name).Should().BeTrue();
 
         name.Should().BeEmpty();
@@ -230,8 +228,8 @@ public class ChangeSummonNamePacketsTests
     public void TryReadChangeSummonName_RejectsALengthOtherThanTwentySix(int length)
     {
         // The client writes the length 0x1a in hard from its only frame builder: another length is a
-        // malformed frame, not a shorter or padded variant (fiche §5.3.1). A longer frame is refused too,
-        // unlike the 304 reader, and for that very reason.
+        // malformed frame, not a shorter or padded variant. A longer frame is refused too, unlike the 304
+        // reader, and for that very reason.
         var frame = ClientFrame(Name, length);
 
         GameActionPackets.TryReadChangeSummonName(frame, out var name).Should().BeFalse();
@@ -255,8 +253,8 @@ public class ChangeSummonNamePacketsTests
     public void OnDataReceived_AnswersNothing()
     {
         // No reference establishes a reply to 323: NGemity has no handler, rzu documents the shape only, and
-        // the 7.3 client exposes no incoming result for a summon rename (fiche §5.5, §7(c)). Sending anything
-        // back — a TM_SC_RESULT, a 301 re-publication, a 322 — would be invented.
+        // the 7.3 client exposes no incoming result for a summon rename. Sending anything back — a
+        // TM_SC_RESULT, a 301 re-publication, a 322 — would be invented.
         var connection = new StorageTestHarness.FrameConnection(ClientFrame(Name));
         var client = StorageTestHarness.NewGameClient(connection);
 
@@ -290,7 +288,7 @@ public class ChangeSummonNamePacketsTests
     public void OnDataReceived_ConsumesANonConformingLengthWithoutThrowing(int length)
     {
         // A malformed frame is journalised and dropped: it is consumed entirely so the stream stays in step,
-        // and nothing is answered — no refusal rule is established for this packet (fiche §7(c)).
+        // and nothing is answered — no refusal rule is established for this packet.
         var frame = ClientFrame(Name, length);
         var connection = new StorageTestHarness.FrameConnection(frame);
         var client = StorageTestHarness.NewGameClient(connection);

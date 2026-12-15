@@ -11,7 +11,7 @@ namespace Navislamia.Game.DataAccess.Repositories;
 
 /// <summary>
 /// Reads the commercial storage (item shop) container of one character and takes from it, on the table
-/// <c>PaidItems</c> (docs/packet-specs/socle-stockage-commercial-conteneur.md §5.4).
+/// <c>PaidItems</c>.
 /// <para>
 /// One context per call, for the reason written on the storage side
 /// (<see cref="StorageRepository"/>: a long-lived context serves stale rows and its change tracker grows
@@ -49,7 +49,7 @@ public class PaidItemRepository : IPaidItemRepository
         }
 
         // The comparison is on the 64 bits of Id: uint widens into long without loss. A comparison of
-        // (uint)row.Id with uid would confuse two rows whose ids differ by 2^32 (§5.2.2).
+        // (uint)row.Id with uid would confuse two rows whose ids differ by 2^32.
         return await VisibleRows(context, character).AsNoTracking()
             .FirstOrDefaultAsync(row => row.Id == uid);
     }
@@ -79,7 +79,7 @@ public class PaidItemRepository : IPaidItemRepository
         row.TakenCharacterId = character.Id;
 
         // The taker is the character in session, and its name comes from the session, not from the row:
-        // the two are equal here, since the row was found by that very name (§5.6 point 6).
+        // the two are equal here, since the row was found by that very name.
         row.TakenCharacterName = characterName;
         row.TakenTime = DateTime.UtcNow;
 
@@ -93,7 +93,7 @@ public class PaidItemRepository : IPaidItemRepository
         => context.Characters.AsNoTracking().FirstOrDefaultAsync(c => c.CharacterName == characterName);
 
     /// <summary>
-    /// The rows of the container a character may see, in the four conditions of §5.2.3 — the same four
+    /// The rows of the container a character may see, in four conditions — the same four
     /// <see cref="CommercialStorageRules.IsVisible"/> decides in memory. A query cannot call that method,
     /// so the two move together. Public so that the shape of the SQL is itself testable offline, without
     /// a database (<c>ToQueryString</c>): this predicate is the ownership rule of the family.

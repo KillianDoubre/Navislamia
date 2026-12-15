@@ -24,10 +24,10 @@ public sealed record SummonPresence(uint Handle, SummonWorldEntry Entry, float X
 }
 
 /// <summary>
-/// The frames that show a player's companions — the pet and the summons — to another player
-/// (docs/packet-specs/socle-diffusion-compagnons.md). A companion's handle comes from
-/// <see cref="WorldObjectHandle"/> and is the same for every client, unlike a monster's, so one frame serves
-/// every observer. They follow the master's own <c>TS_SC_ENTER</c> and precede its <c>TS_SC_LEAVE</c>.
+/// The frames that show a player's companions — the pet and the summons — to another player. A companion's
+/// handle comes from <see cref="WorldObjectHandle"/> and is the same for every client, unlike a monster's,
+/// so one frame serves every observer. They follow the master's own <c>TS_SC_ENTER</c> and precede its
+/// <c>TS_SC_LEAVE</c>.
 /// </summary>
 /// <remarks>
 /// Lock-free on purpose: the player visibility calls these under an observer's visibility lock, and the pet

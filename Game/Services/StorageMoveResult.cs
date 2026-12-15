@@ -29,7 +29,7 @@ public enum StorageMoveOutcome
 
     /// <summary>
     /// The storage already holds <see cref="StorageRules.Capacity"/> stacks: the official
-    /// <c>onStorage</c> refuses the deposit with result 11 (docs/packet-specs/socle-entrepot-or.md §1).
+    /// <c>onStorage</c> refuses the deposit with result 11.
     /// </summary>
     StorageFull
 }

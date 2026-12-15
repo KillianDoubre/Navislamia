@@ -143,13 +143,12 @@ public class GameClient : Client
 
     /// <summary>
     /// Publishes this client's own actor status mask as a <c>TM_SC_STATUS_CHANGE</c> (500): the complete
-    /// instant snapshot composed by <see cref="ActorStatus.ForPlayer(ConnectionInfo)"/> — PK bit
-    /// (<see cref="CreatureStatus.PlayerPkOn"/>, bit 11), sitting, battle mode, walking and booth. Every
-    /// site that changes one of those states goes through here, so none of them can publish a mask that
-    /// clears another flag. The 7.3 client reads bit 11 to choose between <c>TM_CS_TURN_ON_PK_MODE</c> (800)
-    /// and its twin 801, so a stale mask makes it oscillate between the two. The frame also goes to every
-    /// player who sees this one, as the booth status does: a peer keeps the mask of its <c>TM_SC_ENTER</c>
-    /// otherwise. See docs/packet-specs/socle-mode-pk.md §5.2 and 800-turn-on-pk-mode.md §5.2.
+    /// instant snapshot composed by <see cref="ActorStatus.ForPlayer(ConnectionInfo)"/> — PK bit (<see
+    /// cref="CreatureStatus.PlayerPkOn"/>, bit 11), sitting, battle mode, walking and booth. Every site that
+    /// changes one of those states goes through here, so none of them can publish a mask that clears another
+    /// flag. The 7.3 client reads bit 11 to choose between <c>TM_CS_TURN_ON_PK_MODE</c> (800) and its twin
+    /// 801, so a stale mask makes it oscillate between the two. The frame also goes to every player who sees
+    /// this one, as the booth status does: a peer keeps the mask of its <c>TM_SC_ENTER</c> otherwise.
     /// </summary>
     public void SendActorStatus()
     {
@@ -231,10 +230,10 @@ public class GameClient : Client
         var count = BinaryPrimitives.ReadUInt16LittleEndian(input.Slice(17, 2));
         var waypoints = input.Slice(19, count * 8);
 
-        // The handle is the client's to claim too (docs/packet-specs/socle-visibilite-joueurs.md §7.7):
-        // relaying a foreign handle would walk another client's actor at every observer. A session that
-        // holds no character yet (handle 0) has no actor to protect and keeps its echo.
-        // onMoveRequest: a summon of the character walks too, at its own speed or its master's (speed_sync).
+        // The handle is the client's to claim too: relaying a foreign handle would walk another client's
+        // actor at every observer. A session that holds no character yet (handle 0) has no actor to protect
+        // and keeps its echo. onMoveRequest: a summon of the character walks too, at its own speed or its
+        // master's (speed_sync).
         if (ConnectionInfo.CharacterHandle != 0 && handle != ConnectionInfo.CharacterHandle
             && _networkService.CreatureService is { } creatures && creatures.OwnsSummon(this, handle))
         {
@@ -263,11 +262,11 @@ public class GameClient : Client
 
         // onMoveRequest echoes GetRealMoveSpeed(): the stat move speed, slowed by the load
         // (StructPlayer::GetMoveSpeed), divided by 7. The echo, the peers' copy and the position estimate all
-        // use it (docs/packet-specs/socle-vitesse-echo.md, socle-poids.md).
+        // use it.
         if (Navislamia.Game.Services.Creatures.SummonFall.IsActive(ConnectionInfo, ServerClock.Now)) return;
 
-        // GetValidWayPoint: the walk is judged against where the server has the character, before anything moves
-        // (docs/packet-specs/socle-anti-triche-deplacement.md).
+        // GetValidWayPoint: the walk is judged against where the server has the character, before anything
+        // moves.
         var claimedX = BinaryPrimitives.ReadSingleLittleEndian(input.Slice(4, 4));
         var claimedY = BinaryPrimitives.ReadSingleLittleEndian(input.Slice(8, 4));
         var path = new (float X, float Y)[count];
@@ -355,8 +354,7 @@ public class GameClient : Client
         RefreshEventArea();
 
         // The players: the entry moves in the presence index, the two sides of every pair are put back
-        // in step, and the walk is relayed to whoever sees the walker
-        // (docs/packet-specs/socle-visibilite-joueurs.md §5.3, trigger 2).
+        // in step, and the walk is relayed to whoever sees the walker (trigger 2).
         _networkService.PlayerVisibilityService.OnMove(this, waypoints.ToArray());
     }
 
@@ -387,7 +385,7 @@ public class GameClient : Client
         RefreshEventArea();
 
         // A frontier is a move too, but the client sent no path: the neighbours change, nobody walks
-        // (docs/packet-specs/socle-visibilite-joueurs.md §5.3, trigger 3).
+        // (trigger 3).
         _networkService.PlayerVisibilityService.Sync(this);
     }
 
@@ -406,7 +404,7 @@ public class GameClient : Client
         var y = BinaryPrimitives.ReadSingleLittleEndian(input.Slice(4, 4));
 
         // StructPlayer::ChangeLocation judges the claim against the server's estimate before the session takes it:
-        // TM_SC_CHANGE_LOCATION (901), and the new place's weather (docs/packet-specs/901-change-location.md).
+        // TM_SC_CHANGE_LOCATION (901), and the new place's weather.
         _networkService.PlayerLocationService?.ChangeByRequest(this, x, y);
         if (ConnectionInfo.CharacterHandle != 0)
         {
@@ -442,7 +440,6 @@ public class GameClient : Client
     /// found anywhere is a supervision tool shipping a cipher-blobbed SQL statement, so this arm does the
     /// strict minimum a reading without any decryption allows: bound the frame, log its sizes, execute
     /// nothing, answer nothing, sanction nothing.
-    /// See docs/packet-specs/60-request.md §5, §8, §9.
     /// </summary>
     private void HandleRequest(byte[] buffer)
     {
@@ -498,9 +495,8 @@ public class GameClient : Client
     /// window. The container is the table <c>PaidItems</c>, and this gesture has a real effect now: the row
     /// is resolved under the ownership conditions, the goods go to the bag through the ordinary inventory
     /// packets and the line is consumed — no answer carries the takeout itself, since the family has no
-    /// result code (docs/packet-specs/socle-stockage-commercial-conteneur.md §5.6). The frame is read here
-    /// so that a malformed one is logged with its client, and the work runs in the background like the
-    /// storage request (300/212) does.
+    /// result code. The frame is read here so that a malformed one is logged with its client, and the work
+    /// runs in the background like the storage request (300/212) does.
     /// </summary>
     private void HandleTakeoutCommercialItem(byte[] buffer)
     {
@@ -575,13 +571,11 @@ public class GameClient : Client
     /// TM_SC_AUCTION_SELLING_LIST (1303) built by the socle — 3899 bytes, its forty slots always
     /// written — because nothing in this repository ever writes <c>TelecasterContext.Auctions</c>: no
     /// code adds, updates or removes an <c>AuctionEntity</c>, so the page is necessarily empty and that
-    /// is demonstrable (spec §5.5). The request's <c>page_num</c> is echoed back and
-    /// <c>total_page_count</c> stays 0: its rule, the ordering, which finished announcements stay
-    /// listed, the meaning of <c>status</c> and <c>IsHiddenVillageOnly</c> are open decisions, so no
-    /// query and no filter is invented here (spec §5.5, §5.6, §7).
-    /// A frame the client could not have built gets the family's result, never an auction frame: no
-    /// error variant of 1303 exists in the references or in the client (spec §5.2).
-    /// See docs/packet-specs/1302-auction-selling-list.md.
+    /// is demonstrable. The request's <c>page_num</c> is echoed back and <c>total_page_count</c> stays
+    /// 0: its rule, the ordering, which finished announcements stay listed, the meaning of
+    /// <c>status</c> and <c>IsHiddenVillageOnly</c> are open decisions, so no query and no filter is
+    /// invented here. A frame the client could not have built gets the family's result, never an
+    /// auction frame: no error variant of 1303 exists in the references or in the client.
     /// </summary>
     private void HandleAuctionSellingList(byte[] buffer)
     {
@@ -607,10 +601,10 @@ public class GameClient : Client
     /// <summary>
     /// TM_CS_CHECK_ILLEGAL_USER (57): the client's own security watch reports a suspected illegal program
     /// — never a player action, and the client writes the length in hard at 11, so the frame has no other
-    /// form. There is no server to client answer of this family in rzu, NGemity, op_codes.md or the 7.3
+    /// form. There is no server to client answer of this family in rzu, NGemity, the community opcode list or the 7.3
     /// client's own incoming dispatcher, and no reference sanctions the sender: the frame is read, logged
     /// at Debug (the level the undeclared id already used) and dropped, without inventing a response or a
-    /// sanction. See docs/packet-specs/57-check-illegal-user.md §5.4, §5.5.
+    /// sanction.
     /// </summary>
     private void HandleCheckIllegalUser(byte[] buffer)
     {
@@ -632,19 +626,16 @@ public class GameClient : Client
     /// another Id — is read and its page logged; the answer is a TM_SC_AUCTION_BIDDED_LIST (1305) built
     /// by the socle, 3899 bytes with its forty slots always written, because nothing in this repository
     /// ever writes <c>TelecasterContext.Auctions</c>: no code adds, updates or removes an
-    /// <c>AuctionEntity</c>, so the page is necessarily empty and that is demonstrable (spec §5.5).
-    /// The request's <c>page_num</c> is echoed back and <c>total_page_count</c> stays 0: its rule, which
-    /// announcements stay listed once the character has been outbid, the meaning of <c>status</c>, the
-    /// order of the entries and <c>IsHiddenVillageOnly</c> are open decisions, so no query and no filter
-    /// is invented here (spec §5.5, §5.6, §7).
-    /// The two candidate predicates of "an announcement I bid on" are named where the query would go and
-    /// neither is chosen: <c>AuctionEntity.BiddersIds.Contains(handle)</c> ("I bid at least once", a
-    /// nullable <c>bigint[]</c> with no writer) and <c>AuctionEntity.HighestBidderId == handle</c> ("I am
-    /// the current highest bidder", a not-null indexed column) do not select the same set (spec §5.5,
-    /// §8 q1/q2).
-    /// A frame the client could not have built gets the family's result, never an auction frame: no
-    /// error variant of 1305 exists in the references or in the client (spec §5.2).
-    /// See docs/packet-specs/1304-auction-bidded-list.md.
+    /// <c>AuctionEntity</c>, so the page is necessarily empty and that is demonstrable. The request's
+    /// <c>page_num</c> is echoed back and <c>total_page_count</c> stays 0: its rule, which announcements
+    /// stay listed once the character has been outbid, the meaning of <c>status</c>, the order of the
+    /// entries and <c>IsHiddenVillageOnly</c> are open decisions, so no query and no filter is invented
+    /// here. The two candidate predicates of "an announcement I bid on" are named where the query would
+    /// go and neither is chosen: <c>AuctionEntity.BiddersIds.Contains(handle)</c> (a nullable
+    /// <c>bigint[]</c> with no writer) and <c>AuctionEntity.HighestBidderId == handle</c> (a not-null
+    /// indexed column) do not select the same set. A frame the client could not have built gets the
+    /// family's result, never an auction frame: no error variant of 1305 exists in the references or in
+    /// the client.
     /// </summary>
     private void HandleAuctionBiddedList(byte[] buffer)
     {
@@ -664,8 +655,8 @@ public class GameClient : Client
         // No query on TelecasterContext.Auctions: an announcement the character bid on would be selected
         // either by BiddersIds (the character appears in it, outbid included) or by HighestBidderId (the
         // character is still the highest bidder). The two sets differ and no source settles which one the
-        // window displays (spec §5.5, §8 q1), so the query is not written. The empty page is also the only
-        // page this repository can serve: nothing writes Auctions.
+        // window displays, so the query is not written. The empty page is also the only page this
+        // repository can serve: nothing writes Auctions.
         if (_networkService.AuctionService is { } auctions)
             _ = auctions.BiddedListAsync(this, pageNum);
         else
@@ -676,11 +667,10 @@ public class GameClient : Client
     /// TM_CS_XTRAP_CHECK (59): the XTrap integrity check, 135 bytes of header plus a fixed 128 byte
     /// payload. No reference server implements it and the 7.3 client never emits it — no constructor
     /// writing id 59 exists in SFrame.exe — so there is no logic to port. The frame is read for its
-    /// declared size only and dropped: no answer (nothing in rzu, NGemity, op_codes.md or the client's
+    /// declared size only and dropped: no answer (nothing in rzu, NGemity, the community opcode list or the client's
     /// incoming dispatcher names one, and the client parses its counterpart 58 into an empty branch),
     /// no sanction, and the opaque buffer is never interpreted or logged. Nothing about the content of
     /// pCheckBuffer is established, so nothing can be judged from it.
-    /// See docs/packet-specs/59-xtrap-check.md §6, §9.
     /// </summary>
     private void HandleXtrapCheck(byte[] buffer)
     {
@@ -703,12 +693,11 @@ public class GameClient : Client
     /// request is read and its five fields logged; the answer is a TM_SC_AUCTION_SEARCH (1301) empty
     /// page, because nothing in this repository ever writes <c>TelecasterContext.Auctions</c> — no code
     /// adds, updates or removes an <c>AuctionEntity</c> — so the page is necessarily empty and that is
-    /// demonstrable (spec §5.4). The request's <c>page_num</c> is echoed back and <c>total_page_count</c>
-    /// stays 0: its rule, the ordering and page size, the category filter and the meaning of
-    /// <c>is_equipable</c> are open decisions, so no policy is invented here (spec §5.5, §5.6, §7).
-    /// A frame the client could not have built gets the family's result, never an auction frame: no
-    /// error variant of 1301 exists in the references or in the client (spec §5.1).
-    /// See docs/packet-specs/1300-auction-search.md.
+    /// demonstrable. The request's <c>page_num</c> is echoed back and <c>total_page_count</c> stays 0:
+    /// its rule, the ordering and page size, the category filter and the meaning of <c>is_equipable</c>
+    /// are open decisions, so no policy is invented here. A frame the client could not have built gets
+    /// the family's result, never an auction frame: no error variant of 1301 exists in the references or
+    /// in the client.
     /// </summary>
     private void HandleAuctionSearch(byte[] buffer)
     {
@@ -734,17 +723,16 @@ public class GameClient : Client
 
     /// <summary>
     /// TM_CS_TURN_ON_PK_MODE (800): the player switched PK mode on from the client (the toggle key, or the
-    /// <c>/PKON</c> line the client turns into the same constructor), a header-only frame of 7 bytes with
-    /// an empty body. The treatment is exactly the one the GM command <c>/pk</c> already applies to the same
+    /// <c>/PKON</c> line the client turns into the same constructor), a header-only frame of 7 bytes with an
+    /// empty body. The treatment is exactly the one the GM command <c>/pk</c> already applies to the same
     /// session state — mutate <see cref="ConnectionInfo.PkMode"/> and republish the actor status mask
     /// through <see cref="SendActorStatus"/> — because the mask is the only channel that state travels on.
     /// Nothing is answered: no <c>TM_SC_*</c> PK packet exists in rzu, NGemity or the 7.3 client's incoming
     /// dispatcher, and the texts the client shows (<c>smsq_pkmode_on</c>, the countdown) are its own, played
     /// locally before it even sends. No restriction is invented either: the client refuses on its own in the
-    /// areas it judges closed, from a field of its state this fiche could not name (§2.1, §7 point 1), and
-    /// the server keeps no copy of that rule. Persistence is already in place: the session save writes
+    /// areas it judges closed, from a field of its state not named here, and the server keeps no
+    /// copy of that rule. Persistence is already in place: the session save writes
     /// <c>ConnectionInfo.PkMode</c> back to <c>Characters.PkMode</c> on disconnect.
-    /// See docs/packet-specs/800-turn-on-pk-mode.md §5.1-§5.3.
     /// </summary>
     private void HandleTurnOnPkMode(byte[] buffer)
     {
@@ -772,20 +760,19 @@ public class GameClient : Client
     }
 
     /// <summary>
-    /// TM_CS_TURN_OFF_PK_MODE (801): the player switched PK mode off from the client (the toggle key, or
-    /// the <c>/PKOFF</c> line the client turns into the same constructor), a header-only frame of 7 bytes
-    /// with an empty body. The treatment is exactly the one the GM command <c>/pk</c> already applies to the
-    /// same session state — mutate <see cref="ConnectionInfo.PkMode"/> and republish the actor status mask
-    /// through <see cref="SendActorStatus"/> — because the mask is the only channel that state travels on.
-    /// Nothing is answered: no <c>TM_SC_*</c> PK packet exists in rzu, NGemity or the 7.3 client's incoming
-    /// dispatcher (grepped, none), and the texts the client shows (<c>smsq_pkmode_off</c>) are its own,
-    /// played locally before it even sends. No restriction is invented either: the client's "off" path
-    /// never consults the area lock its "on" path reads (SFrame.exe+0x684fc7), so no state in which turning
-    /// the mode off would be refused is established, and the server keeps no copy of that rule. The frame is
-    /// not a toggle: receiving it twice republishes the same mask, because <see cref="ConnectionInfo.PkMode"/>
-    /// is the only source of truth. Persistence is already in place: the session save writes
-    /// <c>ConnectionInfo.PkMode</c> back to <c>Characters.PkMode</c> on disconnect.
-    /// See docs/packet-specs/801-turn-off-pk-mode.md §5.1-§5.5.
+    /// TM_CS_TURN_OFF_PK_MODE (801): the player switched PK mode off from the client (the toggle key, or the
+    /// <c>/PKOFF</c> line the client turns into the same constructor), a header-only frame of 7 bytes with an
+    /// empty body. The treatment is exactly the one the GM command <c>/pk</c> already applies to the same
+    /// session state — mutate <see cref="ConnectionInfo.PkMode"/> and republish the actor status mask through
+    /// <see cref="SendActorStatus"/> — because the mask is the only channel that state travels on. Nothing is
+    /// answered: no <c>TM_SC_*</c> PK packet exists in rzu, NGemity or the 7.3 client's incoming dispatcher
+    /// (grepped, none), and the texts the client shows (<c>smsq_pkmode_off</c>) are its own, played locally
+    /// before it even sends. No restriction is invented either: the client's "off" path never consults the
+    /// area lock its "on" path reads (SFrame.exe+0x684fc7), so no state in which turning the mode off would be
+    /// refused is established, and the server keeps no copy of that rule. The frame is not a toggle: receiving
+    /// it twice republishes the same mask, because <see cref="ConnectionInfo.PkMode"/> is the only source of
+    /// truth. Persistence is already in place: the session save writes <c>ConnectionInfo.PkMode</c> back to
+    /// <c>Characters.PkMode</c> on disconnect.
     /// </summary>
     private void HandleTurnOffPkMode(byte[] buffer)
     {
@@ -841,16 +828,15 @@ public class GameClient : Client
     }
 
     /// <summary>
-    /// TM_CS_AUCTION_CANCEL (1310): the player withdraws one of his own announcements, the act the
-    /// register window emits when the <c>deregister</c> confirmation box comes back. The eleven-byte frame
-    /// (spec §3.1) is read and logged, and nothing is executed: no auction service or repository exists
-    /// here, <c>TM_CS_AUCTION_REGISTER</c> (1309) is not declared so nothing has ever been put up for
-    /// auction, and the fate of the returned item and of the registration tax is a game rule Killian has
-    /// not settled (spec §5.4, §5.5, §7 question 4). The client expects no dedicated answer either — no
-    /// <c>TS_SC_AUCTION_*</c> frame exists past 1305 and the emitting window consumes no result for
-    /// 0x51E: it asks for its own selling list (1302) right after sending this frame (spec §3.4, §5.3). A
-    /// frame that is not exactly eleven bytes is refused with the family's <c>InvalidArgument</c>, which is
-    /// the only thing the server can say about it today.
+    /// TM_CS_AUCTION_CANCEL (1310): the player withdraws one of his own announcements, the act the register
+    /// window emits when the <c>deregister</c> confirmation box comes back. The eleven-byte frame is read
+    /// and logged, and nothing is executed: no auction service or repository exists here,
+    /// <c>TM_CS_AUCTION_REGISTER</c> (1309) is not declared so nothing has ever been put up for auction,
+    /// and the fate of the returned item and of the registration tax is a game rule Killian has not
+    /// settled. The client expects no dedicated answer either — no <c>TS_SC_AUCTION_*</c> frame exists past
+    /// 1305 and the emitting window consumes no result for 0x51E: it asks for its own selling list (1302)
+    /// right after sending this frame. A frame that is not exactly eleven bytes is refused with the
+    /// family's <c>InvalidArgument</c>, which is the only thing the server can say about it today.
     /// </summary>
     private void HandleAuctionCancel(byte[] buffer)
     {
@@ -876,7 +862,6 @@ public class GameClient : Client
     /// <c>ITEM_FLAG_SUMMON</c> (bit 31, a tamed card), within the slot count the Creature Control skill (1801)
     /// allows, then <b>always</b> answers with the resulting formation (<c>CreatureService.EquipAsync</c>, which logs
     /// each card it leaves out and why). Before this arm the declared id reached the "Unknown Packet Type" throw.
-    /// See docs/packet-specs/324-get-summon-setup-info.md §14.
     /// </summary>
     private void HandleEquipSummon(byte[] buffer)
     {
@@ -902,7 +887,7 @@ public class GameClient : Client
                 string.Join(",", request.CardHandles));
         }
 
-        // StructPlayer::EquipSummon (docs/packet-specs/socle-apprivoisement-invocation.md §15).
+        // StructPlayer::EquipSummon.
         if (_networkService.CreatureService is { } creatures)
         {
             _ = EquipCreaturesAsync(creatures, request);
@@ -927,7 +912,7 @@ public class GameClient : Client
 
     /// <summary>
     /// 452: the 11-byte card flip request. The official onSummonCardSkillList answers with 451
-    /// (base skill levels, no actor handle). See docs/packet-specs/451-skill-level-list.md.
+    /// (base skill levels, no actor handle).
     /// </summary>
     private void HandleSummonCardSkillList(byte[] buffer)
     {
@@ -1037,7 +1022,7 @@ public class GameClient : Client
         if (!GameActionPackets.TryReadRankingTopRecord(buffer, out var request))
         {
             // A length other than 8 cannot come from the 7.3 client; the specification decides no answer
-            // for it, and a TS_SC_RESULT tagged 5000 has no established display (§5.3, §7i).
+            // for it, and a TS_SC_RESULT tagged 5000 has no established display.
             _logger.Warning("Malformed ranking top record request received from {clientTag} (Length: {length})",
                 ClientTag, buffer.Length);
             return;
@@ -1070,8 +1055,7 @@ public class GameClient : Client
     /// deposited invocation, and the 8-byte empty frame when the farm holds none.
     ///
     /// A frame whose length is not 7 is malformed, not a request: the client writes the length in hard and no
-    /// reference establishes an answer for it, so it is only logged. See
-    /// docs/packet-specs/socle-ferme-creatures-officielle.md §5.6 point 3.
+    /// reference establishes an answer for it, so it is only logged.
     /// </summary>
     private async Task HandleRequestFarmInfoAsync(byte[] buffer)
     {
@@ -1107,9 +1091,9 @@ public class GameClient : Client
     /// <summary>
     /// TM_CS_FOSTER_CREATURE (6002), the farm's "assign" button: the card to leave in the farm and the ticket
     /// and cracker stacks it consumes. A well formed frame is always answered with TM_SC_RESULT_FOSTER (6003) —
-    /// 8 bytes, <c>1</c> for an accepted deposition and <c>0</c> for a refusal, the values the reference fixes
-    /// (docs/packet-specs/6002-foster-creature.md §5.6). A malformed frame (truncated, counters against the
-    /// length) is logged and left unanswered, this deposit's convention for what the parser rejects.
+    /// 8 bytes, <c>1</c> for an accepted deposition and <c>0</c> for a refusal, the values the reference fixes.
+    /// A malformed frame (truncated, counters against the length) is logged and left unanswered, this deposit's
+    /// convention for what the parser rejects.
     /// <para>
     /// The gesture itself — the card, the ticket cost of the summon's key, the two stacks, the slot and the
     /// write — belongs to <see cref="Navislamia.Game.Services.Creatures.ICreatureFarmDepositService"/>; the
@@ -1167,9 +1151,9 @@ public class GameClient : Client
     /// (<see cref="Navislamia.Game.Services.Creatures.ICreatureFarmService.RetrieveCreatureAsync"/>).
     /// <para>
     /// A frame whose length is not 11 is malformed, not a request: the client builds only that one form and the
-    /// 7.3 server never tests the length, so a malformed one is only logged and nothing is answered. A
-    /// well formed one is <b>always</b> answered, including when the retrieval throws — a refused answer is
-    /// better than a client left without one. See docs/packet-specs/6004-retrieve-creature.md §5.3, §5.5.
+    /// 7.3 server never tests the length, so a malformed one is only logged and nothing is answered. A well
+    /// formed one is <b>always</b> answered, including when the retrieval throws — a refused answer is better
+    /// than a client left without one.
     /// </para>
     /// </summary>
     private async Task HandleRetrieveCreatureAsync(byte[] buffer)
@@ -1225,10 +1209,10 @@ public class GameClient : Client
     /// TM_CS_NURSE_CREATURE (6006), the farm's "ministration" buttons (one per farm slot in the client): the
     /// same 11-byte frame as 6004, carrying the handle of the card being ministered. The answer the client
     /// always waits for is the 8-byte TM_SC_RESULT_NURSE (6007) carrying 0 FAILED, 1 NO_REWARD or 2 REWARDED
-    /// (<see cref="Navislamia.Game.Services.Creatures.CreatureFarmService.NurseAsync"/>). A frame whose
-    /// length is not 11 is malformed, not a request: the client writes the length in hard, and no reference
-    /// establishes an answer to one, so it is only logged and never answered.
-    /// See docs/packet-specs/6006-nurse-creature.md §3.1-§3.3, §5.1 and §7.6 (the repository's silence policy).
+    /// (<see cref="Navislamia.Game.Services.Creatures.CreatureFarmService.NurseAsync"/>). A frame whose length
+    /// is not 11 is malformed, not a request: the client writes the length in hard, and no reference
+    /// establishes an answer to one, so it is only logged and never answered.6 (the repository's silence
+    /// policy).
     /// </summary>
     private async Task HandleNurseCreatureAsync(byte[] buffer)
     {
@@ -1268,8 +1252,7 @@ public class GameClient : Client
 
     /// <summary>
     /// TM_CS_REQUEST_FARM_MARKET (6008), the farm window's shop button: official onRequestFarmMarket answers with the
-    /// TM_SC_MARKET (250) of the creature_farm market, npc_handle 0 (GameMessage.cpp:11943-11952,
-    /// docs/packet-specs/socle-ferme-creatures.md §7.7).
+    /// TM_SC_MARKET (250) of the creature_farm market, npc_handle 0 (GameMessage.cpp:11943-11952).
     /// </summary>
     private void HandleRequestFarmMarket(byte[] buffer)
     {
@@ -1314,7 +1297,6 @@ public class GameClient : Client
     /// A malformed frame (length other than 39, or a name without its NUL inside the 31 bytes) is only logged:
     /// no refusal is sent for a frame the client did not build. The server must never emit a 4500 — the 7.3
     /// client does not route that id (it falls into its "message non traité" log).
-    /// See docs/packet-specs/socle-competition-joueurs.md, lot C1.
     /// </summary>
     private void HandleCompeteRequest(byte[] buffer)
     {
@@ -1326,7 +1308,7 @@ public class GameClient : Client
         }
 
         // compete_type is not validated: the 7.3 client copies it without testing it and every observed frame
-        // carries 0. Its domain is not established, so the value is only logged (NON ÉTABLI (a) of the sheet).
+        // carries 0. Its domain is not established, so the value is only logged.
         _logger.Debug(
             "TM_CS_COMPETE_REQUEST ({id}) Length: {length} received from {clientTag}: competeType={competeType}, requestee={requestee}",
             (ushort)GamePackets.TM_CS_COMPETE_REQUEST, buffer.Length, ClientTag, request.CompeteType,
@@ -1345,9 +1327,8 @@ public class GameClient : Client
     /// TM_CS_COMPETE_ANSWER (4502), the answer to an invitation: <c>compete_type</c> at offset 7 and
     /// <c>answer_type</c> at offset 8. No competition can be in progress here, so a well formed answer is always
     /// refused with <see cref="GameCompetePackets.AnswerRefusalCode"/> (box 1633), including one whose
-    /// <c>answer_type</c> is outside the three values the client emits — that case is logged as a warning.
-    /// A malformed frame (length other than 9) is only logged.
-    /// See docs/packet-specs/socle-competition-joueurs.md, lot C1.
+    /// <c>answer_type</c> is outside the three values the client emits — that case is logged as a warning. A
+    /// malformed frame (length other than 9) is only logged.
     /// </summary>
     private void HandleCompeteAnswer(byte[] buffer)
     {
@@ -1402,12 +1383,12 @@ public class GameClient : Client
             && _networkService.GuildService?.TryHandleCommand(this, message) == true) return;
 
         // The messenger window has no opcode either: /add_friend, /del_friend, /add_denial, /del_denial and the
-        // @FRIEND answers (docs/packet-specs/socle-amis.md).
+        // @FRIEND answers.
         if (type != (byte)ChatType.Whisper && message.StartsWith('/')
             && _networkService.FriendService?.TryHandleCommand(this, message) == true) return;
 
         // The party window has no opcode: it sends /pcreate, /pinvite, /pjoin... as chat lines and parses
-        // the @PARTY answers (docs/packet-specs/socle-groupe.md). They are player commands, not GM ones.
+        // the @PARTY answers. They are player commands, not GM ones.
         if (type != (byte)ChatType.Whisper && message.StartsWith('/')
             && _networkService.PartyService.TryHandleCommand(this, message))
         {
@@ -1416,7 +1397,7 @@ public class GameClient : Client
 
         // A line starting with '/' is a GM command, never relayed as chat (NGemity's rule,
         // WorldSession::onChatRequest). The handler awaits the database for /item, so it is fired and not
-        // awaited here: the receive loop must not wait on it. See docs/gm-commands.en.md.
+        // awaited here: the receive loop must not wait on it.
         if (GmCommandParser.IsCommand(type, message))
         {
             _ = _networkService.GmCommandService.HandleAsync(this, message,
@@ -1589,8 +1570,8 @@ public class GameClient : Client
             _networkService.HuntaholicService?.OnWorldExit(this);
 
             // The exit goes first: every observer must be told before the asynchronous save and the
-            // socket cleanup (docs/packet-specs/socle-visibilite-joueurs.md §5.3, trigger 5). An open
-            // booth closes before, so its watchers receive their 709.
+            // socket cleanup (trigger 5). An open booth closes before, so its watchers receive their
+            // 709.
             _networkService.BoothTradeService.CloseBooth(this);
             _networkService.PlayerTradeService?.CancelFor(this);
             _networkService.PlayerVisibilityService.LeaveWorld(this);
@@ -1741,8 +1722,8 @@ public class GameClient : Client
 
         try
         {
-            // onPutonItem: a target other than the character is one of its summons (socle-equipement-invocation.md).
-            // Routed here: EquipmentService cannot depend on the creatures (combat → death drop → equipment cycle).
+            // onPutonItem: a target other than the character is one of its summons. Routed here: EquipmentService
+            // cannot depend on the creatures (combat → death drop → equipment cycle).
             if (request.TargetHandle != 0 && request.TargetHandle != ConnectionInfo.CharacterHandle
                 && _networkService.CreatureService is { } creatures)
             {
@@ -1875,10 +1856,10 @@ public class GameClient : Client
     /// <summary>
     /// TM_CS_DONATE_REWARD (259) carries only the reward selection the player confirmed in the donation
     /// window: signed slot indices and their quantities. No reference implements a server treatment for
-    /// it (rzu and NGemity declare the structure only, §5.1), and neither the meaning of the two record
-    /// fields nor the server side reward table is established (§7.1, §7.2, §7.7): the frame is read,
-    /// validated, journalised and acknowledged, with no game effect and no invented reward mapping. The
-    /// 7.3 client has a result block for request id 259 and expects that acknowledgement (§5.2).
+    /// it (rzu and NGemity declare the structure only), and neither the meaning of the two record
+    /// fields nor the server side reward table is established: the frame is read, validated,
+    /// journalised and acknowledged, with no game effect and no invented reward mapping. The 7.3 client
+    /// has a result block for request id 259 and expects that acknowledgement.
     /// </summary>
     private void HandleDonateReward(byte[] packet)
     {
@@ -1901,7 +1882,7 @@ public class GameClient : Client
                 reward.RewardType, reward.Count, ClientTag);
         }
 
-        // onDonateReward: the moral points buy the reward items (docs/packet-specs/259-donate-reward.md §11).
+        // onDonateReward: the moral points buy the reward items.
         if (_networkService.ItemDonateService is { } donations)
         {
             _ = AnswerDonateRewardAsync(donations, rewards);
@@ -1940,11 +1921,11 @@ public class GameClient : Client
     /// <summary>
     /// TM_CS_AUCTION_BID (1306): the player places a bid on an announcement of the auction house, the only
     /// act of the family whose answer is not a <c>TS_SC_AUCTION_*</c> frame — the 7.3 client reads a
-    /// TM_SC_RESULT (id 0) whose <c>request_msg_id</c> is 1306. The nineteen-byte frame (spec §3.1) is read
-    /// and logged; the bid itself is never executed, because its rules, its announcements and its writer
-    /// belong to lots that do not exist here (spec §12), and no <c>ResultCode</c> is sent for a well-formed
-    /// frame: with nothing executed, neither <c>Success</c> nor a refusal code would be true, and the code
-    /// the client expects is not established (spec §7.1).
+    /// TM_SC_RESULT (id 0) whose <c>request_msg_id</c> is 1306. The nineteen-byte frame is read and logged;
+    /// the bid itself is never executed, because its rules, its announcements and its writer belong to lots
+    /// that do not exist here, and no <c>ResultCode</c> is sent for a well-formed frame: with nothing
+    /// executed, neither <c>Success</c> nor a refusal code would be true, and the code the client expects
+    /// is not established.
     /// </summary>
     private void HandleAuctionBid(byte[] buffer)
     {
@@ -1989,7 +1970,6 @@ public class GameClient : Client
     /// 604 and never reads it, and 604 changes no state — a reply would be an invented policy. The code
     /// is deliberately not judged against <c>CharacterQuests</c>: no response consumes that verdict.
     /// Synchronous on purpose, with no database access on this path.
-    /// See docs/packet-specs/604-quest-info.md §5.3, §5.5.
     /// </summary>
     private void HandleQuestInfo(byte[] packet)
     {
@@ -2007,7 +1987,7 @@ public class GameClient : Client
     /// <summary>
     /// <c>TM_CS_END_QUEST</c> (605): the confirmation button of the quest window. A frame of another length
     /// than 12 is refused with <c>InvalidArgument</c> like a malformed 603; everything else is judged by the
-    /// quest service. See docs/packet-specs/605-end-quest.md.
+    /// quest service.
     /// </summary>
     private async Task HandleEndQuestAsync(byte[] packet)
     {
@@ -2032,14 +2012,13 @@ public class GameClient : Client
     /// <summary>
     /// TM_CS_AUCTION_INSTANT_PURCHASE (1308): the player buys an announcement at its fixed price, the act
     /// the two auction windows emit right next to the bid — SUIAuctionSearchWnd (slot 6, 0x4FEB60) and
-    /// SUIAuctionTenderWnd (slot 6, 0x501220). The eleven-byte frame (spec §3.1) is read and logged, and
-    /// nothing is executed: the announcement it names, its writer and the rules of the exchange (the
-    /// leading bidder's fate, the item's destination, the registration tax) belong to lots that do not
-    /// exist here, and <c>TM_CS_AUCTION_REGISTER</c> (1309) is not even declared (spec §5.5, §5.6, §12).
-    /// No <c>ResultCode</c> is sent for a well-formed frame either: with nothing executed, <c>Success</c>
-    /// would claim a purchase that never happened and the refusal code is not established (spec §7.1),
-    /// while the client reads a generic TM_SC_RESULT (id 0) naming 1308 — the one frame its result
-    /// handler 0x66DB80 reserves a case for (spec §5.4).
+    /// SUIAuctionTenderWnd (slot 6, 0x501220). The eleven-byte frame is read and logged, and nothing is
+    /// executed: the announcement it names, its writer and the rules of the exchange (the leading
+    /// bidder's fate, the item's destination, the registration tax) belong to lots that do not exist
+    /// here, and <c>TM_CS_AUCTION_REGISTER</c> (1309) is not even declared. No <c>ResultCode</c> is sent
+    /// for a well-formed frame either: with nothing executed, <c>Success</c> would claim a purchase that
+    /// never happened and the refusal code is not established, while the client reads a generic
+    /// TM_SC_RESULT (id 0) naming 1308 — the one frame its result handler 0x66DB80 reserves a case for.
     /// </summary>
     private void HandleAuctionInstantPurchase(byte[] buffer)
     {
@@ -2064,8 +2043,7 @@ public class GameClient : Client
     /// <c>TM_CS_START_BOOTH</c> (700). The frame is read and judged before anything is stored, and a
     /// refusal is answered with <c>TS_SC_RESULT</c> carrying the request id, because the family has no
     /// acknowledgement packet at all: <c>703</c>, <c>708</c>, <c>709</c> and <c>710</c> are the only
-    /// answers the 7.3 client can receive, and an accepted <c>700</c> is answered with nothing
-    /// (docs/packet-specs/socle-booths.md §5.3 points 4 and 5).
+    /// answers the 7.3 client can receive, and an accepted <c>700</c> is answered with nothing.
     /// </summary>
     private void HandleStartBooth(byte[] packet)
     {
@@ -2082,15 +2060,14 @@ public class GameClient : Client
             ClientTag, request.Type, request.Items.Length, request.Name.Length);
 
         // The booth becomes visible: the owner's status mask gains its booth bit for the owner and for
-        // every client that sees it (docs/packet-specs/705-buy-from-booth.md §5.1).
+        // every client that sees it.
         _networkService.BoothTradeService.PublishBoothStatus(this);
     }
 
     /// <summary>
     /// <c>TM_CS_STOP_BOOTH</c> (701). Closing with no booth open stays idempotent and answers
-    /// <c>Success</c>: it is a tranché choice, no source fixes it (docs/packet-specs/socle-booths.md
-    /// §7.4). The items the client declared are forgotten and nothing is persisted — a booth does not
-    /// survive the session.
+    /// <c>Success</c>: it is a tranché choice, no source fixes it. The items the client declared are
+    /// forgotten and nothing is persisted — a booth does not survive the session.
     /// </summary>
     private void HandleStopBooth(byte[] packet)
     {
@@ -2112,11 +2089,10 @@ public class GameClient : Client
     /// It is 7 bytes — the header and nothing else — and the 7.3 client <b>does</b> send it (frame
     /// builder <c>VA 0x48CFD0</c>, one call site <c>0x49A176</c>), even though its incoming
     /// dispatcher stops at 710 and no reference holds an answer. The frame is therefore read and
-    /// bounded and <b>nothing is answered</b>: refusing a booth start stays
-    /// <c>HandleStartBooth</c> → <c>BoothRules</c> → <c>TS_SC_RESULT(700, code)</c>, and no zone,
-    /// level, distance or booth-state rule is established for this packet. A frame whose declared
-    /// length is not 7 is logged and dropped rather than refused.
-    /// See docs/packet-specs/711-check-booth-startable.md §5.2 and §5.3.
+    /// bounded and <b>nothing is answered</b>: refusing a booth start stays <c>HandleStartBooth</c>
+    /// → <c>BoothRules</c> → <c>TS_SC_RESULT(700, code)</c>, and no zone, level, distance or
+    /// booth-state rule is established for this packet. A frame whose declared length is not 7 is
+    /// logged and dropped rather than refused.
     /// </summary>
     private void HandleCheckBoothStartable(byte[] packet)
     {
@@ -2199,11 +2175,11 @@ public class GameClient : Client
 
     /// <summary>
     /// <c>TM_CS_PUTOFF_CARD</c> (215). The single payload byte is an ordinal 0..5 computed by the client
-    /// inside its own six-entry object table, or 0xFF when the target handle is not in it (spec §2.4).
-    /// What those six entries hold is not established (spec §7.a) and no primitive on <c>master</c> can
-    /// clear a socket and hand the stone back atomically (spec §5.4), so the value is logged and nothing
-    /// else happens: reading it as an <c>ItemWearType</c> or an inventory index is unsupported. 0xFF, and
-    /// any byte outside the established 0..5 domain, is refused with an explicit answer.
+    /// inside its own six-entry object table, or 0xFF when the target handle is not in it. What those six
+    /// entries hold is not established and no primitive on <c>master</c> can clear a socket and hand the
+    /// stone back atomically, so the value is logged and nothing else happens: reading it as an
+    /// <c>ItemWearType</c> or an inventory index is unsupported. 0xFF, and any byte outside the
+    /// established 0..5 domain, is refused with an explicit answer.
     /// </summary>
     private void HandlePutoffCard(byte[] packet)
     {
@@ -2235,7 +2211,7 @@ public class GameClient : Client
         }
 
         _logger.Information(
-            "TM_CS_PUTOFF_CARD ({id}) from {clientTag}: position {position} — no socket is cleared, the ordinal's meaning is not established (spec §7.a, §7.b)",
+            "TM_CS_PUTOFF_CARD ({id}) from {clientTag}: position {position} — no socket is cleared, the ordinal's meaning is not established",
             (ushort)GamePackets.TM_CS_PUTOFF_CARD, ClientTag, position);
     }
 
@@ -2260,19 +2236,18 @@ public class GameClient : Client
     /// <summary>
     /// TM_CS_AUCTION_REGISTER (1309): the player puts an item up for auction, the act the register button
     /// of SUIAuctionRegisterWnd emits (internal key 1160 = 0x488, sender 0x48DF30). The thirty-two byte
-    /// frame (sheet §3.1) is read and logged, and nothing is executed: no service, repository or loading
-    /// path of this repository can write an announcement — <c>DbSet&lt;AuctionEntity&gt; Auctions</c> is
-    /// never read nor written, there is no AuctionRepository, and nothing computes EndTime from a
-    /// duration_type, levies RegistrationTax or moves the item into the auction storage (sheet §5.5).
-    /// The rules that would make the write legitimate are the open decisions of sheet §8 (durations, tax,
-    /// price bounds, announcement caps, refusal codes, who refreshes the listing), so this lot stops at
-    /// decoding and refusing.
+    /// frame is read and logged, and nothing is executed: no service, repository or loading path of this
+    /// repository can write an announcement — <c>DbSet&lt;AuctionEntity&gt; Auctions</c> is never read
+    /// nor written, there is no AuctionRepository, and nothing computes EndTime from a duration_type,
+    /// levies RegistrationTax or moves the item into the auction storage. The rules that would make the
+    /// write legitimate are open decisions (durations, tax, price bounds, announcement
+    /// caps, refusal codes, who refreshes the listing), so this lot stops at decoding and refusing.
     /// <para>
     /// A frame the reader rejects — any length but the exact thirty-two bytes — is answered with
     /// <c>TM_SC_RESULT</c> carrying the request id, the one frame the client knows for this act: 1309 has
-    /// no dedicated answer in any reference and its result handler logs the case (sheet §5.3, §5.4). A
-    /// well formed frame gets <b>no</b> answer at all: answering <c>Success</c> would claim a registration
-    /// that never happened, and the business refusal vocabulary is not established (sheet §5.4, §8 q5).
+    /// no dedicated answer in any reference and its result handler logs the case. A well formed frame gets
+    /// <b>no</b> answer at all: answering <c>Success</c> would claim a registration that never happened,
+    /// and the business refusal vocabulary is not established.
     /// </para>
     /// </summary>
     private void HandleAuctionRegister(byte[] buffer)
@@ -2295,11 +2270,11 @@ public class GameClient : Client
         }
 
         // The measured domain of duration_type is {1, 2, 3} — three option buttons, index + 1, 1 when the
-        // player leaves the group untouched (sheet §3.5) — so anything else is a frame the 7.3 client
-        // cannot build. It is only reported, never refused here: whether 0 means "unspecified" and may be
-        // accepted, and what each value is worth in time, are decisions of Killian (sheet §7a, §8 q1), and
-        // deciding them in code would invent a rule. Same restraint for item_count <= 0 and for negative
-        // prices, both left unjudged by the reader (sheet §7b, §7c).
+        // player leaves the group untouched — so anything else is a frame the 7.3 client cannot build. It
+        // is only reported, never refused here: whether 0 means "unspecified" and may be accepted, and
+        // what each value is worth in time, are decisions of Killian, and deciding them in code would
+        // invent a rule. Same restraint for item_count <= 0 and for negative prices, both left unjudged by
+        // the reader.
         if (durationType is not (1 or 2 or 3) && _logger.IsEnabled(LogEventLevel.Warning))
         {
             _logger.Warning(
@@ -2383,7 +2358,7 @@ public class GameClient : Client
     private async Task HandleUnbindSkillCardAsync(byte[] packet)
     {
         // The 7.3 client builds this request with Length = 15 and writes nothing after offset 14, so a
-        // shorter frame is refused rather than partially read (spec §5.2 b).
+        // shorter frame is refused rather than partially read.
         if (!GameActionPackets.TryReadUnbindSkillCard(packet, out var request))
         {
             SendResult((ushort)GamePackets.TM_CS_UNBIND_SKILLCARD, (ushort)ResultCode.InvalidArgument);
@@ -2451,7 +2426,7 @@ public class GameClient : Client
     /// dispatcher routes the id to its "unhandled message" branch, so a server to client 4011 would be logged
     /// by the client as unknown rather than acted upon, and no other packet of the family carries this answer.
     /// The play flow the server will eventually emit (4012 then 4009 then 4007/4006, then 4010) has its formats
-    /// established by docs/packet-specs/socle-instances-jeu.md §3.4.6-3.4.8 but its order, its delays and its
+    /// established but its order, its delays and its
     /// recipient are not established by any source, so none of it is invented here and no hunt state is kept.
     /// </para>
     /// <para>
@@ -2459,7 +2434,6 @@ public class GameClient : Client
     /// whether the sender is inside an instance at all. No refusal is fabricated for that case; when the lobby
     /// state lands (lot S2 and the rest of S5) the context check belongs to that lot.
     /// </para>
-    /// See docs/packet-specs/4011-huntaholic-begin-hunting.md §2.2, §5.2, §5.3, §5.5, §7b, §7c.
     /// </summary>
     private void HandleHuntaholicBeginHunting(byte[] buffer)
     {
@@ -2475,7 +2449,7 @@ public class GameClient : Client
         _networkService.HuntaholicService?.BeginHunting(this);
     }
 
-    /// <summary>TM_CS_HUNTAHOLIC_LEAVE_LOBBY (4008), header only: out of the lobby (socle-huntaholic.md §3).</summary>
+    /// <summary>TM_CS_HUNTAHOLIC_LEAVE_LOBBY (4008), header only: out of the lobby.</summary>
     private void HandleHuntaholicLeaveLobby(byte[] buffer)
     {
         if (!GameInstanceGamePackets.HasNoPayload(buffer))
@@ -2535,8 +2509,7 @@ public class GameClient : Client
     /// message, copying the <c>instance_game_type</c> it was handed (values 0, 1 and 2 are the only ones
     /// observed). Nothing is answered here: entering an instance is a server side move of the character (a
     /// TM_SC_WARP / region change), not an acknowledgement of its own. The message that triggers it is not
-    /// identified yet, so the server cannot provoke a 4250 for now — NON ÉTABLI (b) of
-    /// docs/packet-specs/socle-instances-jeu.md.
+    /// identified yet, so the server cannot provoke a 4250 for now.
     /// </summary>
     private void HandleInstanceGameEnter(byte[] buffer)
     {
@@ -2585,7 +2558,6 @@ public class GameClient : Client
     /// bring the character back (a warp? a location change?) is not established and is Killian's call when the
     /// lobby state lands, so none is invented here.
     /// </para>
-    /// See docs/packet-specs/4005-huntaholic-leave-instance.md §5.2, §5.3, §7a.
     /// </summary>
     private void HandleHuntaholicLeaveInstance(byte[] buffer)
     {
@@ -2607,7 +2579,7 @@ public class GameClient : Client
     /// (CharacterEntity.HuntaholicPoint, the same value the login sequence publishes as the client property
     /// <c>huntaholicpoint</c>). <c>bearroad_ranking</c>, <c>deathmatch_kill_count</c> and
     /// <c>deathmatch_death_count</c> have no source anywhere in 7.3, so they are written as zero — an explicit
-    /// placeholder, not a scoring policy. See NON ÉTABLI (h) of docs/packet-specs/socle-instances-jeu.md.
+    /// placeholder, not a scoring policy.
     /// </summary>
     private async Task HandleInstanceGameScoreRequestAsync(byte[] buffer)
     {
@@ -2649,10 +2621,9 @@ public class GameClient : Client
     /// three decisions that frame needs — the rooms to list, the pagination and the <c>huntaholic_id</c> — have
     /// no source in the repository: the server holds neither a <c>HuntaholicResource</c> nor a
     /// <c>HuntaholicInstanceResource</c> entity, and the client does not send the lobby id. No reference shows
-    /// any server answer either: NGemity declares 4000 and never handles it, rzu only ships the headers.
-    /// Nor does the client react to anything else: it is absent from its own <c>MSG_RESULT</c> cascade, so
-    /// reading and logging an unanswered 4000 is invisible to the player.
-    /// See docs/packet-specs/4000-huntaholic-instance-list.md §5.3, §5.5, §7a §7b §7c.
+    /// any server answer either: NGemity declares 4000 and never handles it, rzu only ships the headers. Nor
+    /// does the client react to anything else: it is absent from its own <c>MSG_RESULT</c> cascade, so reading
+    /// and logging an unanswered 4000 is invisible to the player.
     /// </para>
     /// </summary>
     private void HandleHuntaholicInstanceList(byte[] buffer)
@@ -2751,7 +2722,6 @@ public class GameClient : Client
     /// The password is never carried out of the reader and never logged; only its presence is, which is what
     /// tells a public room from an attempt on a locked one.
     /// </para>
-    /// See docs/packet-specs/4004-huntaholic-join-instance.md §5.2, §5.3.
     /// </summary>
     private void HandleHuntaholicJoinInstance(byte[] buffer)
     {
@@ -2786,7 +2756,7 @@ public class GameClient : Client
     /// to client packet for 4003, and the only client reaction identified — the daily quota refusal, carried by
     /// a 16-bit field worth 0x20 inside a MSG_RESULT whose id is 4003 — has an unestablished wire layout, so no
     /// result frame is invented. A created room would only become visible through 4001/4002 (lot S2), which are
-    /// not integrated yet. See docs/packet-specs/4003-huntaholic-create-instance.md §5.3.
+    /// not integrated yet.
     /// </summary>
     private void HandleHuntaholicCreateInstance(byte[] buffer)
     {
@@ -2910,7 +2880,7 @@ public class GameClient : Client
                 try
                 {
                     // No obsolete login-password/security-password coupling. Provision through auth's
-                    // masked local tool. See 9006-9012-security-management.md, official 2012 symbols.
+                    // masked local tool (official 2012 symbols).
                     if (GameSecurityPackets.TryReadLegacy(msgBuffer, header.ID, out _, out _))
                         SendResult(header.ID, (ushort)ResultCode.NotActable);
                 }
@@ -2972,7 +2942,6 @@ public class GameClient : Client
             // at the end of the chain, whose insertion zone the rest of the HuntaHolic family and the sibling
             // branches already share. It must stay before the throwing switch below: a member of GamePackets
             // that reaches it breaks the receive loop.
-            // See docs/packet-specs/4011-huntaholic-begin-hunting.md.
             if (header.ID == (ushort)GamePackets.TM_CS_HUNTAHOLIC_BEGIN_HUNTING)
             {
                 HandleHuntaholicBeginHunting(msgBuffer);
@@ -3003,7 +2972,6 @@ public class GameClient : Client
             // anomaly, not a request, so it is logged and dropped instead of reaching the "Unknown Packet Type"
             // throw below. The arm sits next to the isolated TM_SC_REGION_ACK one rather than in the farm family
             // block, whose insertion zone the sibling farm branches already share.
-            // See docs/packet-specs/6004-retrieve-creature.md §5.3.
             if (header.ID == (ushort)GamePackets.TM_SC_RESULT_RETRIEVE)
             {
                 _logger.Warning("Server to client packet TM_SC_RESULT_RETRIEVE ({id}) received from {clientTag}",
@@ -3011,31 +2979,30 @@ public class GameClient : Client
                 continue;
             }
 
-            // TM_SC_GET_CHAOS (213) and TM_SC_ITEM_DROP_INFO (282): the two frames of a monster's death
-            // (docs/packet-specs/socle-recompenses-monstres.md §3.2, §3.5). Both are server to client only —
-            // the 7.3 client builds neither — so an incoming one is a protocol anomaly, logged and dropped
-            // rather than reaching the "Unknown Packet Type" throw below. The arm sits next to the isolated
-            // TM_SC_REGION_ACK one, out of the insertion zone the sibling branches share.
+            // TM_SC_GET_CHAOS (213) and TM_SC_ITEM_DROP_INFO (282): the two frames of a monster's death.
+            // Both are server to client only — the 7.3 client builds neither — so an incoming one is a
+            // protocol anomaly, logged and dropped rather than reaching the "Unknown Packet Type" throw
+            // below. The arm sits next to the isolated TM_SC_REGION_ACK one, out of the insertion zone the
+            // sibling branches share.
             if (header.ID is (ushort)GamePackets.TM_SC_GET_CHAOS or (ushort)GamePackets.TM_SC_ITEM_DROP_INFO)
             {
                 _logger.Warning("Server to client packet {id} received from {clientTag}", header.ID, ClientTag);
                 continue;
             }
 
-            // TM_CS_SUMMON (304): rzu declares the frame, but the 7.3 client never builds it (summoning
-            // goes through the summon creature skill, TM_CS_SKILL = 400) and NGemity has no handler for it
-            // either ("Got unknown packet"). The id is declared and routed here so that a frame cannot reach
-            // the "Unknown Packet Type" throw below; the frame is read and logged, and nothing is answered:
-            // no reference sanctions a response and the client has no incoming handler for 304. The arm sits
-            // next to the isolated TM_SC_REGION_ACK arm rather than at the end of the chain, whose insertion
-            // zone the rest of the summon family and the sibling branches already share.
-            // See docs/packet-specs/304-summon.md §5.3, §5.4.
+            // TM_CS_SUMMON (304): rzu declares the frame, but the 7.3 client never builds it (summoning goes
+            // through the summon creature skill, TM_CS_SKILL = 400) and NGemity has no handler for it
+            // either. The id is declared and routed here so that a frame cannot reach the "Unknown Packet
+            // Type" throw below; the frame is read and logged, and nothing is answered: no reference
+            // sanctions a response and the client has no incoming handler for 304. The arm sits next to the
+            // isolated TM_SC_REGION_ACK arm rather than at the end of the chain, whose insertion zone the
+            // rest of the summon family and the sibling branches already share.
             if (header.ID == (ushort)GamePackets.TM_CS_SUMMON)
             {
                 // is_summon and card_handle are exposed raw: neither rzu nor NGemity says what they mean and
                 // nothing here decides summoning, unsummoning or card consumption (the summon path already
                 // exists through TM_CS_SKILL). A frame shorter than the declared 12 bytes cannot be read and
-                // is only logged; no refusal is emitted, as no refusal rule is established (§5.3.4).
+                // is only logged; no refusal is emitted, as no refusal rule is established.
                 if (GameActionPackets.TryReadSummon(msgBuffer, out var isSummon, out var cardHandle))
                 {
                     // Five properties: guarded, or the argument array is built before the level check.
@@ -3062,7 +3029,6 @@ public class GameClient : Client
             // TM_SC_REGION_ACK arm rather than at the end of the chain, whose insertion zone the rest of the
             // HuntaHolic family and the sibling branches already share. It must stay before the throwing switch
             // below: a member of GamePackets that reaches it breaks the receive loop.
-            // See docs/packet-specs/4004-huntaholic-join-instance.md.
             if (header.ID == (ushort)GamePackets.TM_CS_HUNTAHOLIC_JOIN_INSTANCE)
             {
                 HandleHuntaholicJoinInstance(msgBuffer);
@@ -3103,8 +3069,8 @@ public class GameClient : Client
             }
 
             // The three auction responses are server to client packets too; the 7.3 client only builds
-            // 1300/1302/1304/1306/1308/1309/1310 (docs/packet-specs/socle-encheres.md §4.2). Same
-            // treatment as TM_SC_REGION_ACK: log and drop, never the throw below.
+            // 1300/1302/1304/1306/1308/1309/1310. Same treatment as TM_SC_REGION_ACK: log and drop,
+            // never the throw below.
             if (header.ID is (ushort)GamePackets.TM_SC_AUCTION_SEARCH
                 or (ushort)GamePackets.TM_SC_AUCTION_SELLING_LIST
                 or (ushort)GamePackets.TM_SC_AUCTION_BIDDED_LIST)
@@ -3117,7 +3083,6 @@ public class GameClient : Client
             // arm sits with the responses above rather than with the unrelated handlers near the switch.
             // It must stay before the throwing switch below in any case: an id declared in GamePackets
             // with no arm reaches "Unknown Packet Type" and kills the receive loop.
-            // See docs/packet-specs/1302-auction-selling-list.md §5.3.
             if (header.ID == (ushort)GamePackets.TM_CS_AUCTION_SELLING_LIST)
             {
                 HandleAuctionSellingList(msgBuffer);
@@ -3134,11 +3099,10 @@ public class GameClient : Client
             // eleven bytes and the same client code with another Id. It must stay before the throwing
             // switch below in any case: an id declared in GamePackets with no arm reaches "Unknown Packet
             // Type" and kills the receive loop. Its anchor here — between two unrelated arms rather than
-            // right after the family's response guard — is deliberate: the sibling lots 1300
-            // (immediately above the switch) and 1302 (right after the response guard) each take one of
-            // those two places, so this one keeps the three-way merge of the three lots free of
-            // conflicts (measured, sheet §14.6).
-            // See docs/packet-specs/1304-auction-bidded-list.md §5.3.
+            // right after the family's response guard — is deliberate: the sibling lots 1300 (immediately
+            // above the switch) and 1302 (right after the response guard) each take one of those two
+            // places, so this one keeps the three-way merge of the three lots free of conflicts
+            // (measured).
             if (header.ID == (ushort)GamePackets.TM_CS_AUCTION_BIDDED_LIST)
             {
                 HandleAuctionBiddedList(msgBuffer);
@@ -3160,7 +3124,6 @@ public class GameClient : Client
             // read, bounded and logged, and nothing is answered — the rooms, the pagination and the
             // huntaholic_id the 4001 answer would need have no source in the repository. It must stay before the
             // throwing switch below: a member of GamePackets that reaches it breaks the receive loop.
-            // See docs/packet-specs/4000-huntaholic-instance-list.md.
             if (header.ID == (ushort)GamePackets.TM_CS_HUNTAHOLIC_INSTANCE_LIST)
             {
                 HandleHuntaholicInstanceList(msgBuffer);
@@ -3202,7 +3165,6 @@ public class GameClient : Client
             // TM_CS_HUNTAHOLIC_CREATE_INSTANCE (4003): the room creation frame of the HuntaHolic lobby. Read,
             // validated and logged, with no answer — the only client reaction identified (the daily quota
             // refusal) has no established wire form, and a created room shows up through 4001/4002 only.
-            // See docs/packet-specs/4003-huntaholic-create-instance.md §5.3.
             if (header.ID == (ushort)GamePackets.TM_CS_HUNTAHOLIC_CREATE_INSTANCE)
             {
                 HandleHuntaholicCreateInstance(msgBuffer);
@@ -3321,11 +3283,10 @@ public class GameClient : Client
             // request_msg_id = 1306. The nineteen-byte frame is read, bounded and logged, and nothing is
             // executed: the announcement it targets, its rules and its writer belong to lots that do not
             // exist here. It must stay before the throwing switch below, like every member of GamePackets
-            // the client can send: reaching it breaks the receive loop.
-            // Placed here, in the widest stretch of the chain no other open branch inserts into, to keep
-            // the four lots of the family apart (1300 goes above the switch, 1302 after the auction
-            // response guard, 1304 before the TM_SC_MIX_RESULT block). See
-            // docs/packet-specs/1306-auction-bid.md §13.7.
+            // the client can send: reaching it breaks the receive loop. Placed here, in the widest
+            // stretch of the chain no other open branch inserts into, to keep the four lots of the family
+            // apart (1300 goes above the switch, 1302 after the auction response guard, 1304 before the
+            // TM_SC_MIX_RESULT block).
             if (header.ID == (ushort)GamePackets.TM_CS_AUCTION_BID)
             {
                 HandleAuctionBid(msgBuffer);
@@ -3449,7 +3410,7 @@ public class GameClient : Client
                 continue;
             }
 
-            // TS_TRADE (280): the player trade, every step in one 97-byte frame (docs/packet-specs/280-trade.md).
+            // TS_TRADE (280): the player trade, every step in one 97-byte frame.
             if (header.ID == (ushort)GamePackets.TM_TRADE)
             {
                 _ = HandleTradeAsync(msgBuffer);
@@ -3462,11 +3423,10 @@ public class GameClient : Client
             // eleven-byte frame is read, bounded and logged, and nothing is executed: the announcement it
             // names, its writer and the rules of the exchange belong to lots that do not exist here. It
             // must stay before the throwing switch below, like every member of GamePackets the client can
-            // send: reaching it breaks the receive loop.
-            // Placed here, in a stretch of the chain no other branch of the family inserts into, to keep
-            // the five lots apart (1300 goes above the switch, 1302 right after the family's response
-            // guard, 1304 before the TM_SC_MIX_RESULT block, 1306 after the summon-card-skill arm). See
-            // docs/packet-specs/1308-auction-instant-purchase.md §14.6.
+            // send: reaching it breaks the receive loop. Placed here, in a stretch of the chain no other
+            // branch of the family inserts into, to keep the five lots apart (1300 goes above the switch,
+            // 1302 right after the family's response guard, 1304 before the TM_SC_MIX_RESULT block, 1306
+            // after the summon-card-skill arm).
             if (header.ID == (ushort)GamePackets.TM_CS_AUCTION_INSTANT_PURCHASE)
             {
                 HandleAuctionInstantPurchase(msgBuffer);
@@ -3475,7 +3435,7 @@ public class GameClient : Client
 
             // TM_CS_BUY_ITEM (251): one frame per catalogue line the player validated, answered by the
             // open market's transaction side. It must stay before the throwing switch below: a member of
-            // GamePackets that reaches it breaks the receive loop. See docs/packet-specs/251-buy-item.md.
+            // GamePackets that reaches it breaks the receive loop.
             if (header.ID == (ushort)GamePackets.TM_CS_BUY_ITEM)
             {
                 _ = HandleBuyItemAsync(msgBuffer);
@@ -3492,8 +3452,7 @@ public class GameClient : Client
             // quest_info_button. The frame is read bounded and logged, and nothing is answered: the 7.3
             // client has no handler for the only candidate answer (602), NGemity declares 604 without
             // ever reading it, and 604 changes no state. The code is not validated against the
-            // character's quests — the verdict would be read by nobody. See
-            // docs/packet-specs/604-quest-info.md §5.3, §5.5.
+            // character's quests — the verdict would be read by nobody.
             if (header.ID == (ushort)GamePackets.TM_CS_QUEST_INFO)
             {
                 HandleQuestInfo(msgBuffer);
@@ -3502,7 +3461,7 @@ public class GameClient : Client
 
             // TM_CS_END_QUEST (605): the quest window's confirmation. Read, judged against the character's
             // quests and answered with a TS_SC_RESULT tagged 605; the database read is awaited off the
-            // receive loop. See docs/packet-specs/605-end-quest.md.
+            // receive loop.
             if (header.ID == (ushort)GamePackets.TM_CS_END_QUEST)
             {
                 _ = HandleEndQuestAsync(msgBuffer);
@@ -3510,7 +3469,7 @@ public class GameClient : Client
             }
 
             // TM_CS_SOULSTONE_CRAFT (260) has its own engine: it fills the chassis of the named item and
-            // writes what the client asks for. See docs/packet-specs/260-soulstone-craft.md §5.
+            // writes what the client asks for.
             if (header.ID == (ushort)GamePackets.TM_CS_SOULSTONE_CRAFT)
             {
                 _ = _networkService.SoulstoneCraftService.HandleAsync(this, msgBuffer);
@@ -3521,7 +3480,6 @@ public class GameClient : Client
             // structural socle, which reads and bounds the frame, resolves the handles it names and
             // refuses: those crafting engines and their game policy are not written yet. One arm covers the
             // four ids so that no member of GamePackets reaches the "Unknown Packet Type" throw below.
-            // See docs/packet-specs/socle-artisanat-objets.md §9.2.
             if (header.ID is (ushort)GamePackets.TM_CS_MIX or
                 (ushort)GamePackets.TM_CS_REPAIR_SOULSTONE or
                 (ushort)GamePackets.TM_CS_TRANSMIT_ETHEREAL_DURABILITY or
@@ -3585,11 +3543,10 @@ public class GameClient : Client
             // frame is read, bounded and logged, and nothing is executed: the announcement writer, the
             // durations, the tax and the refusal codes belong to lots that do not exist here. It must stay
             // before the throwing switch below, like every member of GamePackets the client can send:
-            // reaching it breaks the receive loop.
-            // Placed here, in a stretch of the chain no other branch of the family inserts into, to keep
-            // the six lots apart (1300 goes above the switch, 1302 right after the family's response guard,
-            // 1304 before the TM_SC_MIX_RESULT block, 1306 after the summon-card-skill arm, 1308 before the
-            // TM_CS_DROP_QUEST arm). See docs/packet-specs/1309-auction-register.md §14.6.
+            // reaching it breaks the receive loop. Placed here, in a stretch of the chain no other branch
+            // of the family inserts into, to keep the six lots apart (1300 goes above the switch, 1302
+            // right after the family's response guard, 1304 before the TM_SC_MIX_RESULT block, 1306 after
+            // the summon-card-skill arm, 1308 before the TM_CS_DROP_QUEST arm).
             if (header.ID == (ushort)GamePackets.TM_CS_AUCTION_REGISTER)
             {
                 HandleAuctionRegister(msgBuffer);
@@ -3614,9 +3571,9 @@ public class GameClient : Client
 
             // The three server to client frames of the familier (pet) socle: TM_SC_UNSUMMON_PET (350),
             // TM_SC_ADD_PET_INFO (351) and TM_SC_REMOVE_PET_INFO (352). The 7.3 client only routes them as
-            // incoming frames — it builds none of them (docs/packet-specs/socle-familier-pet.md §6.2) — so an
-            // incoming one is a protocol anomaly, not a request. Logged and dropped like TM_SC_REGION_ACK
-            // above, so that no member of GamePackets reaches the throwing switch below.
+            // incoming frames — it builds none of them — so an incoming one is a protocol anomaly, not a
+            // request. Logged and dropped like TM_SC_REGION_ACK above, so that no member of GamePackets
+            // reaches the throwing switch below.
             if (header.ID is (ushort)GamePackets.TM_SC_UNSUMMON_PET
                 or (ushort)GamePackets.TM_SC_ADD_PET_INFO
                 or (ushort)GamePackets.TM_SC_REMOVE_PET_INFO
@@ -3627,9 +3584,8 @@ public class GameClient : Client
                 continue;
             }
 
-            // TM_SC_TAMING_INFO (310): the taming attempt of a monster — mode, tamer_handle,
-            // target_handle — and a server to client frame the 7.3 client only reads
-            // (docs/packet-specs/socle-apprivoisement-invocation.md §3.1). Logged and dropped like the pet
+            // TM_SC_TAMING_INFO (310): the taming attempt of a monster — mode, tamer_handle, target_handle
+            // — and a server to client frame the 7.3 client only reads. Logged and dropped like the pet
             // frames above, so that no member of GamePackets reaches the throwing switch below.
             if (header.ID == (ushort)GamePackets.TM_SC_TAMING_INFO)
             {
@@ -3694,7 +3650,6 @@ public class GameClient : Client
             // owner's inventory and answered with a TM_SC_WATCH_BOOTH (703); TM_CS_STOP_WATCH_BOOTH (704)
             // just forgets the observation. The 702 handler awaits the database, so it is fired and not
             // awaited here: the receive loop must not wait on it.
-            // See docs/packet-specs/socle-booths-visibilite.md §5.2.
             if (header.ID == (ushort)GamePackets.TM_CS_WATCH_BOOTH)
             {
                 _ = _networkService.BoothWatchService.HandleWatchAsync(this, msgBuffer,
@@ -3708,9 +3663,9 @@ public class GameClient : Client
                 continue;
             }
 
-            // The booth trade (docs/packet-specs/705-buy-from-booth.md): 705 buys from a sell booth and
-            // 706 sells to a buy booth, both awaiting the database, so fired and not awaited; 707 asks the
-            // names of booths and is answered at once with 708.
+            // The booth trade: 705 buys from a sell booth and 706 sells to a buy booth, both awaiting the
+            // database, so fired and not awaited; 707 asks the names of booths and is answered at once
+            // with 708.
             if (header.ID == (ushort)GamePackets.TM_CS_BUY_FROM_BOOTH)
             {
                 _ = _networkService.BoothTradeService.HandleBuyAsync(this, msgBuffer);
@@ -3756,7 +3711,6 @@ public class GameClient : Client
             // read and logged and nothing is answered — no reference holds an answer and the client
             // has no slot for one. It must stay before the throwing switch below: a member of
             // GamePackets that reaches it breaks the receive loop.
-            // See docs/packet-specs/711-check-booth-startable.md §2.2 and §5.2.
             if (header.ID == (ushort)GamePackets.TM_CS_CHECK_BOOTH_STARTABLE)
             {
                 HandleCheckBoothStartable(msgBuffer);
@@ -3801,12 +3755,12 @@ public class GameClient : Client
             // Header-only client packet with no known payload and no response in either reference
             // implementation. It must still be consumed here, because an id defined in GamePackets
             // that reaches the final switch below throws "Unknown Packet Type" inside the receive
-            // loop. See docs/packet-specs/223-swap-equip.md.
+            // loop.
             if (header.ID == (ushort)GamePackets.TM_CS_SWAP_EQUIP)
             {
                 _logger.Debug("TM_CS_SWAP_EQUIP ({id}) Length: {length} received from {clientTag}",
                     header.ID, header.Length, ClientTag);
-                // onSwapEquip: the main and spare weapon sets change places (docs/packet-specs/223-swap-equip.md).
+                // onSwapEquip: the main and spare weapon sets change places.
                 _ = _networkService.EquipmentService?.SwapAsync(this);
                 continue;
             }
@@ -3814,9 +3768,8 @@ public class GameClient : Client
             // TM_CS_SET_PET_NAME (354), the pet (familier) rename request: the 7.3 client sends it from its name
             // box (SFrame.exe 0x48e170) with the handle the server itself put in TM_SC_SHOW_SET_PET_NAME (353)
             // and the typed name. PetSummonService renames the pet out when that handle is the one a 353
-            // offered; nothing is answered — no reference holds a result frame for a pet rename, and a
-            // refused name simply reopens the box. See docs/packet-specs/354-set-pet-name.md and
-            // socle-familier-pet.md §17.
+            // offered; nothing is answered — no reference holds a result frame for a pet rename, and a refused
+            // name simply reopens the box.
             if (header.ID == (ushort)GamePackets.TM_CS_SET_PET_NAME)
             {
                 if (GameSummonPackets.TryReadSetPetName(msgBuffer, out var petHandle, out var petName))
@@ -3840,9 +3793,8 @@ public class GameClient : Client
                 continue;
             }
 
-            // TM_CS_SET_PET_FILTER (355), the pet pickup filter of the client's options (PET_PICKUP_FILTER).
-            // The value is kept and logged, never applied: its meaning is not established (socle-familier-pet.md
-            // §11.4, §17).
+            // TM_CS_SET_PET_FILTER (355), the pet pickup filter of the client's options (PET_PICKUP_FILTER). The
+            // value is kept and logged, never applied: its meaning is not established.
             if (header.ID == (ushort)GamePackets.TM_CS_SET_PET_FILTER)
             {
                 if (GamePetPackets.TryReadSetPetFilter(msgBuffer, out var filterHandle, out var filter))
@@ -3858,12 +3810,11 @@ public class GameClient : Client
                 continue;
             }
 
-            // Client anti-cheat datagram (54). Decision of 2026-12-15 (docs/reste-a-faire.md §5): ignored on purpose —
-            // read, bounded, logged at Debug, never answered, never sanctioned, never a disconnect. The 7.3 client has no
-            // anti-cheat module to answer a challenge, and no use for the frame was found. Reopen only with a new
-            // decision. It is deliberately kept out of the TM_CS_UPDATE/TM_CS_MONSTER_RECOGNIZE/TM_CS_QUERY group above,
-            // a disposition settled for another reason ("valid, no reply expected").
-            // See docs/packet-specs/socle-anti-triche.md.
+            // Client anti-cheat datagram (54). Decision of 2026-12-15: ignored on purpose — read, bounded, logged at
+            // Debug, never answered, never sanctioned, never a disconnect. The 7.3 client has no anti-cheat module to
+            // answer a challenge, and no use for the frame was found. Reopen only with a new decision. It is deliberately
+            // kept out of the TM_CS_UPDATE/TM_CS_MONSTER_RECOGNIZE/TM_CS_QUERY group above, a disposition settled for
+            // another reason.
             if (header.ID == (ushort)GamePackets.TM_CS_ANTI_HACK)
             {
                 GameAntiHackPackets.TryReadAntiHack(msgBuffer, out var declaredAntiHackLength);
@@ -3876,21 +3827,19 @@ public class GameClient : Client
 
             // TM_CS_AUCTION_CANCEL (1310): the withdrawal request of the auction house, read and logged
             // only. It must stay before the throwing switch below, like every member of GamePackets the
-            // client can send: reaching it breaks the receive loop.
-            // Placed here, between the anti-hack arm and the illegal-user arm, in a stretch no other open
-            // branch of the family inserts into — each of the six siblings of 1310 chose another arm — so
-            // the seven lots merge without touching one another. See
-            // docs/packet-specs/1310-auction-cancel.md §14.6.
+            // client can send: reaching it breaks the receive loop. Placed here, between the anti-hack
+            // arm and the illegal-user arm, in a stretch no other open branch of the family inserts into
+            // — each of the six siblings of 1310 chose another arm — so the seven lots merge without
+            // touching one another.
             if (header.ID == (ushort)GamePackets.TM_CS_AUCTION_CANCEL)
             {
                 HandleAuctionCancel(msgBuffer);
                 continue;
             }
 
-            // TM_CS_CHECK_ILLEGAL_USER (57) is declared so that the frame is read instead of being dropped as
-            // an undefined id. It must stay before the throwing switch below: a member of GamePackets that
-            // reaches it breaks the receive loop.
-            // Decision of 2026-12-15 (docs/reste-a-faire.md §5): ignored on purpose — read, bounded, logged at Debug,
+            // TM_CS_CHECK_ILLEGAL_USER (57) is declared so that the frame is read instead of being dropped as an
+            // undefined id. It must stay before the throwing switch below: a member of GamePackets that reaches it
+            // breaks the receive loop. Decision of 2026-12-15: ignored on purpose — read, bounded, logged at Debug,
             // never answered, never sanctioned, never a disconnect; no use for the frame was found.
             if (header.ID == (ushort)GamePackets.TM_CS_CHECK_ILLEGAL_USER)
             {
@@ -3898,27 +3847,25 @@ public class GameClient : Client
                 continue;
             }
 
-            // TM_CS_XTRAP_CHECK (59) is declared so that the frame is read and bounded instead of being
-            // dropped as an undefined id. It must stay before the throwing switch below: a member of
-            // GamePackets that reaches it breaks the receive loop. The arm answers nothing.
-            // Decision of 2026-12-15 (docs/reste-a-faire.md §5): ignored on purpose — read, bounded, logged at Debug,
-            // never answered, never sanctioned, never a disconnect; no use for the frame was found.
+            // TM_CS_XTRAP_CHECK (59) is declared so that the frame is read and bounded instead of being dropped as an
+            // undefined id. It must stay before the throwing switch below: a member of GamePackets that reaches it
+            // breaks the receive loop. The arm answers nothing. Decision of 2026-12-15: ignored on purpose — read,
+            // bounded, logged at Debug, never answered, never sanctioned, never a disconnect; no use for the frame
+            // was found.
             if (header.ID == (ushort)GamePackets.TM_CS_XTRAP_CHECK)
             {
                 HandleXtrapCheck(msgBuffer);
                 continue;
             }
 
-            // The creature farm (ferme de créatures) socle: TM_CS_REQUEST_FARM_INFO (6000),
-            // TM_CS_FOSTER_CREATURE (6002), TM_CS_RETRIEVE_CREATURE (6004), TM_CS_NURSE_CREATURE (6006) and
-            // TM_CS_REQUEST_FARM_MARKET (6008). The five frames are read and bounded; 6000 is answered with a
-            // TM_SC_FARM_INFO (6001) filled from the farm's storage, a well formed 6002 with a TM_SC_RESULT_FOSTER
-            // (6003, 1 accepted / 0 refused, 6002-foster-creature.md §5.6), 6004 with the result of its retrieval
-            // (TM_SC_RESULT_RETRIEVE, 6005: 1 = card taken back, 0 = refused) and 6006 with a TM_SC_RESULT_NURSE
-            // (6007: 0 failed, 1 no reward, 2 rewarded). The arms must stay before the throwing switch below — a
-            // member of GamePackets that reaches it breaks the receive loop. See
-            // docs/packet-specs/socle-ferme-creatures-officielle.md §5.6, 6004-retrieve-creature.md §5.6 and
-            // 6006-nurse-creature.md §5.1.
+            // The creature farm (ferme de créatures) socle: TM_CS_REQUEST_FARM_INFO (6000), TM_CS_FOSTER_CREATURE
+            // (6002), TM_CS_RETRIEVE_CREATURE (6004), TM_CS_NURSE_CREATURE (6006) and TM_CS_REQUEST_FARM_MARKET
+            // (6008). The five frames are read and bounded; 6000 is answered with a TM_SC_FARM_INFO (6001) filled
+            // from the farm's storage, a well formed 6002 with a TM_SC_RESULT_FOSTER (6003, 1 accepted / 0
+            // refused), 6004 with the result of its retrieval (TM_SC_RESULT_RETRIEVE, 6005: 1 = card taken back, 0
+            // = refused) and 6006 with a TM_SC_RESULT_NURSE (6007: 0 failed, 1 no reward, 2 rewarded). The arms
+            // must stay before the throwing switch below — a member of GamePackets that reaches it breaks the
+            // receive loop.
             if (header.ID == (ushort)GamePackets.TM_CS_REQUEST_FARM_INFO)
             {
                 _ = HandleRequestFarmInfoAsync(msgBuffer);
@@ -3951,8 +3898,7 @@ public class GameClient : Client
 
             // TM_SC_FARM_INFO (6001) is a server to client packet: the 7.3 client routes it on entry and builds
             // none. An incoming one is a protocol anomaly, not a request, so it is logged and dropped instead of
-            // reaching the "Unknown Packet Type" throw below. See
-            // docs/packet-specs/socle-ferme-creatures.md §5.3.
+            // reaching the "Unknown Packet Type" throw below.
             if (header.ID == (ushort)GamePackets.TM_SC_FARM_INFO)
             {
                 _logger.Warning("Server to client packet TM_SC_FARM_INFO ({id}) received from {clientTag}",
@@ -3961,8 +3907,8 @@ public class GameClient : Client
             }
 
             // TM_SC_RESULT_FOSTER (6003) is the answer to a deposition: a server to client packet, declared
-            // because this lot emits it (docs/packet-specs/6002-foster-creature.md §3.3, §5.6). The 7.3 client
-            // builds none, so an incoming one is a protocol anomaly — logged and dropped, like 6001 just above.
+            // because this lot emits it. The 7.3 client builds none, so an incoming one is a protocol anomaly —
+            // logged and dropped, like 6001 just above.
             if (header.ID == (ushort)GamePackets.TM_SC_RESULT_FOSTER)
             {
                 _logger.Warning("Server to client packet TM_SC_RESULT_FOSTER ({id}) received from {clientTag}",
@@ -3972,7 +3918,6 @@ public class GameClient : Client
 
             // TM_SC_RESULT_NURSE (6007) is a server to client packet of the same family: the 7.3 client routes
             // it (0x672280) and builds none. Same treatment, same reason.
-            // See docs/packet-specs/6006-nurse-creature.md §3.3.
             if (header.ID == (ushort)GamePackets.TM_SC_RESULT_NURSE)
             {
                 _logger.Warning("Server to client packet TM_SC_RESULT_NURSE ({id}) received from {clientTag}",
@@ -3982,8 +3927,7 @@ public class GameClient : Client
 
             // TM_CS_AUCTION_SEARCH (1300) is the auction house search request, 51 bytes. It must stay
             // before the throwing switch below: an id declared in GamePackets with no arm reaches
-            // "Unknown Packet Type" and kills the receive loop. See
-            // docs/packet-specs/1300-auction-search.md §5.2.
+            // "Unknown Packet Type" and kills the receive loop.
             if (header.ID == (ushort)GamePackets.TM_CS_AUCTION_SEARCH)
             {
                 HandleAuctionSearch(msgBuffer);
@@ -3996,7 +3940,6 @@ public class GameClient : Client
             // before the throwing switch rather than next to the other HuntaHolic arms so that its insertion
             // point stays out of the zone the sibling branches of the family already claim. It must stay before
             // the switch below: a member of GamePackets that reaches it breaks the receive loop.
-            // See docs/packet-specs/4005-huntaholic-leave-instance.md.
             if (header.ID == (ushort)GamePackets.TM_CS_HUNTAHOLIC_LEAVE_INSTANCE)
             {
                 HandleHuntaholicLeaveInstance(msgBuffer);
@@ -4028,7 +3971,6 @@ public class GameClient : Client
             // exactly like the /pk command. It must stay before the throwing switch below: a member of
             // GamePackets that reaches it breaks the receive loop. Its twin TM_CS_TURN_OFF_PK_MODE (801) is
             // declared by its own branch; an undeclared id is logged and dropped, so nothing breaks meanwhile.
-            // See docs/packet-specs/800-turn-on-pk-mode.md.
             if (header.ID == (ushort)GamePackets.TM_CS_TURN_ON_PK_MODE)
             {
                 HandleTurnOnPkMode(msgBuffer);
@@ -4041,7 +3983,6 @@ public class GameClient : Client
             // member of GamePackets that reaches it breaks the receive loop. 801 is the twin that belongs to
             // this branch; 800 is declared by its own branch, and an undeclared id is logged and dropped, so
             // nothing breaks meanwhile.
-            // See docs/packet-specs/801-turn-off-pk-mode.md.
             if (header.ID == (ushort)GamePackets.TM_CS_TURN_OFF_PK_MODE)
             {
                 HandleTurnOffPkMode(msgBuffer);

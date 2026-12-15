@@ -10,9 +10,9 @@ using NUnit.Framework;
 namespace Tests.Game;
 
 /// <summary>
-/// The pure rules of a booth trade (docs/packet-specs/705-buy-from-booth.md §5): a reservation takes the
-/// units off the booth and prices them, a release gives them back, gold moves under the session's lock,
-/// and the booth type reaches the status mask.
+/// The pure rules of a booth trade: a reservation takes the units off the booth and prices them, a
+/// release gives them back, gold moves under the session's lock, and the booth type reaches the status
+/// mask.
 /// </summary>
 [TestFixture]
 public class BoothTradeRulesTests

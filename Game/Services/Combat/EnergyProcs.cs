@@ -8,12 +8,11 @@ using Navislamia.Game.Network.Clients;
 namespace Navislamia.Game.Services.Combat;
 
 /// <summary>
-/// The energy passives (docs/packet-specs/socle-etats-periodiques-energie.md): <c>EF_ADD_ENERGY_ON_ATTACK</c> (32262)
-/// and <c>EF_ADD_ENERGY_ON_BEING_ATTACKED</c> (32263), registered by <c>CalculateStat.cpp</c> as an
-/// <c>_ATTACK_TAG</c> carrying a <c>StructEnergyProc</c> and fired by <c>StructCreature::OnAttack</c> on a hit that
-/// landed. The tag's fields are the skill's vars: ratio <c>var6 + var7 × level</c>, energy <c>var0 + var1 × level</c>,
-/// weapon classes <c>var8..var11</c> (99 = any), HP bounds <c>var14..var17</c>, attack type mask <c>var12</c> and
-/// element <c>var18</c> (99 = any).
+/// The energy passives: <c>EF_ADD_ENERGY_ON_ATTACK</c> (32262) and <c>EF_ADD_ENERGY_ON_BEING_ATTACKED</c> (32263),
+/// registered by <c>CalculateStat.cpp</c> as an <c>_ATTACK_TAG</c> carrying a <c>StructEnergyProc</c> and fired by
+/// <c>StructCreature::OnAttack</c> on a hit that landed. The tag's fields are the skill's vars: ratio <c>var6 + var7 ×
+/// level</c>, energy <c>var0 + var1 × level</c>, weapon classes <c>var8..var11</c> (99 = any), HP bounds
+/// <c>var14..var17</c>, attack type mask <c>var12</c> and element <c>var18</c> (99 = any).
 /// </summary>
 public sealed class EnergyProcs
 {

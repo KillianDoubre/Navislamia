@@ -24,7 +24,7 @@ public interface IReturnPointService
 /// <summary>
 /// Keeps the return point of a session (<see cref="ConnectionInfo.RespawnX"/>/<see cref="ConnectionInfo.RespawnY"/>,
 /// where <c>TM_CS_RESURRECTION</c> type 0 brings the character back) and writes it to the character's flags the
-/// moment it changes. See docs/packet-specs/socle-point-de-retour.md.
+/// moment it changes.
 /// </summary>
 public class ReturnPointService : IReturnPointService
 {

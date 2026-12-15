@@ -60,22 +60,21 @@ public enum SkillCastKind
 
     /// <summary>
     /// <c>EF_RESURRECTION</c> (504) and <c>EF_RESURRECTION_WITH_RECOVER</c> (30501) on a character
-    /// (<c>tf_avatar</c>): a dead player in sight comes back where they fell
-    /// (docs/packet-specs/socle-mort-joueur.md §3).
+    /// (<c>tf_avatar</c>): a dead player in sight comes back where they fell.
     /// </summary>
     Resurrection,
 
     /// <summary>
     /// The instance game spells 64818 (<c>SKILL_WARP_TO_HUNTAHOLIC_LOBBY</c>) and 64827 (<c>SKILL_INSTANCE_GAME_EXIT</c>),
     /// effect 604: never learned, cast by the server on 4250/4251 (<c>CastSkill</c> in <c>onInstanceGameEnter</c>),
-    /// carried out by HuntaHolic when they fire (docs/packet-specs/socle-huntaholic.md §6).
+    /// carried out by HuntaHolic when they fire.
     /// </summary>
     InstanceGame,
 
     /// <summary>
     /// <c>EF_REGION_HEAL_BY_FIELD_PROP</c> (9502) and <c>EF_AREA_EFFECT_HEAL_BY_FIELD_PROP</c> (9503): cast at a HuntaHolic
     /// healing prop, never learned; the prop is used up, then heals around it at once (9502) or leaves a healing area
-    /// (9503). docs/packet-specs/socle-huntaholic.md §8.
+    /// (9503).
     /// </summary>
     PropHeal,
     Energy

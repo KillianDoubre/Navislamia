@@ -22,9 +22,9 @@ public interface IMonsterSkillService
 }
 
 /// <summary>
-/// Monster skills (docs/packet-specs/socle-competences-monstres.md): the official pick of
-/// <see cref="MonsterSkillRules.Pick"/>, then the same <c>TS_SC_SKILL</c> sequence a player cast sends —
-/// <c>ST_Casting</c>, <c>ST_Fire</c> with the hit, <c>ST_Complete</c> — with the monster as caster.
+/// Monster skills: the official pick of <see cref="MonsterSkillRules.Pick"/>, then the same
+/// <c>TS_SC_SKILL</c> sequence a player cast sends — <c>ST_Casting</c>, <c>ST_Fire</c> with the hit,
+/// <c>ST_Complete</c> — with the monster as caster.
 /// </summary>
 /// <remarks>
 /// A damage skill rolls through <see cref="ICombatService.RollMonsterHit(long, GameClient, float, DamageKind, int, int)"/>,

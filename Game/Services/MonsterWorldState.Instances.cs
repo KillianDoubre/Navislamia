@@ -5,10 +5,10 @@ using Navislamia.Configuration.Options;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// Monsters a game instance owns (the HuntaHolic hunt, socle-huntaholic.md §5): spawned on the instance's layer at a
-/// position its caller drew, kept in the same sparse script-spawn table as Lua reinforcements, and removed by the
-/// instance when the hunt ends (<c>clearMonsters</c>). A dead one is removed by the ordinary respawn sweep, which
-/// never brings a script spawn back: the instance schedules its own respawn.
+/// Monsters a game instance owns (the HuntaHolic hunt): spawned on the instance's layer at a position its caller
+/// drew, kept in the same sparse script-spawn table as Lua reinforcements, and removed by the instance when the hunt
+/// ends (<c>clearMonsters</c>). A dead one is removed by the ordinary respawn sweep, which never brings a script
+/// spawn back: the instance schedules its own respawn.
 /// </summary>
 public partial class MonsterWorldState
 {

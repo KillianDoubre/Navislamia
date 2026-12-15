@@ -282,7 +282,7 @@ public sealed class NpcScriptService : INpcScriptService
                     lock (info.BuffLock) return DynValue.NewBoolean(info.ActiveBuffs.Any(b => b.StateId == HiddenVillagePassState
                         && (b.EndTick == uint.MaxValue || unchecked((int)(b.EndTick - ServerClock.Now)) > 0)));
                 });
-                // The guild dungeon shortcut of the teleporters is not served (CLAUDE.md, Point de retour): no owned dungeon.
+                // The guild dungeon shortcut of the teleporters is not served (Point de retour): no owned dungeon.
                 Bind("get_own_dungeon_id", _ => Numeric(0));
                 Bind("get_siege_dungeon_id", _ => Numeric(0));
                 // SCRIPT_ShowAuctionWindow: an empty TS_SC_DIALOG of TYPE_AUCTION_WINDOW (4) opens the auction house.

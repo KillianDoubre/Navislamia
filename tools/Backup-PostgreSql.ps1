@@ -1,6 +1,6 @@
-# PostgreSQL operations requested in CkEncmJM; see exploitation-postgresql.md.
-# No game rule is defined here. Official data loaders use Arcadia/Telecaster,
-# e.g. Game/Community/PartyLoader.cpp:264-276; credentials stay out of arguments/logs.
+# PostgreSQL operations requested in CkEncmJM; No game rule is defined here. Official data loaders
+# use Arcadia/Telecaster, e.g. Game/Community/PartyLoader.cpp:264-276; credentials stay out of
+# arguments/logs.
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Low')]
 param(
     [string]$ConfigPath = (Join-Path $PSScriptRoot '../DevConsole/appsettings.json'),

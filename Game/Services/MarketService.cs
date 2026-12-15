@@ -15,7 +15,6 @@ namespace Navislamia.Game.Services;
 /// The window this opens is remembered by the caller, not here: <c>TM_CS_BUY_ITEM</c> (251) carries no
 /// market name, so who opened which market has to outlive this call. <see cref="Open"/> therefore only
 /// reports whether the window was opened, and <c>NpcDialogService</c> writes it to the session.
-/// See docs/packet-specs/251-buy-item.md §5.3.
 /// </para>
 /// </summary>
 public class MarketService : IMarketService

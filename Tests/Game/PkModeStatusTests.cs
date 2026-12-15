@@ -8,10 +8,9 @@ using Navislamia.Game.Network.Packets.Game;
 namespace Tests.Game;
 
 /// <summary>
-/// Sublot A of the PK socle (docs/packet-specs/socle-mode-pk.md §8): the actor status mask and the
-/// PK bit it carries. The two frames that publish the mask are pinned here: TM_SC_STATUS_CHANGE (500)
-/// is 15 bytes with handle @7 and status @11, and the player variant of TM_SC_ENTER (3) is 118 bytes
-/// with status @26.
+/// Sublot A of the PK socle: the actor status mask and the PK bit it carries. The two frames that
+/// publish the mask are pinned here: TM_SC_STATUS_CHANGE (500) is 15 bytes with handle @7 and status
+/// @11, and the player variant of TM_SC_ENTER (3) is 118 bytes with status @26.
 /// </summary>
 [TestFixture]
 public class PkModeStatusTests
@@ -28,7 +27,7 @@ public class PkModeStatusTests
         CreatureStatus.PlayerPkOn.Should().Be(0x800u);
 
         // 1 << 8 is "dead" for a monster and "sit down" for a player: a player mask must never
-        // carry it (docs/packet-specs/socle-mode-pk.md §5.2).
+        // carry it.
         CreatureStatus.MonsterDead.Should().Be(1u << 8);
         CreatureStatus.PlayerSitdown.Should().Be(CreatureStatus.MonsterDead);
         (CreatureStatus.PlayerPkOn & CreatureStatus.MonsterDead).Should().Be(0);

@@ -9,15 +9,14 @@ using Navislamia.Game.Network.Packets.Game;
 namespace Tests.Game;
 
 /// <summary>
-/// TM_CS_AUCTION_CANCEL (1310), the "withdraw this announcement" request of the auction house: 11 bytes,
-/// the repository's 7-byte header plus a single <c>auction_uid</c> at offset 7 — the exact shape of 1308 but
-/// for the identifier, which is precisely why a wrong offset or a confused twin would take an announcement
-/// off the market instead of buying it, or the other way round.
-/// The 7.3 client builds and sends it (SFrame.exe construction routine 0x48DFC0, whose single caller is the
-/// stub 0x49E3BB, reached by the internal key 1161 = 0x489) and never receives it: no dedicated
-/// TS_SC_AUCTION_* frame exists past 1305, and the emitting window SUIAuctionRegisterWnd consumes no result
-/// for 0x51E — it re-asks its own selling list (1302) instead.
-/// See docs/packet-specs/1310-auction-cancel.md.
+/// TM_CS_AUCTION_CANCEL (1310), the "withdraw this announcement" request of the auction house: 11 bytes, the
+/// repository's 7-byte header plus a single <c>auction_uid</c> at offset 7 — the exact shape of 1308 but for
+/// the identifier, which is precisely why a wrong offset or a confused twin would take an announcement off
+/// the market instead of buying it, or the other way round. The 7.3 client builds and sends it (SFrame.exe
+/// construction routine 0x48DFC0, whose single caller is the stub 0x49E3BB, reached by the internal key 1161
+/// = 0x489) and never receives it: no dedicated TS_SC_AUCTION_* frame exists past 1305, and the emitting
+/// window SUIAuctionRegisterWnd consumes no result for 0x51E — it re-asks its own selling list (1302)
+/// instead.
 /// </summary>
 [TestFixture]
 public class AuctionCancelPacketsTests
@@ -76,9 +75,9 @@ public class AuctionCancelPacketsTests
             "an id absent from GamePackets is dropped as \"Undefined packet ID\" before any dispatch, " +
             "and one present without a dispatch arm reaches the throwing switch");
 
-        // The dated trap of the sheet (§4.1): rzu gives TS_CS_AUCTION_CANCEL the id 2310 from EPIC_9_6_3 on.
-        // In 7.3 the withdrawal is 1310 — the client owns a single construction site for 0x51E — and the
-        // later value must not be declared here: 2310 would be a second member for one act.
+        // A dated trap: rzu gives TS_CS_AUCTION_CANCEL the id 2310 from EPIC_9_6_3 on. In 7.3
+        // the withdrawal is 1310 — the client owns a single construction site for 0x51E — and the later
+        // value must not be declared here: 2310 would be a second member for one act.
         Enum.IsDefined(typeof(GamePackets), (ushort)2310).Should().BeFalse(
             "2310 is the EPIC_9_6_3 remap of 1310 and belongs to no 7.3 frame");
         ((ushort)GamePackets.TM_CS_AUCTION_CANCEL).Should().NotBe(2310);
@@ -104,7 +103,7 @@ public class AuctionCancelPacketsTests
         GameAuctionPackets.AuctionCancelRequestAuctionUidOffset.Should().Be(AuctionUidOffset);
 
         // The header is the repository's own seven bytes and auction_uid the last four: no padding, no
-        // second field, and the uid ends exactly at the end of the frame (spec §3.1).
+        // second field, and the uid ends exactly at the end of the frame.
         GameAuctionPackets.AuctionCancelRequestAuctionUidOffset.Should().Be(7);
         (GameAuctionPackets.AuctionCancelRequestSize
             - GameAuctionPackets.AuctionCancelRequestAuctionUidOffset).Should().Be(4);
@@ -124,15 +123,15 @@ public class AuctionCancelPacketsTests
         BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(LengthOffset, 4)).Should()
             .NotBe(RequestLength, "the field is little endian on the wire");
 
-        // Id, two bytes at [4, 5]: 1310 is 0x51E, low byte first. The sheet's own watchdog: 0x51E appears
+        // Id, two bytes at [4, 5]: 1310 is 0x51E, low byte first. A watchdog: 0x51E appears
         // exactly once as a code immediate in SFrame.exe (0x48DFD6), the other occurrences being division
         // constants.
         BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(IdOffset, 2)).Should().Be(1310);
         frame[IdOffset].Should().Be(0x1E, "Id 1310 is 0x51E, low byte first");
         frame[IdOffset + 1].Should().Be(0x05);
 
-        // Checksum, one byte at [6]: the sum of the first six header bytes, 0x0B + 0x1E + 0x05 = 0x2E. The
-        // sheet measures this constant (46) for the frame, the uid being outside the sum.
+        // Checksum, one byte at [6]: the sum of the first six header bytes, 0x0B + 0x1E + 0x05 = 0x2E. This
+        // constant (46) is measured for the frame, the uid being outside the sum.
         frame[ChecksumOffset].Should().Be(Checksum(frame));
         frame[ChecksumOffset].Should().Be(0x2E, "0x0B + 0x1E + 0x05 = 46");
 
@@ -152,8 +151,8 @@ public class AuctionCancelPacketsTests
     public void Request_CarriesTheUidInThirtyTwoBits()
     {
         // 3 000 000 000 does not fit in an int32: read through a signed field, or cut to two bytes, the uid
-        // would come back as something else. The sheet measures one dword moved at frame+7 by the client
-        // (spec §3.1), so the whole 32-bit field is the identifier.
+        // would come back as something else. Measured in the client: one dword moved at frame+7 by the client,
+        // so the whole 32-bit field is the identifier.
         const uint auctionUid = 3_000_000_000u;
         var frame = ClientCancelFrame(auctionUid);
 
@@ -182,9 +181,9 @@ public class AuctionCancelPacketsTests
     [Test]
     public void TryReadAuctionCancel_ReadsTheUidUnsigned()
     {
-        // This is the one frame of the family where rzu and NGemity both declare uint32_t (spec §4.3), so
-        // the reader is unsigned where the 1308 twin reads a uint32 over an int32_t declaration. 0xFFFFFFFF
-        // must come back as uint.MaxValue and never as -1 widened.
+        // This is the one frame of the family where rzu and NGemity both declare uint32_t, so the reader is
+        // unsigned where the 1308 twin reads a uint32 over an int32_t declaration. 0xFFFFFFFF must come
+        // back as uint.MaxValue and never as -1 widened.
         GameAuctionPackets.TryReadAuctionCancel(ClientCancelFrame(auctionUid: uint.MaxValue),
             out var auctionUid).Should().BeTrue();
 
@@ -221,12 +220,11 @@ public class AuctionCancelPacketsTests
     [Test]
     public void CancelRequest_ExecutesNothingAndAnswersNothing()
     {
-        // The sheet is explicit: the withdrawal is neither executed nor answered in this lot. No auction
+        // By design: the withdrawal is neither executed nor answered in this lot. No auction
         // service or repository exists, TM_CS_AUCTION_REGISTER (1309) is not declared so nothing has ever
         // been put up for auction, and the fate of the item and of the tax is a game rule Killian has not
-        // settled (spec §5.4, §5.5, §7 question 4). The client expects no dedicated answer either: its
-        // window consumes no result for 0x51E and re-asks its selling list (1302) instead (spec §3.4,
-        // §5.3).
+        // settled. The client expects no dedicated answer either: its window consumes no result for 0x51E
+        // and re-asks its selling list (1302) instead.
         var connection = new StorageTestHarness.FrameConnection(ClientCancelFrame(auctionUid: 77));
         var client = StorageTestHarness.NewGameClient(connection);
 
@@ -244,7 +242,7 @@ public class AuctionCancelPacketsTests
         // 10 bytes is a frame no client can build. The refusal is a TS_SC_RESULT carrying the request id —
         // never a TM_SC_AUCTION_* error frame, which exists in no reference and in no client — and it is
         // the family's own InvalidArgument, the code the sibling lots use for a request the client could
-        // not have sent (spec §5.2, §5.3).
+        // not have sent.
         var frame = new byte[RequestLength - 1];
         Array.Copy(ClientCancelFrame(), frame, frame.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(0, 4), (uint)frame.Length);

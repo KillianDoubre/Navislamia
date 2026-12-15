@@ -600,9 +600,9 @@ public partial class MonsterWorldState
     }
 
     /// <summary>
-    /// Walks the monster toward (destX, destY) around the obstacles (docs/packet-specs/
-    /// socle-deplacement-monstres.md): straight when the line is free, along a found path otherwise, and
-    /// not at all — null — when no path is found, so it never walks through a wall.
+    /// Walks the monster toward (destX, destY) around the obstacles: straight when the line is free,
+    /// along a found path otherwise, and not at all — null — when no path is found, so it never walks
+    /// through a wall.
     /// </summary>
     public MoveOrder? BeginWalk(long instanceId, float destX, float destY, byte speed)
     {

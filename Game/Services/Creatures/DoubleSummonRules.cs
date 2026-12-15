@@ -4,10 +4,10 @@ using System.Collections.Generic;
 namespace Navislamia.Game.Services.Creatures;
 
 /// <summary>
-/// The double summon of the official server (docs/packet-specs/socle-duree-invocations.md): a second creature called
-/// while one is out stays <c>m_nDoubleSummonTime</c> ticks, announced by <c>TS_SC_UNSUMMON_NOTICE</c> (306), then goes
-/// back. Ported from <c>StructPlayer::Summon</c>, <c>SetMainAndSubSummon</c>, <c>OnUpdate</c> and the stat passes that
-/// build <c>m_nDoubleSummonTime</c>, identical in the 2012-11 <c>CaptainHerlockServer.exe</c> and the 2015 source.
+/// The double summon of the official server: a second creature called while one is out stays
+/// <c>m_nDoubleSummonTime</c> ticks, announced by <c>TS_SC_UNSUMMON_NOTICE</c> (306), then goes back. Ported from
+/// <c>StructPlayer::Summon</c>, <c>SetMainAndSubSummon</c>, <c>OnUpdate</c> and the stat passes that build
+/// <c>m_nDoubleSummonTime</c>, identical in the 2012-11 <c>CaptainHerlockServer.exe</c> and the 2015 source.
 /// </summary>
 public static class DoubleSummonRules
 {

@@ -24,9 +24,8 @@ public sealed record GuildDialogResult(NpcScriptPage Page, int QuestInfo = 0, (f
 /// The guild officers' and the dungeon siege managers' dialogues, run from the official Epic 7 Lua
 /// (<c>NPC_CreateGuild.lua</c>, <c>NPC_QuestClient.lua</c>, exported by <c>tools/export_guild_dialogs.py</c>) with the engine
 /// functions they call ported from the official C++ (<c>ScriptGuild.cpp</c>, <c>ScriptPlayer.cpp</c>). The script runs under
-/// the guild gate then the character gate — the order of every other guild operation — with one transaction, so a
-/// creation, a tax draw or an abandon commits with the page it produces, or not at all.
-/// docs/packet-specs/socle-dialogues-guilde-siege.md.
+/// the guild gate then the character gate — the order of every other guild operation — with one transaction, so a creation, a
+/// tax draw or an abandon commits with the page it produces, or not at all.
 /// </summary>
 public sealed partial class GuildService
 {

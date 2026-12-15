@@ -9,9 +9,8 @@ namespace Tests.DataAccess;
 
 /// <summary>
 /// The ownership predicate of the commercial storage, read on the SQL the provider really produces. This
-/// is the security-relevant part of the family (docs/packet-specs/socle-stockage-commercial-conteneur.md
-/// §5.2): a uid must never resolve outside the account of the reader and the character it is aimed at, and
-/// the comparison must stay on the 64 bits of the identity key.
+/// is the security-relevant part of the family: a uid must never resolve outside the account of the reader
+/// and the character it is aimed at, and the comparison must stay on the 64 bits of the identity key.
 /// <para>
 /// No database is opened — the model is built and the query is translated offline
 /// (<c>ToQueryString</c>) — which is the only way to see this code exercised in a container without a

@@ -74,8 +74,8 @@ public class ReceiveGuardTests
 
     // TM_CS_HUNTAHOLIC_LEAVE_LOBBY (4008): the Epic 7.3 client neither builds this frame nor routes it inbound,
     // but the official server handles it (onHuntaholicLeaveLobby), so since the HuntaHolic lobby exists it is
-    // declared with its own arm (socle-huntaholic.md §3). The contract that stays is the one this file guards:
-    // the frame never throws out of the receive loop. See docs/packet-specs/4008-huntaholic-leave-lobby.md.
+    // declared with its own arm. The contract that stays is the one this file guards: the frame never throws
+    // out of the receive loop.
     private const ushort HuntaHolicLeaveLobby = 4008;
 
     /// <summary>

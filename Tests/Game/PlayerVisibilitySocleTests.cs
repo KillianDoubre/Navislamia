@@ -15,8 +15,8 @@ namespace Tests.Game;
 
 /// <summary>
 /// The two sides of the player visibility socle: reciprocity — the window is symmetric, each
-/// synchronisation puts both views back in step — and the five triggers of
-/// docs/packet-specs/socle-visibilite-joueurs.md §5.3, reached through the receive loop the client
+/// synchronisation puts both views back in step — and the five triggers,
+/// reached through the receive loop the client
 /// really drives.
 /// </summary>
 [TestFixture]
@@ -169,8 +169,7 @@ public class PlayerVisibilitySocleTests
         visibility.EnterWorld(c);
 
         // The handle of a player is character.Id for every observer — never a per-client handle like
-        // the ones WorldObjectStreamer allocates: TS_SC_MOVE and TS_SC_LEAVE carry a single handle
-        // (docs/packet-specs/socle-visibilite-joueurs.md §9.2).
+        // the ones WorldObjectStreamer allocates: TS_SC_MOVE and TS_SC_LEAVE carry a single handle.
         SentOf(a).Select(EnterFrameOf).Should().Equal(HandleB, handleC);
         SentOf(b).Select(EnterFrameOf).Should().Equal(HandleA, handleC);
         SentOf(c).Select(EnterFrameOf).Should().BeEquivalentTo(new[] { HandleA, HandleB });

@@ -13,7 +13,7 @@ namespace Tests.Game;
 
 /// <summary>
 /// The Hidden Village teleporters, the towns' teleporters to it, the Flea Market and the auctioneers run their
-/// official Lua (docs/packet-specs/socle-pnj-pays-periodes.md): before, their contact had no page and nothing opened.
+/// official Lua: before, their contact had no page and nothing opened.
 /// </summary>
 public partial class NpcScriptTests
 {

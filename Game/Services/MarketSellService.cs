@@ -15,14 +15,13 @@ namespace Navislamia.Game.Services;
 /// their price. Reference chain: <c>WorldSession::onSellItem</c>
 /// (<c>Chihiro/src/Network/GameNetwork/WorldSession.cpp:1021-1072</c>) resolves the item, prices it, erases
 /// it (<c>Player::EraseItem</c> <c>:1308</c> then <c>Inventory::Erase</c> <c>Inventory.cpp:89</c>), pays it
-/// and answers twice. See <c>docs/packet-specs/252-sell-item.md</c> §5.2.
+/// and answers twice.
 /// <para>
 /// The merchant handle of the <c>TM_SC_NPC_TRADE_INFO</c> (240) echo is the handle of the NPC dialog the
-/// window was opened from: the reference reads it back through <c>GetLastContactLong("npc")</c>
-/// (<c>:1070</c>), and <c>ConnectionInfo.NpcDialogHandle</c> is the session's equivalent — a dialog is
-/// deliberately left current when a market opens (<c>NpcDialogService.cs</c>), so it survives the sale and
-/// is cleared when the dialog ends. The provenance of that field remains to be arbitrated
-/// (fiche A VERIFIER 4).
+/// window was opened from: the reference reads it back through <c>GetLastContactLong</c> (<c>:1070</c>),
+/// and <c>ConnectionInfo.NpcDialogHandle</c> is the session's equivalent — a dialog is deliberately left
+/// current when a market opens (<c>NpcDialogService.cs</c>), so it survives the sale and is cleared when
+/// the dialog ends. The provenance of that field remains to be arbitrated.
 /// </para>
 /// </summary>
 public class MarketSellService : IMarketSellService
@@ -85,7 +84,7 @@ public class MarketSellService : IMarketSellService
         {
             // A rank outside 0-8 makes the reference read past its own scale: no price can be reproduced,
             // so the sale is refused with the code the reference answers a non-sellable item with. The
-            // conduct for such an item is reserved (fiche §6 écart 2, A VERIFIER 6).
+            // conduct for such an item is reserved.
             _logger.Warning("Item {code} of {clientTag} carries the out-of-scale rank {rank}: the sale cannot be "
                             + "priced, refused with NotExist", itemCode, client.ClientTag, template.Rank);
             client.SendResult(SellItemId, (ushort)ResultCode.NotExist, itemCode);
@@ -105,8 +104,7 @@ public class MarketSellService : IMarketSellService
         }
 
         // The gold cap of the reference, MAX_GOLD_FOR_INVENTORY (ItemTemplate.hpp:4), has no equivalent in
-        // this repository: TooMuchMoney (53) is deliberately left without a producer rather than guessed
-        // (fiche A VERIFIER 1).
+        // this repository: TooMuchMoney (53) is deliberately left without a producer rather than guessed.
         if (info.CharacterGold + total < 0)
         {
             // Ported as it reads (:1050-1053). The depot's gold is an int64, so where the reference guards
@@ -153,9 +151,8 @@ public class MarketSellService : IMarketSellService
 
         client.SendResult(SellItemId, (ushort)ResultCode.Success, unchecked((int)itemHandle));
 
-        // The success echo. The reference writes tradePct.code twice and never fills count
-        // (:1067-1068): that slip is not ported — code carries the item code and count the sold quantity
-        // (fiche §6 écart 3).
+        // The success echo. The reference writes tradePct.code twice and never fills count (:1067-1068):
+        // that slip is not ported — code carries the item code and count the sold quantity.
         client.Connection.Send(GameTradePackets.BuildNpcTradeInfo(true, itemCode, sellCount, total, 0,
             info.NpcDialogHandle));
 
@@ -165,11 +162,11 @@ public class MarketSellService : IMarketSellService
     }
 
     /// <summary>
-    /// The demonstrable subset of <c>Player::IsSellable</c> (<c>Player.cpp:3158-3166</c>): the item must be
-    /// in the bag (<c>GetItemByHandleAsync</c> resolved it there), not worn, not stored and not equipped by
-    /// a summon, not held by a creature or the pet out (official <c>IsErasable</c>, <c>StructPlayer.cpp:12498</c>,
-    /// <see cref="Creatures.HeldItemRules"/>), not the card of a taming in progress (<c>IsSellable</c>, <c>:12628</c>).
-    /// Skill cards bound to a target and <c>FLAG_CANT_SELL</c> stay reserved (fiche §6 écart 5, A VERIFIER 2).
+    /// The demonstrable subset of <c>Player::IsSellable</c> (<c>Player.cpp:3158-3166</c>): the item must be in the bag
+    /// (<c>GetItemByHandleAsync</c> resolved it there), not worn, not stored and not equipped by a summon, not held by
+    /// a creature or the pet out (official <c>IsErasable</c>, <c>StructPlayer.cpp:12498</c>, <see
+    /// cref="Creatures.HeldItemRules"/>), not the card of a taming in progress (<c>IsSellable</c>, <c>:12628</c>).
+    /// Skill cards bound to a target and <c>FLAG_CANT_SELL</c> stay reserved.
     /// </summary>
     private static bool IsSellable(Network.Clients.ConnectionInfo info, ItemEntity item)
     {

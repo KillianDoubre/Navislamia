@@ -15,10 +15,9 @@ using Navislamia.Game.Services;
 namespace Tests.Game;
 
 /// <summary>
-/// The states of a monster entering a view (docs/packet-specs/socle-etats-monstre-entree.md §5.3): the
-/// <c>ENTER</c> of a monster carrying active states is followed by one 505 frame per state, under the
-/// handle that <c>ENTER</c> was just built with for this client; a monster without any state produces
-/// its <c>ENTER</c> and nothing else.
+/// The states of a monster entering a view: the <c>ENTER</c> of a monster carrying active states is
+/// followed by one 505 frame per state, under the handle that <c>ENTER</c> was just built with for
+/// this client; a monster without any state produces its <c>ENTER</c> and nothing else.
 /// </summary>
 [TestFixture]
 public class MonsterEnterStateTests

@@ -23,10 +23,10 @@ public readonly record struct AdditionalDamage(int Ratio, int Element, float Fla
 public readonly record struct DamageReflect(int Ratio, int Element, float Flat, float PhysicalRatio, float MagicalRatio);
 
 /// <summary>
-/// The official combat mechanics of a hit, pure (docs/packet-specs/socle-mecaniques-combat.md): double attack,
-/// dual wield, bow, additional damage, mana shield and reflection, from <c>StructCreature::Attack</c>
-/// (2012-11 <c>0x1400a18d0</c>) and the state effects NGemity ports from the same table
-/// (<c>Unit::applyStateEffect</c>, <c>Unit::Attack</c>, <c>Unit::DealDamage</c>).
+/// The official combat mechanics of a hit, pure: double attack, dual wield, bow, additional damage, mana
+/// shield and reflection, from <c>StructCreature::Attack</c> (2012-11 <c>0x1400a18d0</c>) and the state
+/// effects NGemity ports from the same table (<c>Unit::applyStateEffect</c>, <c>Unit::Attack</c>,
+/// <c>Unit::DealDamage</c>).
 /// </summary>
 public static class AttackMechanics
 {

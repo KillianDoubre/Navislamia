@@ -27,8 +27,7 @@ public interface IStateResourceRepository
     IReadOnlyList<int> GetEraseOnRequestStateIds();
 
     /// <summary>
-    /// Every state with what <c>StructCreature::AddState</c> reads to stack it
-    /// (docs/packet-specs/socle-lancer-competences.md §4).
+    /// Every state with what <c>StructCreature::AddState</c> reads to stack it.
     /// </summary>
     IReadOnlyList<StateRuleFields> GetStateRules();
 

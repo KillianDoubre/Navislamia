@@ -3,14 +3,14 @@
 Loads the crafting tables — Arcadia."MixResources" and Arcadia."EnhanceResources" — from a CSV export.
 
 .DESCRIPTION
-The crafting engine (docs/packet-specs/socle-artisanat-ressources.md §14) reads both tables, which the
+The crafting engine reads both tables, which the
 repository creates empty. The source is the CSV export of the 9.4 database (tools/Export-SqlServerData.ps1):
 MixResource.csv (4 155 rules) and EnhanceResource.csv (291 rows, 111 enhance_id). The Epic 7 tables, closer
 to the 7.3 client, load the same way: -SourceDirectory data\epic7 (3 965 rules, 261 rows).
 
 Each table is replaced whole, in one transaction: a failed load leaves the previous content in place.
 
-Two traps of the former MigrateDatabase path are deliberately not reproduced (fiche §14 point 6):
+Two traps of the former MigrateDatabase path are deliberately not reproduced:
   * fail_result is copied as it is — the old path forced it to 1, while the 9.4 data holds 0 to 4;
   * need_item is copied as it is — the old path set RequiredItemId to NULL when the item was missing.
     Here a need_item absent from "ItemResources" stops the import with the list of missing ids.

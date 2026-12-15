@@ -5,8 +5,7 @@ namespace Navislamia.Game.Services;
 /// <summary>
 /// What the repository did with a <c>TM_CS_TAKEOUT_COMMERCIAL_ITEM</c> request. The outcome follows the
 /// idiom of <see cref="StorageMoveResult"/>: an explicit issue and <b>no code sent to the client</b> —
-/// the takeout has no result packet, and none may be invented
-/// (docs/packet-specs/socle-stockage-commercial-conteneur.md §5.4, §5.6).
+/// the takeout has no result packet, and none may be invented.
 /// </summary>
 public enum CommercialTakeoutOutcome
 {
@@ -16,7 +15,7 @@ public enum CommercialTakeoutOutcome
     /// <summary>
     /// No row carries that uid <b>for this reader</b>: unknown, cancelled, foreign, aimed at another
     /// character, or nothing left to take. The four cases are one answer on purpose — a forged uid must
-    /// not be told apart from an unknown one (§5.2.3).
+    /// not be told apart from an unknown one.
     /// </summary>
     UnknownItem,
 

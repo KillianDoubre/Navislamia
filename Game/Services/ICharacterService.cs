@@ -9,8 +9,8 @@ using Navislamia.Game.Network.Packets;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// What a skill reset or a race change writes, all absolute (docs/packet-specs/socle-changement-metier.md §8): the skills
-/// kept, the JP, the talent points and the job level, and as the case may be the gold, the reset counter and the race.
+/// What a skill reset or a race change writes, all absolute: the skills kept, the JP, the talent points and the job
+/// level, and as the case may be the gold, the reset counter and the race.
 /// </summary>
 public sealed record SkillResetWrite(IReadOnlyDictionary<int, byte> Skills, long Jp, int TalentPoint, int JobLevel,
     long? Gold = null, int? ResetCount = null, RaceChangeWrite Race = null);
@@ -265,22 +265,21 @@ public interface ICharacterService
 
     /// <summary>
     /// Writes the return point as the script flags <c>rx</c>/<c>ry</c> of <c>Characters.FlagList</c>, keeping every
-    /// other flag (docs/packet-specs/socle-point-de-retour.md). Written when it changes, not with the progress.
+    /// other flag. Written when it changes, not with the progress.
     /// </summary>
     Task SaveReturnPointAsync(string characterName, ReturnPoints.ReturnPoint point) => Task.CompletedTask;
 
     /// <summary>
-    /// The character's creature cards (items whose resource is a summon card) with the summon row of each, the
-    /// main summon and the six formation slots (docs/packet-specs/socle-apprivoisement-invocation.md §15). A summon
-    /// row follows its card: one whose card the character now holds is written to the character first
-    /// (<c>StructPlayer::onAdd</c> → <c>AddSummon</c> → <c>DB_UpdateSummon</c>).
+    /// The character's creature cards (items whose resource is a summon card) with the summon row of each, the main
+    /// summon and the six formation slots. A summon row follows its card: one whose card the character now holds is
+    /// written to the character first (<c>StructPlayer::onAdd</c> → <c>AddSummon</c> → <c>DB_UpdateSummon</c>).
     /// </summary>
     Task<CreatureState> GetCreatureStateAsync(string characterName, IReadOnlyCollection<int> cardIds) =>
         Task.FromResult<CreatureState>(null);
 
     /// <summary>
     /// <c>DB_UpdateCharacter</c>'s <c>IN_SUB_SUMMON</c> and <c>IN_REMAIN_SUMMON_TIME</c>: the second summon out and
-    /// the ticks left of its time, restored at the next login (docs/packet-specs/socle-duree-invocations.md).
+    /// the ticks left of its time, restored at the next login.
     /// </summary>
     Task<bool> SaveSubSummonAsync(string characterName, long? subSummonId, int remainTicks) => Task.FromResult(false);
 
@@ -337,9 +336,9 @@ public interface ICharacterService
         Task.FromResult(false);
 
     /// <summary>
-    /// Persists a job change (docs/packet-specs/socle-changement-metier.md): the new job at job level 1, the jobs
-    /// left behind with the job level each reached (<c>job_N</c>/<c>jlv_N</c>), the depth flag, and the talent
-    /// points the master class grants. Returns the character's talent points afterwards, null when it does not exist.
+    /// Persists a job change: the new job at job level 1, the jobs left behind with the job level each reached
+    /// (<c>job_N</c>/<c>jlv_N</c>), the depth flag, and the talent points the master class grants. Returns the
+    /// character's talent points afterwards, null when it does not exist.
     /// </summary>
     Task<int?> ChangeJobAsync(string characterName, int job, IReadOnlyList<(int Job, int JobLevel)> previousJobs,
         int talentPoints);

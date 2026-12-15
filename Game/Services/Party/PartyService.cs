@@ -59,7 +59,7 @@ public interface IPartyService
     GameClient LootRecipient(GameClient picker, long? dropPartyId, float x, float y, byte layer);
 
     // The HuntaHolic room's party (PartyManager::TYPE_HUNTAHOLIC_PARTY), driven by HuntaholicService rather than
-    // by chat commands, which ignore it (socle-huntaholic.md §4).
+    // by chat commands, which ignore it.
     int CreateHuntaholicParty(GameClient leader, string baseName) => 0;
     bool JoinHuntaholicParty(int partyId, GameClient member) => false;
     void LeaveHuntaholicParty(GameClient member) { }
@@ -683,7 +683,7 @@ public sealed partial class PartyService : IPartyService
         Persist(party);
     }
 
-    // ---- persistence (socle-groupe.md, *Persistance*) -----------------------------------------------------------
+    // ---- persistence -----------------------------------------------------------
 
     /// <summary>
     /// Ordinary parties and attack teams are stored; HuntaHolic and arena parties are transient.

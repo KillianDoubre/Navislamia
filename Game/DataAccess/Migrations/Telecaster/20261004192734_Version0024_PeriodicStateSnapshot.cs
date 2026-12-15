@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Navislamia.Game.DataAccess.Migrations.Telecaster
 {
     /// <summary>
-    /// The periodic state snapshot (docs/packet-specs/socle-etats-periodiques-energie.md §6). Codex first shipped these two
-    /// columns as Version0023_PeriodicStateSnapshot, which collided with Version0023_CharacterFriends and was regenerated
-    /// here; a database that already ran the first one has the columns and its history row, so both steps tolerate it.
+    /// The periodic state snapshot. Codex first shipped these two columns as Version0023_PeriodicStateSnapshot, which
+    /// collided with Version0023_CharacterFriends and was regenerated here; a database that already ran the first one has
+    /// the columns and its history row, so both steps tolerate it.
     /// </summary>
     public partial class Version0024_PeriodicStateSnapshot : Migration
     {

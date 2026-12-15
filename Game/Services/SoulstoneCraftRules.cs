@@ -10,7 +10,7 @@ namespace Navislamia.Game.Services;
 /// that states them — the client proves a cost exists (<c>db_string.rdb</c> <c>smsg_soket02</c>) and that
 /// two stones of the same stat are refused (<c>smsg_soket05</c>), never the amounts. They are flagged for
 /// Killian: the price divisor is a game-design value, and the duplication threshold is only the
-/// reference's reading. See docs/packet-specs/260-soulstone-craft.md §5.5, §7.4 and §7.5.
+/// reference's reading.
 /// </summary>
 public static class SoulstoneCraftRules
 {

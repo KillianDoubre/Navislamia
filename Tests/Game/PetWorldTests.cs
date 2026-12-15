@@ -15,10 +15,10 @@ namespace Tests.Game;
 /// <summary>
 /// The familier (pet) on the wire — <c>TS_SC_UNSUMMON_PET</c> (350), <c>TS_SC_ADD_PET_INFO</c> (351),
 /// <c>TS_SC_REMOVE_PET_INFO</c> (352), the entry tram <c>TS_SC_ENTER</c> (3) with <c>objType = EOT_Pet</c>,
-/// and the way the service sequences them — see <c>docs/packet-specs/socle-familier-pet.md</c>. The entry
-/// tram is fixed at <b>95 bytes</b> (the summon's 96 <b>minus</b> the <c>enhance</c> byte) and the 351 at
-/// <b>42 bytes</b>, where both server references declare 38. Every field whose value the reference leaves
-/// open is asserted as the caller's, never as a default.
+/// and the way the service sequences them — The entry tram is fixed at <b>95 bytes</b> (the summon's 96
+/// <b>minus</b> the <c>enhance</c> byte) and the 351 at <b>42 bytes</b>, where both server references
+/// declare 38. Every field whose value the reference leaves open is asserted as the caller's, never as a
+/// default.
 /// </summary>
 [TestFixture]
 public class PetWorldTests
@@ -281,8 +281,8 @@ public class PetWorldTests
         var handle = service.Enter(Session(), "test", connection, Entry());
 
         // The official order (StructPlayer::AddPet, then SummonPet): the client registers the pet from its 351 and
-        // links the ENTER of a known handle to it. The crash measured on 2026-09-23 with 351 then 3 carried code = 0
-        // (fiche §16 and §18).
+        // links the ENTER of a known handle to it. The crash measured on 2026-09-23 with 351 then 3 carried code =
+        // 0.
         connection.Sent.Should().HaveCount(2, "351 registers the pet, then 3 adds the object");
         var info = connection.Sent[0];
         var entry = connection.Sent[1];

@@ -28,8 +28,7 @@ public static class MonsterAiRules
     /// <summary>
     /// Damage lands on the player's hit points with a floor of <b>zero</b>: a character at 0 HP is a
     /// legal state. The client learns it is dead from that value — the killing swing's
-    /// <c>target_hp</c> and the <c>hp</c> property — because this version has no death packet
-    /// (docs/packet-specs/socle-mort-respawn.md §3.2).
+    /// <c>target_hp</c> and the <c>hp</c> property — because this version has no death packet.
     /// </summary>
     public static int PlayerHpAfterDamage(int playerHp, int damage) => Math.Max(0, playerHp - damage);
 
@@ -51,8 +50,8 @@ public static class MonsterAiRules
     /// <summary>
     /// The official group aggro (<c>StructMonster::processFirstAttack</c>, 2012-11 <c>0x140160c90</c>): when a
     /// monster carrying <c>f_group_first_attack</c> takes a target on sight, every monster of the same
-    /// <c>monster_group</c> within its first-attack range takes it too. The range is taken as the sight
-    /// range the acquisition itself uses (docs/packet-specs/socle-aggro-groupe.md).
+    /// <c>monster_group</c> within its first-attack range takes it too. The range is taken as the sight range
+    /// the acquisition itself uses.
     /// </summary>
     public static bool JoinsGroupAttack(MonsterInstance leader, float leaderX, float leaderY,
         MonsterInstance member, float memberX, float memberY)

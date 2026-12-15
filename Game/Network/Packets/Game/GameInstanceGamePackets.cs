@@ -7,11 +7,10 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// <summary>
 /// TM_CS/SC_INSTANCE_GAME_* (4250-4253), the instance-game socle. All four ids are unconditional in rzu
 /// (<c>X(&lt;id&gt;, true)</c>): the family only exists from EPIC_6_3 on and EPIC_7_3 (0x070300) is above it, so
-/// 7.3 keeps 4250-4253 as they are. The client builds the three client to server frames with hard coded
-/// lengths of 11, 7 and 7 bytes, and its score deserialiser reads 16 payload bytes; the answer is therefore
-/// 7 + 16 = 23 bytes. The five <c>battle_arena_*</c> fields rzu declares in
-/// <c>TS_SC_INSTANCE_GAME_SCORE_REQUEST</c> are gated <c>version &gt;= EPIC_8_1</c> and must not be written
-/// for 7.3. See docs/packet-specs/socle-instances-jeu.md.
+/// 7.3 keeps 4250-4253 as they are. The client builds the three client to server frames with hard coded lengths
+/// of 11, 7 and 7 bytes, and its score deserialiser reads 16 payload bytes; the answer is therefore 7 + 16 = 23
+/// bytes. The five <c>battle_arena_*</c> fields rzu declares in <c>TS_SC_INSTANCE_GAME_SCORE_REQUEST</c> are
+/// gated <c>version &gt;= EPIC_8_1</c> and must not be written for 7.3.
 /// </summary>
 public static class GameInstanceGamePackets
 {

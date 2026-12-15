@@ -13,10 +13,9 @@ using Navislamia.Game.Services.ItemShop;
 namespace DevConsole;
 
 /// <summary>
-/// The item shop page (docs/packet-specs/10000-open-item-shop.md, *Boutique livrée*): a small Kestrel host on
-/// <see cref="ItemShopOptions.Url"/> whose three routes hand everything to <see cref="IItemShopService"/>. The client
-/// opens <c>shop.url?server=…&amp;id=…</c>; any path is accepted for that login so the client's default
-/// <c>login.aspx</c> works as well as a bare host.
+/// The item shop page: a small Kestrel host on <see cref="ItemShopOptions.Url"/> whose three routes hand everything
+/// to <see cref="IItemShopService"/>. The client opens <c>shop.url?server=…&amp;id=…</c>; any path is accepted for
+/// that login so the client's default <c>login.aspx</c> works as well as a bare host.
 /// </summary>
 public sealed class ItemShopWebHost : IHostedService
 {

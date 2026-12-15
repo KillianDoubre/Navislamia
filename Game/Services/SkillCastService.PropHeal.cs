@@ -10,9 +10,9 @@ using Navislamia.Game.Services.Props;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The HuntaHolic healing props (docs/packet-specs/socle-huntaholic.md §8): their skill is cast at the prop, the prop is
-/// used up (<c>UseProp</c>), then <c>REGION_HEAL_BY_FIELD_PROP</c> (9502) heals around it at once, or
-/// <c>MAKE_AREA_EFFECT_PROP_BY_FIELD_PROP</c> (9503) leaves a healing area on its spot.
+/// The HuntaHolic healing props: their skill is cast at the prop, the prop is used up (<c>UseProp</c>), then
+/// <c>REGION_HEAL_BY_FIELD_PROP</c> (9502) heals around it at once, or <c>MAKE_AREA_EFFECT_PROP_BY_FIELD_PROP</c> (9503)
+/// leaves a healing area on its spot.
 /// </summary>
 public partial class SkillCastService
 {

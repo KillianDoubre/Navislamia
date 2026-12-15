@@ -11,7 +11,7 @@ using NUnit.Framework;
 
 namespace Tests.Game;
 
-/// <summary>The equipment a creature leaves behind when its card goes to someone else (socle-duree-invocations.md §6).</summary>
+/// <summary>The equipment a creature leaves behind when its card goes to someone else.</summary>
 public partial class CreatureTests
 {
     /// <summary>

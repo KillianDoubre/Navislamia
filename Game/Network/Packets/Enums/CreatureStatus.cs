@@ -7,7 +7,7 @@ namespace Navislamia.Game.Network.Packets.Enums;
 /// Sources: rzu <c>librzu/src/packets/GameClient/TS_SC_STATUS_CHANGE.h:8-38</c>
 /// (<c>TS_CREATURE_STATUS</c>), cross-checked against NGemity <c>shared/Server/TS_MESSAGE.h:30-47</c>
 /// (<c>TS_PLAYER_FLAG</c>) and the Epic 7.3 client's own bit tests
-/// (<c>SFrame.exe+0x506211-0x5062a0</c>). See <c>docs/packet-specs/socle-mode-pk.md</c> §5.1.
+/// (<c>SFrame.exe+0x506211-0x5062a0</c>).
 ///
 /// The mask is a **complete snapshot of the actor, never a delta**: sending one isolated bit clears
 /// every other bit the actor carries. Never send a bare bit — compose the mask with
@@ -75,5 +75,5 @@ public static class CreatureStatus
 
     // Deliberately absent: the dungeon owner and siege bits (1 << 15, 1 << 17) and the arena team
     // bits (1 << 22, 1 << 23). rzu lists them under "Last tested: EPIC_9_8_1" and their presence in
-    // the Epic 7.3 client was not established — see docs/packet-specs/socle-mode-pk.md §12.5.
+    // the Epic 7.3 client was not established —
 }

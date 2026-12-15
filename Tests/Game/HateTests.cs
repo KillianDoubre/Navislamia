@@ -13,7 +13,7 @@ using Navislamia.Game.Services;
 namespace Tests.Game;
 
 /// <summary>
-/// The official hate list (<c>StructMonster::addHate</c>, <c>findNextEnemy</c>; docs/packet-specs/socle-haine.md).
+/// The official hate list (<c>StructMonster::addHate</c>, <c>findNextEnemy</c>).
 /// </summary>
 [TestFixture]
 public class HateTests

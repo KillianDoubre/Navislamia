@@ -20,8 +20,7 @@ namespace Tests.Game;
 
 /// <summary>
 /// The spare weapon set (wear positions 24..27) and <c>TM_CS_SWAP_EQUIP</c> (223), <c>onSwapEquip</c> of the
-/// official server: a spare item gives nothing, and the swap judges it when it comes to the main slot
-/// (docs/packet-specs/223-swap-equip.md).
+/// official server: a spare item gives nothing, and the swap judges it when it comes to the main slot.
 /// </summary>
 [TestFixture]
 public class SpareEquipmentTests

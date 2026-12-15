@@ -6,7 +6,7 @@ namespace Navislamia.Game.DataAccess.Repositories.Interfaces;
 /// <summary>
 /// The <c>EnhanceResource</c> rows: the enhancement chances the <c>mix_type</c> 101/103 recipes name
 /// through <c>mix_value_01</c> (the <c>enhance_id</c>). The entity already exists; this repository only
-/// makes the table reachable. See docs/packet-specs/socle-artisanat-ressources.md §5.2.
+/// makes the table reachable.
 /// </summary>
 public interface IEnhanceResourceRepository
 {

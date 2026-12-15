@@ -6,8 +6,8 @@ using Navislamia.Game.Network.Packets.Enums;
 namespace Navislamia.Game.Network.Packets.Game;
 
 /// <summary>
-/// The server to client half of the competition family (docs/packet-specs/socle-competition-joueurs.md §3):
-/// 4501 (39 bytes), 4503 (40), 4504 (43), 4505 (39) and 4506 (71). Every name is a fixed 31-byte C string.
+/// The server to client half of the competition family: 4501 (39 bytes), 4503 (40), 4504 (43), 4505 (39)
+/// and 4506 (71). Every name is a fixed 31-byte C string.
 /// </summary>
 public static class GameCompeteServerPackets
 {

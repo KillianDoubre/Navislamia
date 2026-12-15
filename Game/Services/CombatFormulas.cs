@@ -81,7 +81,7 @@ public sealed class CombatRandom : ICombatRandom
 /// (<c>CaptainHerlockServer.exe</c> 2012-11 with its PDB): <c>CalculateDirectDamageWithDefence</c>
 /// (<c>0x14038ab20</c>), <c>SimulateDamageCalculation</c> (<c>0x14038ad40</c>) and
 /// <c>SimulateAndCheckBlocking</c> (<c>0x14038a8d0</c>). NGemity's <c>Unit::CalcDamage</c> has the same
-/// defence formula. See <c>docs/packet-specs/socle-combat-reel.md</c>.
+/// defence formula.
 /// </summary>
 public static class CombatFormulas
 {
@@ -93,11 +93,11 @@ public static class CombatFormulas
     /// division: under 300 points the multiplier stays 1 and resistance does nothing, from 300 to 599 it is 0 and
     /// the hit is absorbed whole, and -300 or less doubles (and more) the damage.
     /// <para>
-    /// <b>Known official bug, reproduced on purpose</b> (decision of 2026-12-15, docs/reste-a-faire.md §5): the
-    /// official source carries its own TODO above that line — "running the formula below always yields
-    /// calculator.resist.amp = 1.0f; the behaviour is carried over as is for now, but it is most likely a bug, to be
-    /// fixed later". The intended formula is the proportional <c>1 - resistance / 300.0</c>; it was what this
-    /// repository applied until that decision. Do not "fix" it here without a new decision.
+    /// <b>Known official bug, reproduced on purpose</b> (decision of 2026-12-15): the official source carries its
+    /// own TODO above that line — "running the formula below always yields calculator.resist.amp = 1.0f; the
+    /// behaviour is carried over as is for now, but it is most likely a bug, to be fixed later". The intended
+    /// formula is the proportional <c>1 - resistance / 300.0</c>; it was what this repository applied until that
+    /// decision. Do not "fix" it here without a new decision.
     /// </para>
     /// </summary>
     public static int ResistedDamage(int damage, float resistance)

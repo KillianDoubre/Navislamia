@@ -21,7 +21,6 @@ namespace Tests.Game;
 /// <c>InvalidArgument</c> + value 0, so this fixture cannot tell the two branches apart by itself: what
 /// locks the bound is the rule's own test (<c>CraftingSoclePacketsTests.IsRestorableRate_*</c>) and what
 /// locks the wiring is the source scan at the end of this file.
-/// See docs/packet-specs/264-transmit-ethereal-durability-to-equipment.md §5.5.
 /// </summary>
 [TestFixture]
 public class TransmitEtherealDurabilityToEquipmentTests
@@ -84,8 +83,8 @@ public class TransmitEtherealDurabilityToEquipmentTests
     public async Task Handle264_AnswersTheSocleRefusalWithoutCreditingAnything(float rate)
     {
         // The rate is inside the domain, so the frame reaches the socle's usual refusal: what a restitution
-        // would credit, spend or destroy is not written in any of the three references (spec §5.3, §7), and
-        // answering anything else here would invent it.
+        // would credit, spend or destroy is not written in any of the three references, and answering
+        // anything else here would invent it.
         var harness = Build();
 
         await Handle(harness, Frame(rate));
@@ -130,7 +129,7 @@ public class TransmitEtherealDurabilityToEquipmentTests
     public void TheTwoSixFourArm_BoundsTheRateWithTheSocleRule()
     {
         // The 264 arm answers an out-of-domain rate with the same TM_SC_RESULT as the socle's usual refusal
-        // (spec §5.5.3: InvalidArgument, value 0), so no black-box test can tell the two branches apart.
+        // (InvalidArgument, value 0), so no black-box test can tell the two branches apart.
         // Nothing smaller than a source scan can lock the wiring between the domain rule and the arm.
         var source = File.ReadAllText(
             Path.Combine(RepositoryRoot(), "Game", "Services", "CraftingSocleService.cs"));

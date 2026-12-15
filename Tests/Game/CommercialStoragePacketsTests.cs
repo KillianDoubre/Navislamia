@@ -10,12 +10,11 @@ using Navislamia.Game.Network.Packets.Game;
 namespace Tests.Game;
 
 /// <summary>
-/// The commercial storage socle, measured on the 7.3 client (SFrame.exe):
-/// TM_SC_COMMERCIAL_STORAGE_INFO (10003) is 11 bytes (total_item_count u16 @7, new_item_count u16 @9),
-/// TM_SC_COMMERCIAL_STORAGE_LIST (10004) is 9 + 10 x n bytes (count u16 @7, then 10-byte lines from @9:
-/// commercial_item_uid u32 @0, code i32 @4, count u16 @8) and TM_CS_TAKEOUT_COMMERCIAL_ITEM (10005) is
-/// 13 bytes (commercial_item_uid u32 @7, count u16 @11). None of the three has a version-gated field in
-/// 7.3. See docs/packet-specs/socle-stockage-commercial.md.
+/// The commercial storage socle, measured on the 7.3 client (SFrame.exe): TM_SC_COMMERCIAL_STORAGE_INFO
+/// (10003) is 11 bytes (total_item_count u16 @7, new_item_count u16 @9), TM_SC_COMMERCIAL_STORAGE_LIST
+/// (10004) is 9 + 10 x n bytes (count u16 @7, then 10-byte lines from @9: commercial_item_uid u32 @0,
+/// code i32 @4, count u16 @8) and TM_CS_TAKEOUT_COMMERCIAL_ITEM (10005) is 13 bytes
+/// (commercial_item_uid u32 @7, count u16 @11). None of the three has a version-gated field in 7.3.
 /// </summary>
 [TestFixture]
 public class CommercialStoragePacketsTests

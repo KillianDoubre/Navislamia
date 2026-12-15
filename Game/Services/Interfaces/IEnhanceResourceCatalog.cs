@@ -6,7 +6,6 @@ namespace Navislamia.Game.Services;
 /// <summary>
 /// The enhancement chances, loaded once at startup and indexed by the composite key of the table
 /// <c>(enhance_id, local_flag)</c> — 36 ids have six rows, one per region.
-/// See docs/packet-specs/socle-artisanat-ressources.md §5.2.
 /// </summary>
 public interface IEnhanceResourceCatalog
 {

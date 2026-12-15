@@ -93,10 +93,10 @@ public sealed record CraftPlan(
 
 /// <summary>
 /// The effects of a resolved <c>TM_CS_MIX</c> (256), ported from the official server's <c>MixManager</c>: every
-/// type the Epic 7 data uses (<c>CraftingEngine.Official.cs</c>), 102 (<see cref="PlanSkillCard"/>) and 601
-/// (<see cref="PlanCreate"/>). The decisions of 2026-09-29, taken on NGemity's defaults before the official server
-/// was found, are superseded where it decides otherwise (docs/packet-specs/socle-artisanat-objets-officiel.md).
-/// Every other type answers <see cref="ResultCode.InvalidArgument"/>.
+/// type the Epic 7 data uses (<c>CraftingEngine.Official.cs</c>), 102 (<see cref="PlanSkillCard"/>) and 601 (<see
+/// cref="PlanCreate"/>). The decisions of 2026-09-29, taken on NGemity's defaults before the official server was
+/// found, are superseded where it decides otherwise. Every other type answers <see
+/// cref="ResultCode.InvalidArgument"/>.
 /// </summary>
 public static partial class CraftingEngine
 {

@@ -14,7 +14,6 @@ namespace Tests.Game;
 /// without a handler, rzu only ships the client side) and the card to summon resolution its hypothetical
 /// answer TM_SC_SKILL_LIST (403) would need is not established. The client writes its length in hard at 11,
 /// so a short or padded frame is an anomaly, refused before item_handle is read.
-/// See docs/packet-specs/452-summon-card-skill-list.md §3, §5.4, §5.5, §7.
 /// </summary>
 [TestFixture]
 public class SummonCardSkillListPacketsTests
@@ -24,7 +23,7 @@ public class SummonCardSkillListPacketsTests
     /// <summary>
     /// An arbitrary, clearly non-zero card handle: the client fills offset 7 from its own card window
     /// ([fenêtre+0x4C4]), so no constant value exists to assert — only the position and the byte order are
-    /// measurable server-side (fiche §7b).
+    /// measurable server-side.
     /// </summary>
     private const uint ItemHandle = 0x0A0B0C0D;
 
@@ -178,8 +177,8 @@ public class SummonCardSkillListPacketsTests
     [Test]
     public void OnDataReceived_AnswersNothing()
     {
-        // No reference implements 452, and the only answer the fiche can deduce (403) would have to name the
-        // summon tied to the card — a resolution left open by §7c. Sending either the 403 with the received
+        // No reference implements 452, and the only deducible answer (403) would have to name the
+        // summon tied to the card — a resolution left open. Sending either the 403 with the received
         // handle as target, or a TS_SC_RESULT, would be invented here.
         var connection = new StorageTestHarness.FrameConnection(ClientFrame(ItemHandle));
         var client = StorageTestHarness.NewGameClient(connection);

@@ -21,7 +21,6 @@ namespace Tests.Game;
 /// TM_CS_CHECK_ILLEGAL_USER (57) is 11 bytes on the wire — the 7-byte header plus a single uint32 log_code
 /// at offset 7 — and has no server to client answer. The client writes its length in hard at 11, so a
 /// short or padded frame is an anomaly, refused before log_code is read.
-/// See docs/packet-specs/57-check-illegal-user.md.
 /// </summary>
 [TestFixture]
 public class CheckIllegalUserPacketsTests
@@ -153,7 +152,7 @@ public class CheckIllegalUserPacketsTests
     [Test]
     public void OnDataReceived_AnswersNothing()
     {
-        // No TS_SC_CHECK_ILLEGAL_USER exists in rzu, NGemity or op_codes.md, and the 7.3 client's incoming
+        // No TS_SC_CHECK_ILLEGAL_USER exists in rzu, NGemity or the community opcode list, and the 7.3 client's incoming
         // dispatcher has no case for 57: sending anything back would be invented.
         var connection = new FrameConnection(ClientFrame(0));
         var client = NewGameClient(connection);

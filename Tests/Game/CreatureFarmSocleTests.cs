@@ -8,9 +8,8 @@ using Navislamia.Game.Services.Creatures;
 namespace Tests.Game;
 
 /// <summary>
-/// The creature farm socle of docs/packet-specs/socle-ferme-creatures-officielle.md §5.6 points 1 to 3 and
-/// 6: the 7.3 slots and constants, the card's farm bit, and the 6001 the storage feeds — its total size and
-/// the position of every field of an entry (120 bytes, offsets of §3.2).
+/// The creature farm socle: the 7.3 slots and constants, the card's farm bit, and the 6001 the storage feeds — its total size and
+/// the position of every field of an entry (120 bytes).
 /// </summary>
 [TestFixture]
 public class CreatureFarmSocleTests
@@ -55,7 +54,7 @@ public class CreatureFarmSocleTests
 
         packet.Length.Should().Be(FarmInfoHeaderSize + EntrySize);
         packet[7].Should().Be(1, "creature_count");
-        // Entry-relative offsets of §3.2, on top of the 8-byte frame header.
+        // Entry-relative offsets, on top of the 8-byte frame header.
         BinaryPrimitives.ReadInt32LittleEndian(packet.AsSpan(8)).Should().Be(0, "index = the farm slot");
         BinaryPrimitives.ReadInt64LittleEndian(packet.AsSpan(12)).Should().Be(1234567, "exp");
         packet.AsSpan(20, 19).Slice(0, 6).ToArray().Should().Equal("Kaiser"u8.ToArray(), "name");
@@ -96,7 +95,7 @@ public class CreatureFarmSocleTests
         packet[GameFarmPackets.GetSummonEntryOffset(2) + 44].Should().Be(0, "using_cracker of the third entry");
     }
 
-    // --- The 7.3 constants (§5.2, §6.2) ---------------------------------------------------------------
+    // --- The 7.3 constants ---------------------------------------------------------------
 
     [Test]
     public void TheConstantsAreTheMeasured73OnesNotThe2015Ones()
@@ -112,7 +111,7 @@ public class CreatureFarmSocleTests
         CreatureFarmRules.NursingResetHour.Should().Be(6);
     }
 
-    // --- Slots (§5.2) ---------------------------------------------------------------------------------
+    // --- Slots ---------------------------------------------------------------------------------
 
     [Test]
     public void SlotZeroIsForOrdinaryTicketsAndTheLastTwoForPremiumOnes()
@@ -129,7 +128,7 @@ public class CreatureFarmSocleTests
         CreatureFarmRules.TryFindSlot(true, new[] { 1, 2 }, out _).Should().BeFalse("three slots at most");
     }
 
-    // --- The flag bit 27 (§5.6 point 2) ---------------------------------------------------------------
+    // --- The flag bit 27 ---------------------------------------------------------------
 
     [Test]
     public void TheFarmedBitIsBit27AndTheNursedOneBit28()
@@ -155,7 +154,7 @@ public class CreatureFarmSocleTests
         CreatureFarmRules.WithoutFarmedSummon(farmed).Should().Be(bound);
     }
 
-    // --- Experience and level limit (§5.3, §6.2) ------------------------------------------------------
+    // --- Experience and level limit ------------------------------------------------------
 
     [Test]
     public void FarmedHoursAreWholeHoursCappedByTheTicketDuration()
@@ -181,7 +180,7 @@ public class CreatureFarmSocleTests
         CreatureFarmRules.LevelLimit(42, CreatureFarmRules.GrowthFormLevelCap).Should().Be(42);
     }
 
-    // --- The 06:00 nursing reset (§5.4) ---------------------------------------------------------------
+    // --- The 06:00 nursing reset ---------------------------------------------------------------
 
     [Test]
     public void TheNursingDayStartsAtSixAndAnEntryNursedSinceWaitsForTheNextOne()

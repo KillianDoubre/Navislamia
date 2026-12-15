@@ -8,12 +8,10 @@ namespace Navislamia.Game.DataAccess.Entities.Arcadia;
 /// the eight columns in exactly the schema's order.
 /// <para>
 /// The three <c>char</c> flags are declared <c>character varying(1)</c> and are carried as characters: the retail
-/// dump writes <c>'1'</c>/<c>'0'</c> there (<c>Arcadia.sql:37098</c>,
-/// <c>flag_start char(1) NOT NULL DEFAULT '0'</c>), while the reference folds them with
-/// <c>GetUInt8() == 1</c> — an unsatisfiable test against a <c>'1'</c> character, and its own 4.1.1 read.
-/// Which of the three flags a 7.3 server must honour, and what each <c>text_id_*</c> indexes, is not
-/// settled here: the choice of the quests offered is game policy (docs/packet-specs/socle-cycle-quete.md
-/// §5.5, lot b3).
+/// dump writes <c>'1'</c>/<c>'0'</c> there (<c>Arcadia.sql:37098</c>, <c>flag_start char(1) NOT NULL DEFAULT
+/// '0'</c>), while the reference folds them with <c>GetUInt8() == 1</c> — an unsatisfiable test against a
+/// <c>'1'</c> character, and its own 4.1.1 read. Which of the three flags a 7.3 server must honour, and what each
+/// <c>text_id_*</c> indexes, is not settled here: the choice of the quests offered is game policy (lot b3).
 /// </para>
 /// <para>
 /// The table declares no primary key (<c>ArcadiaSchemaPSQL.sql:906-916</c>), so <see cref="NpcId"/> and

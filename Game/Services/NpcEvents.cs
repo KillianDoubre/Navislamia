@@ -8,11 +8,11 @@ using Navislamia.Configuration.Options;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The seasonal events of the NPCs (docs/packet-specs/socle-pnj-evenements.md). The official Lua knows no date: the
-/// Halloween candy entry of the town NPCs is commented "runs during the Halloween event only", and was put in the script
-/// for the event and taken out after it. The catalogue kept every such entry, and the data places the Halloween pumpkin
-/// spirits and the Easter dragon all year. An event's menu entries and NPCs are therefore hidden until
-/// <see cref="GameRuleOptions.Events"/> opens it. The list is <c>tools/export_npc_event_menus.py</c>'s, embedded.
+/// The seasonal events of the NPCs. The official Lua knows no date: the Halloween candy entry of the town NPCs is
+/// commented "runs during the Halloween event only", and was put in the script for the event and taken out after it. The
+/// catalogue kept every such entry, and the data places the Halloween pumpkin spirits and the Easter dragon all year. An
+/// event's menu entries and NPCs are therefore hidden until <see cref="GameRuleOptions.Events"/> opens it. The list is
+/// <c>tools/export_npc_event_menus.py</c>'s, embedded.
 /// </summary>
 public static class NpcEvents
 {

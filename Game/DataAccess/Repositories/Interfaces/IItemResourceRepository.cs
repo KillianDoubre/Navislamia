@@ -48,7 +48,7 @@ public sealed record ItemMixFields(int BaseType, int Grade, long Price, int Endu
 
 /// <summary>
 /// The two columns a sale prices an item from: its <c>rank</c> and its <c>price</c>
-/// (<c>MarketSellPrice</c>, docs/packet-specs/252-sell-item.md §5.3).
+/// (<c>MarketSellPrice</c>).
 /// </summary>
 public readonly record struct ItemSellFields(int Id, int Rank, int Price);
 
@@ -72,7 +72,6 @@ public readonly record struct ItemRecoverySkill(int SkillId, int EffectType, int
 /// The two resource fields that decide whether an item can be offered as the sacrifice of
 /// <c>TM_CS_TRANSMIT_ETHEREAL_DURABILITY</c> (263): the wear type the client's "cannot be sacrificed"
 /// clause turns on, and the ethereal durability the resource can carry at all.
-/// See docs/packet-specs/263-transmit-ethereal-durability.md.
 /// </summary>
 public readonly record struct ItemEtherealFields(int Id, ItemWearType WearType, int EtherealDurability);
 
@@ -97,10 +96,10 @@ public readonly record struct ItemSoulstoneCraftFields(
 
 /// <summary>
 /// Everything the port of an item resource depends on: the wear slot it belongs to (<c>wear_type</c>
-/// column of the <c>ItemResource</c> table, the only way to know where
-/// <c>TM_CS_PUTON_ITEM_SET</c> (281) must place a handle, since that request carries no position) and
-/// the requirements <c>TM_CS_PUTON_ITEM</c> (200) and 281 judge before equipping: rank, level,
-/// race and class whitelist masks, and the job depth mask (sheet §5.2-5.3).
+/// column of the <c>ItemResource</c> table, the only way to know where <c>TM_CS_PUTON_ITEM_SET</c>
+/// (281) must place a handle, since that request carries no position) and the requirements
+/// <c>TM_CS_PUTON_ITEM</c> (200) and 281 judge before equipping: rank, level, race and class
+/// whitelist masks, and the job depth mask.
 /// </summary>
 public readonly record struct ItemWearFields(int Id, ItemWearType WearType, int Rank, int UseMinLevel,
     int UseMaxLevel, ItemRaceRestriction RaceRestriction, ItemJobRestriction JobRestriction, short JobDepth);
@@ -172,8 +171,7 @@ public interface IItemResourceRepository
     /// <summary>
     /// The class of every item resource and the two option arrays the farm's deposition reads on a ticket: 403
     /// (<c>CLASS_FARM_PASS</c>) and 402 (<c>CLASS_CREATURE_FOOD</c>) tell a ticket from a cracker, and the
-    /// ticket's duration and premium flag come from <c>OptVar1[0]</c> / <c>OptVar2[0]</c>
-    /// (docs/packet-specs/6002-foster-creature.md §5.2 points 3-5, §5.4).
+    /// ticket's duration and premium flag come from <c>OptVar1[0]</c> / <c>OptVar2[0]</c>.
     /// </summary>
     IReadOnlyList<ItemFarmFields> GetFarmFields() => System.Array.Empty<ItemFarmFields>();
 }

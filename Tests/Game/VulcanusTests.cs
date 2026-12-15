@@ -14,7 +14,7 @@ using Navislamia.Game.Services.Props;
 
 namespace Tests.Game;
 
-/// <summary>The Vulcanus scenario of ETC_dungeon_prop.lua (docs/packet-specs/socle-donjons-instances-secrets.md).</summary>
+/// <summary>The Vulcanus scenario of ETC_dungeon_prop.lua.</summary>
 [TestFixture]
 public class VulcanusTests
 {

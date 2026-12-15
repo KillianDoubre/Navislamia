@@ -14,9 +14,9 @@ using Serilog;
 namespace Navislamia.Game.Services.Trade;
 
 /// <summary>
-/// The trade between two players, <c>TS_TRADE</c> (280) in both directions. The rules are the official
-/// server's (<c>onTrade</c> and its <c>onRequestTrade</c>…<c>onModifyCount</c>, <c>CaptainHerlockServer.exe</c>
-/// of the Epic 7 Part 4 dump); see <c>docs/packet-specs/280-trade.md</c>.
+/// The trade between two players, <c>TS_TRADE</c> (280) in both directions. The rules are the official server's
+/// (<c>onTrade</c> and its <c>onRequestTrade</c>…<c>onModifyCount</c>, <c>CaptainHerlockServer.exe</c> of the
+/// Epic 7 Part 4 dump);
 /// </summary>
 public interface IPlayerTradeService
 {
@@ -538,7 +538,7 @@ public sealed class PlayerTradeService : IPlayerTradeService
     /// <summary>
     /// <c>StructPlayer::IsTradable</c> (<c>StructPlayer.cpp:12635</c>): <c>IsErasable</c> — not worn by the character or
     /// a summon, not held by a creature or the pet out (<see cref="Creatures.HeldItemRules"/>) — and not the card of a
-    /// taming in progress. A tamed card is tradable: its summon follows it (socle-duree-invocations.md §2).
+    /// taming in progress. A tamed card is tradable: its summon follows it.
     /// </summary>
     private static bool IsTradable(ConnectionInfo info, ItemEntity item) =>
         item.WearInfo == ItemWearType.None && item.EquippedBySummonId is null

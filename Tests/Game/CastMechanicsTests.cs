@@ -23,8 +23,8 @@ using Navislamia.Game.Services.Stats;
 namespace Tests.Game;
 
 /// <summary>
-/// The official cast mechanics (docs/packet-specs/socle-lancer-competences.md): cast range, landing roll of a
-/// harmful state, state stacking, delayed fire, cancel and casting pushback.
+/// The official cast mechanics: cast range, landing roll of a harmful state, state stacking, delayed fire,
+/// cancel and casting pushback.
 /// </summary>
 [TestFixture]
 public partial class CastMechanicsTests

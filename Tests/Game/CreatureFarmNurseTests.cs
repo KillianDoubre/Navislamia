@@ -16,7 +16,7 @@ using Navislamia.Game.Scripting;
 namespace Tests.Game;
 
 /// <summary>
-/// The nursing gesture, docs/packet-specs/6006-nurse-creature.md: TM_CS_NURSE_CREATURE (6006) is the 11-byte
+/// The nursing gesture: TM_CS_NURSE_CREATURE (6006) is the 11-byte
 /// frame whose handle sits at +7, its answer is TM_SC_RESULT_NURSE (6007), 8 bytes with the verdict at +7 —
 /// 0 FAILED, 1 NO_REWARD, 2 REWARDED — and the verdict follows the four conditions of <c>NurseSummon</c>:
 /// the handle must resolve a card, carry <c>ITEM_FLAG_FARMED_SUMMON</c>, be named by a farm row, and that

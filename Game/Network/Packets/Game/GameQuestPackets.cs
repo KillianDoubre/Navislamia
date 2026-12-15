@@ -21,8 +21,8 @@ public readonly record struct QuestListEntry(
     uint TimeLimit);
 
 /// <summary>
-/// <c>TM_SC_QUEST_LIST</c> (600) and <c>TM_SC_QUEST_STATUS</c> (601), Epic 7.3.
-/// Layout, sizes and gating: <c>docs/packet-specs/socle-quetes.md</c> §3.4-3.5 and §4.
+/// <c>TM_SC_QUEST_LIST</c> (600) and <c>TM_SC_QUEST_STATUS</c> (601), Epic 7.3. Layout, sizes and
+/// gating:
 /// </summary>
 public static class GameQuestPackets
 {
@@ -46,9 +46,8 @@ public static class GameQuestPackets
     /// <para>
     /// <c>pendingQuests</c> is written as <c>0</c> and no table follows: the count is proven to exist
     /// (the client's table starts at <c>frame+0xb</c>) but the 8-byte entries themselves are never
-    /// walked by the 7.3 handler and their content is <c>NON ÉTABLI</c>
-    /// (<c>docs/packet-specs/socle-quetes.md</c> §6 écart 10, §8.7) — the socle therefore emits a zero
-    /// count rather than entries it cannot justify.
+    /// walked by the 7.3 handler and their content is <c>NON ÉTABLI</c> — the socle therefore emits a
+    /// zero count rather than entries it cannot justify.
     /// </para>
     /// </summary>
     public static byte[] BuildQuestList(IReadOnlyList<QuestListEntry> activeQuests)
@@ -135,7 +134,7 @@ public static class GameQuestPackets
 
     /// <summary>
     /// Writes exactly six 32-bit slots. A missing or short array is zero-padded — the slots the socle
-    /// cannot fill keep the value the fiche reserves (<c>0</c>) — while an over-long one is refused
+    /// cannot fill keep the reserved value (<c>0</c>) — while an over-long one is refused
     /// rather than silently truncated.
     /// </summary>
     private static void WriteSlots(Span<byte> destination, int[] slots, string fieldName)

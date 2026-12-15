@@ -164,7 +164,7 @@ public class MonsterAiService
             }
 
             // A character at 0 HP is not a target any more: the monster stops swinging and walks home
-            // instead of hitting a corpse. Death carries no packet of its own (§3.2), so the value of
+            // instead of hitting a corpse. Death carries no packet of its own, so the value of
             // CharacterHp is the whole of the dead state.
             if (info.IsInvisible || !MonsterAiRules.IsAlive(info.CharacterHp) || instance.Layer != info.Layer)
             {
@@ -402,8 +402,8 @@ public class MonsterAiService
 
     /// <summary>
     /// A frame about a monster for every other client that has it streamed, under that client's handle for
-    /// it (docs/packet-specs/socle-diffusion-combat.md). With <paramref name="mustSeeTarget"/>, only the
-    /// clients that also see the target player get it: an attack on a player they do not know is not theirs.
+    /// it. With <paramref name="mustSeeTarget"/>, only the clients that also see the target player get it:
+    /// an attack on a player they do not know is not theirs.
     /// </summary>
     private void ToOtherWatchers(GameClient target, long instanceId, bool mustSeeTarget,
         Func<GameClient, uint, byte[]> build)

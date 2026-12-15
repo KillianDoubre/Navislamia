@@ -24,9 +24,8 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// </para>
 /// <para>
 /// There is no builder for <c>TM_CS_TAKEOUT_COMMERCIAL_ITEM</c> (10005) here, on purpose: the server never
-/// emits it (see docs/packet-specs/socle-stockage-commercial.md §5.3).
+/// emits it.
 /// </para>
-/// See docs/packet-specs/socle-stockage-commercial.md.
 /// </summary>
 public static class GameCommercialStoragePackets
 {
@@ -96,7 +95,7 @@ public static class GameCommercialStoragePackets
         return packet;
     }
 
-    /// <summary>7-byte header + three <c>int32</c> + <c>raw_server_name[32]</c> (docs/packet-specs/10000-open-item-shop.md §3.2).</summary>
+    /// <summary>7-byte header + three <c>int32</c> + <c>raw_server_name[32]</c>.</summary>
     public const int OpenItemShopSize = 51;
 
     /// <summary>The bytes <c>raw_server_name</c> can hold before its terminating zero.</summary>

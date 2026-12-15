@@ -22,21 +22,19 @@ namespace Navislamia.Game.Services;
 /// inventory</strong> (<c>ICharacterService.GetItemByHandleAsync</c>) and answer the requester with a
 /// <c>TM_SC_WATCH_BOOTH</c> (703). The declared triplet only supplies the handle and the price; the 75
 /// byte motif comes from the inventory, because the server cannot invent a code, a uid, an endurance or
-/// the sockets (docs/packet-specs/socle-booths-visibilite.md §5.2 point 3). No frame is sent to anyone
-/// else on 700, 702 or 704 (§5.2 point 8).
+/// the sockets. No frame is sent to anyone else on 700, 702 or 704.
 ///
-/// Three decisions the specification left open, taken here and reported in the packet sheet's
-/// "A VERIFIER" section (the reference server is not available to settle them):
+/// Three decisions no reference settles, taken here (the reference server is not available to settle them):
 /// <list type="bullet">
 /// <item><description>a <c>702</c> naming a booth that is not open is refused with
 /// <see cref="ResultCode.NotExist"/> (1) and the handle as value, the code the repository already uses
-/// when a handle resolves to nothing (crafting socle §9.2, 203 drop §5.3) — §7.2;</description></item>
+/// when a handle resolves to nothing (crafting socle, 203 drop);</description></item>
 /// <item><description>a declared handle that no longer resolves is <strong>skipped</strong>: the record
 /// is left out and <c>count</c> drops with it, so the window stays coherent instead of failing
-/// entirely — §7.6;</description></item>
+/// entirely;</description></item>
 /// <item><description>the observation is forgotten on <c>704</c> and with the character session, and
 /// nowhere else: when the owner closes its booth (<c>701</c>) or leaves, the server has no channel to
-/// tell the observer, and the next <c>702</c> is what refreshes the window — §7.9.</description></item>
+/// tell the observer, and the next <c>702</c> is what refreshes the window.</description></item>
 /// </list>
 /// </summary>
 public class BoothWatchService : IBoothWatchService
@@ -69,8 +67,8 @@ public class BoothWatchService : IBoothWatchService
         }
 
         // The booth handle is matched against the CharacterHandle of a session holding an open booth: the
-        // repository has no handle → connection index, so the authorised clients are scanned (§5.2 point 7).
-        // The scan is bounded by the number of connected players and only runs on a player action.
+        // repository has no handle → connection index, so the authorised clients are scanned. The scan is
+        // bounded by the number of connected players and only runs on a player action.
         if (!TryFindBoothOwner(Sessions(sessions), target, out var owner))
         {
             _logger.Debug("TM_CS_WATCH_BOOTH from {clientTag} names booth {target}, which no open booth serves, refused",
@@ -126,8 +124,8 @@ public class BoothWatchService : IBoothWatchService
 
     /// <summary>
     /// The declared items resolved against the owner's bag, each with its declared price and with the
-    /// units still on offer as its count. An item gone from the bag (§7.6: moved, consumed) and an item
-    /// sold out are skipped, which keeps count and length coherent — the client checks neither (§3.6).
+    /// units still on offer as its count. An item gone from the bag (moved, consumed) and an item
+    /// sold out are skipped, which keeps count and length coherent — the client checks neither.
     /// </summary>
     private async Task<IReadOnlyList<BoothWatchItem>> ResolveItemsAsync(ConnectionInfo owner,
         StartBoothRequest booth)
@@ -179,11 +177,11 @@ public class BoothWatchService : IBoothWatchService
     }
 
     /// <summary>
-    /// The missing primitive of §5.2 point 7: the handle → session lookup. A handle is the booth of the
+    /// The handle → session lookup. A handle is the booth of the
     /// session whose <see cref="ConnectionInfo.CharacterHandle"/> equals it and which holds an open booth
-    /// — the identity the specification sanctions for the owner (§5.2 point 4), and the only one the
-    /// repository can build without a new registry. Pure and lock free: each session's booth state is read
-    /// through its own lock.
+    /// — the identity the specification sanctions for the owner, and the only one the repository can build
+    /// without a new registry. Pure and lock free: each session's booth state is read through its own
+    /// lock.
     /// </summary>
     public static bool TryFindBoothOwner(IEnumerable<ConnectionInfo> sessions, uint boothHandle,
         out ConnectionInfo owner)
@@ -209,7 +207,7 @@ public class BoothWatchService : IBoothWatchService
 
     /// <summary>
     /// The sessions behind the connected clients. <c>AuthorizedGameClients</c> is indexed by account name,
-    /// so the scan this service performs is over its values (§5.2 point 7).
+    /// so the scan this service performs is over its values.
     /// </summary>
     private static IEnumerable<ConnectionInfo> Sessions(IEnumerable<GameClient> clients)
     {

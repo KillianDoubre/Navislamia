@@ -22,11 +22,10 @@ using Serilog.Events;
 namespace Tests.Game;
 
 /// <summary>
-/// TM_CS_OPEN_ITEM_SHOP (10000) is a header-only request: 7 bytes on the wire, no field past the checksum
-/// at offset 6. The 7.3 client asks for the shop with the chat line /cshop instead; the official answers both with
+/// TM_CS_OPEN_ITEM_SHOP (10000) is a header-only request: 7 bytes on the wire, no field past the checksum at
+/// offset 6. The 7.3 client asks for the shop with the chat line /cshop instead; the official answers both with
 /// TM_SC_OPEN_ITEM_SHOP (10001), and so does the item shop service when one is configured (ItemShopTests). Without
 /// it, as in this harness, the frame is consumed and answered by nothing.
-/// See docs/packet-specs/10000-open-item-shop.md.
 /// </summary>
 [TestFixture]
 public class OpenItemShopPacketsTests
@@ -226,7 +225,7 @@ public class OpenItemShopPacketsTests
     [TestCase(15, TestName = "OnDataReceived_IgnoresAPaddedFrame")]
     public void OnDataReceived_IgnoresAFrameLongerThanTheHeader(int length)
     {
-        // Section 7a of the sheet leaves open whether the client expects 8 payload bytes for 10000. Since
+        // It is not established whether the client expects 8 payload bytes for 10000. Since
         // neither rzu nor NGemity declares a field, nothing is read: the extra bytes are consumed with the
         // frame, ignored, and never answered — the stream stays in sync either way.
         var frame = new byte[length];

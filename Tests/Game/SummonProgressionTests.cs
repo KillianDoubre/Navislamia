@@ -25,7 +25,7 @@ using Navislamia.Game.Services.Stats;
 
 namespace Tests.Game;
 
-/// <summary>A summon's stats, exp and levels (docs/packet-specs/socle-invocations-progression.md).</summary>
+/// <summary>A summon's stats, exp and levels.</summary>
 [TestFixture]
 public class SummonProgressionTests
 {

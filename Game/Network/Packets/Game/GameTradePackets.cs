@@ -23,7 +23,6 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// out of scope here. The builder is delivered with the offsets of the 36-byte frame so those two lots
 /// do not have to re-derive them.
 /// </para>
-/// See docs/packet-specs/socle-marche-npc.md.
 /// </summary>
 public static class GameTradePackets
 {

@@ -3,7 +3,7 @@
 Usage: python tools/export_field_prop_rules.py <data/epic7/FieldPropResource.csv>
 
 tools/Export-FieldProps writes the positions and the templates from the 9.4 SQL export; this adds what the
-official StructFieldProp/FieldPropManager use and the 9.4 rows lack or differ on (docs/packet-specs/socle-props.md):
+official StructFieldProp/FieldPropManager use and the 9.4 rows lack or differ on:
 use_count, regen_time and life_time (seconds, x100 like FieldPropLoader), casting_time, both activation conditions,
 the two drop slots (ratio over 100 000 000) and the Epic 7 script when the 9.4 one has no action. Run it again after
 Export-FieldProps.

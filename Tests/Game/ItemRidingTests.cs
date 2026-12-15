@@ -20,8 +20,8 @@ using Navislamia.Game.Services.Stats;
 namespace Tests.Game;
 
 /// <summary>
-/// Riding by item (<c>ITEM_EFFECT_INSTANT::TOGGLE_STATE</c>, <c>EF_RIDING</c>): docs/packet-specs/socle-monture-objet.md.
-/// The rental mount 550021 carries <c>opt_type_0 = 8</c>, state 7022 at level 10, and is reusable (type Use).
+/// Riding by item (<c>ITEM_EFFECT_INSTANT::TOGGLE_STATE</c>, <c>EF_RIDING</c>): The rental mount 550021 carries
+/// <c>opt_type_0 = 8</c>, state 7022 at level 10, and is reusable (type Use).
 /// </summary>
 [TestFixture]
 public class ItemRidingTests

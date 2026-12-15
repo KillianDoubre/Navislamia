@@ -14,14 +14,13 @@ namespace Tests.Game;
 
 /// <summary>
 /// The behaviour of the visibility socle of the player booth, driven through the real receive loop so
-/// that the enum, the dispatch arms and the handlers are exercised together
-/// (docs/packet-specs/socle-booths-visibilite.md §5.2 and §5.3): a <c>702</c> on an open booth answers a
-/// <c>703</c> whose items come from the owner's inventory, a <c>702</c> that names no servable booth is
-/// refused with the code the lot tranched, and a <c>704</c> is idempotent.
+/// that the enum, the dispatch arms and the handlers are exercised together: a <c>702</c> on an open
+/// booth answers a <c>703</c> whose items come from the owner's inventory, a <c>702</c> that names no
+/// servable booth is refused with the code the lot tranched, and a <c>704</c> is idempotent.
 ///
 /// NGemity implements none of this family (<c>Chihiro/src/Network/Messages.cpp:573-577</c> are five
 /// commented lines), so the only authority is the 7.3 client: the refusals, the skipped record and the
-/// purge are Navislamia decisions, listed in the packet sheet's "A VERIFIER" section.
+/// purge are Navislamia decisions.
 /// </summary>
 [TestFixture]
 public class BoothWatchTests
@@ -72,7 +71,7 @@ public class BoothWatchTests
         BinaryPrimitives.ReadInt64LittleEndian(packet.AsSpan(14 + 16, 8)).Should().Be(3,
             "a sell booth shows the units it still offers, never more than the stack holds");
         BinaryPrimitives.ReadInt64LittleEndian(packet.AsSpan(14 + 75, 8)).Should().Be(1500,
-            "the price is the declared one, verbatim — unit or total is not established (§7.7)");
+            "the price is the declared one, verbatim — unit or total is not established");
 
         StorageTestHarness.Session(watcher).WatchedBoothHandle.Should().Be(OwnerHandle,
             "the observation is kept on the connection, under the booth lock regime");
@@ -81,7 +80,7 @@ public class BoothWatchTests
     [Test]
     public void WatchBooth_OnABoothWhoseDeclaredHandleNoLongerResolves_SkipsThatRecordOnly()
     {
-        // §7.6: the object moved, was consumed or sold between the 700 and the 702. The lot skips the
+        // The object moved, was consumed or sold between the 700 and the 702. The lot skips the
         // record so count and length stay coherent, instead of failing the whole window.
         var kept = new ItemEntity { Id = DeclaredHandle, ItemResourceId = 240100, Amount = 1 };
 
@@ -133,7 +132,7 @@ public class BoothWatchTests
 
         result.RequestMsgID.Should().Be((ushort)GamePackets.TM_CS_WATCH_BOOTH);
         result.Result.Should().Be((ushort)ResultCode.NotExist,
-            "the lot tranched NotExist (1) for a booth no session serves; no source names a code (§7.2)");
+            "the lot tranched NotExist (1) for a booth no session serves; no source names a code");
         result.Value.Should().Be(unchecked((int)0x80000099u), "the handle that did not resolve");
     }
 
@@ -195,7 +194,7 @@ public class BoothWatchTests
     public void WatchBooth_WhileTheRequestersOwnBoothIsOpen_IsRefusedWithFiftyFive()
     {
         // smsg_booth_not_use_store: the client refuses "another store" while its own is open, and the
-        // server gate now covers 702 as well (fiche §5.2 point 9).
+        // server gate now covers 702 as well.
         var characters = A.Fake<ICharacterService>();
         var connection = new StorageTestHarness.FrameConnection(
             ClientFrame(GamePackets.TM_CS_WATCH_BOOTH, OwnerHandle));
@@ -269,7 +268,7 @@ public class BoothWatchTests
     [Test]
     public void TryFindBoothOwner_MatchesTheSessionWhoseHandleAndOpenBoothAgree()
     {
-        // The missing primitive of §5.2 point 7: the repository has no handle → connection index, so the
+        // The missing primitive: the repository has no handle → connection index, so the
         // authorised clients are scanned. Pure: it only reads session state.
         var matching = new ConnectionInfo { CharacterHandle = OwnerHandle };
         matching.OpenBooth(new StartBoothRequest(1, "S"u8.ToArray(), new[] { new BoothOpenItem(1, 1, 1) }));

@@ -12,9 +12,9 @@ using Serilog;
 namespace Navislamia.Game.Services.Friends;
 
 /// <summary>
-/// Friends and the block list (docs/packet-specs/socle-amis.md). The 7.3 client has no opcode for them: its
-/// messenger window sends <c>/add_friend</c>, <c>/del_friend</c>, <c>/add_denial</c> and <c>/del_denial</c> as chat
-/// lines and reads the <c>@FRIEND</c> answers. The rules are the official server's (<c>GameMessage.cpp</c>
+/// Friends and the block list. The 7.3 client has no opcode for them: its messenger window sends
+/// <c>/add_friend</c>, <c>/del_friend</c>, <c>/add_denial</c> and <c>/del_denial</c> as chat lines and reads the
+/// <c>@FRIEND</c> answers. The rules are the official server's (<c>GameMessage.cpp</c>
 /// <c>onAddFriend</c>…<c>onDelDenial</c>, <c>DB_Friends.cpp</c>, <c>SendMessage.cpp</c> <c>SendFriendsList</c>,
 /// <c>SendDenialsList</c>, <c>SendStatusMessageToFriendOfPlayer</c>).
 /// </summary>

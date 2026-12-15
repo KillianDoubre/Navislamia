@@ -5,8 +5,7 @@ using Navislamia.Game.Network.Packets.Enums;
 namespace Navislamia.Game.Network.Packets.Game;
 
 /// <summary>
-/// The two frames a monster's death puts on the wire for everyone around it
-/// (docs/packet-specs/socle-recompenses-monstres.md §3.2, §3.5).
+/// The two frames a monster's death puts on the wire for everyone around it.
 /// </summary>
 /// <remarks>
 /// Both are server to client only: the 7.3 client builds neither, so an incoming one is logged and dropped

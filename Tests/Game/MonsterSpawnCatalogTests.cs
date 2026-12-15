@@ -31,7 +31,7 @@ public class MonsterSpawnCatalogTests
     public void The_raid_populations_are_not_placed_in_the_open_world()
     {
         // monster_respawn.lua: raid_respawn is ignored on the fields and in ordinary dungeons, and the official server
-        // never reads g_vRaidMonsterRespawnInfo (docs/plan-contenu-73.md, lot 4): 3 630 instances left out.
+        // never reads g_vRaidMonsterRespawnInfo: 3 630 instances left out.
         using var document = JsonDocument.Parse(
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "monster-spawns.73.json")));
         var metadata = document.RootElement.GetProperty("Metadata");

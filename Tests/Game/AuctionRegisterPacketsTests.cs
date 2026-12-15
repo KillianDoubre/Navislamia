@@ -12,12 +12,11 @@ namespace Tests.Game;
 /// TM_CS_AUCTION_REGISTER (1309), the registration request of the auction house: 32 bytes, the widest and
 /// the only two-price frame of the family — the 7-byte header, <c>item_handle</c> (uint32) at 7,
 /// <c>item_count</c> (int32) at 11, <c>start_price</c> (int64) at 15, <c>instant_purchase_price</c>
-/// (int64) at 23 and <c>duration_type</c> (uint8) at 31, which is the last byte.
-/// The 7.3 client builds and sends it from the register button of SUIAuctionRegisterWnd (constructor
-/// 0x48DF30, single caller the stub 0x49E3AE, internal key 1160 = 0x488) and never receives it: it has no
-/// dedicated answer frame in any reference, and the client reads a generic TM_SC_RESULT (id 0) whose
-/// <c>request_msg_id</c> is 1309.
-/// See docs/packet-specs/1309-auction-register.md.
+/// (int64) at 23 and <c>duration_type</c> (uint8) at 31, which is the last byte. The 7.3 client builds
+/// and sends it from the register button of SUIAuctionRegisterWnd (constructor 0x48DF30, single caller
+/// the stub 0x49E3AE, internal key 1160 = 0x488) and never receives it: it has no dedicated answer frame
+/// in any reference, and the client reads a generic TM_SC_RESULT (id 0) whose <c>request_msg_id</c> is
+/// 1309.
 /// </summary>
 [TestFixture]
 public class AuctionRegisterPacketsTests
@@ -38,11 +37,11 @@ public class AuctionRegisterPacketsTests
     private const int ResultValueOffset = 11;
 
     /// <summary>
-    /// The 32-byte request as the client writes it, assembled by hand — never through
-    /// <see cref="GameAuctionPackets"/> — so that every offset asserted below is the client's own and not a
-    /// round trip through the reader under test. The client copies the message's fields one after the
-    /// other with no hole on the wire (spec §3.1, §3.2): its internal message reserves four bytes between
-    /// <c>item_count</c> and <c>start_price</c> and the sender skips them.
+    /// The 32-byte request as the client writes it, assembled by hand — never through <see
+    /// cref="GameAuctionPackets"/> — so that every offset asserted below is the client's own and not a
+    /// round trip through the reader under test. The client copies the message's fields one after the other
+    /// with no hole on the wire: its internal message reserves four bytes between <c>item_count</c> and
+    /// <c>start_price</c> and the sender skips them.
     /// </summary>
     private static byte[] ClientRegisterFrame(uint itemHandle = 1_000, int itemCount = 2,
         long startPrice = 1_000_000, long instantPurchasePrice = 3_000_000_000, byte durationType = 2)
@@ -87,14 +86,14 @@ public class AuctionRegisterPacketsTests
             "an id absent from GamePackets is dropped as \"Undefined packet ID\" before any dispatch, " +
             "and one present without a dispatch arm reaches the throwing switch");
 
-        // The dated trap of the sheet (§4): rzu gives TS_CS_AUCTION_REGISTER the id 2309 from EPIC_9_6_3
-        // on; in 7.3 the registration request is 1309 and 2309 belongs to no frame of this client, which
-        // owns a single construction site for 0x51D (spec §3.2).
+        // A dated trap: rzu gives TS_CS_AUCTION_REGISTER the id 2309 from EPIC_9_6_3 on;
+        // in 7.3 the registration request is 1309 and 2309 belongs to no frame of this client, which
+        // owns a single construction site for 0x51D.
         Enum.IsDefined(typeof(GamePackets), (ushort)2309).Should().BeFalse(
             "2309 is the EPIC_9_6_3 remap of 1309 and must not be declared here");
         ((ushort)GamePackets.TM_CS_AUCTION_REGISTER).Should().NotBe(2309);
 
-        // 1309 is not TM_CS_SUMMON either: the family's remaps kept TM_CS_SUMMON at 304 (spec §4).
+        // 1309 is not TM_CS_SUMMON either: the family's remaps kept TM_CS_SUMMON at 304.
         ((ushort)GamePackets.TM_CS_SUMMON).Should().Be(304);
 
         // The answer of this act is the generic result frame, never a TM_SC_AUCTION_* one: the family's
@@ -127,7 +126,7 @@ public class AuctionRegisterPacketsTests
     {
         // The fields are contiguous and in rzu's order: two int32, then two int64, then the byte. A hole
         // anywhere — typically the four reserved bytes of the client's internal message — would shift
-        // every price read after it (spec §3.1, §3.2).
+        // every price read after it.
         GameAuctionPackets.AuctionRegisterRequestItemCountOffset.Should()
             .Be(GameAuctionPackets.AuctionRegisterRequestItemHandleOffset + 4);
         GameAuctionPackets.AuctionRegisterRequestStartPriceOffset.Should()
@@ -194,7 +193,7 @@ public class AuctionRegisterPacketsTests
         frame[StartPriceOffset + 7].Should().Be(0x00);
 
         // instant_purchase_price, eight bytes at [23, 30]: 3 000 000 000 is 0xB2D05E00, so the upper
-        // dword is not zero — the field really is 64 bits wide (spec §3.1).
+        // dword is not zero — the field really is 64 bits wide.
         frame[InstantPurchasePriceOffset].Should().Be(0x00);
         frame[InstantPurchasePriceOffset + 1].Should().Be(0x5E);
         frame[InstantPurchasePriceOffset + 2].Should().Be(0xD0);
@@ -204,8 +203,8 @@ public class AuctionRegisterPacketsTests
         frame[InstantPurchasePriceOffset + 6].Should().Be(0x00);
         frame[InstantPurchasePriceOffset + 7].Should().Be(0x00);
 
-        // duration_type, one byte at [31]: the option button `common_radiobutton01` sends index + 1 = 2
-        // (spec §3.5), and nothing follows it.
+        // duration_type, one byte at [31]: the option button `common_radiobutton01` sends index + 1 =
+        // 2, and nothing follows it.
         frame[DurationTypeOffset].Should().Be(0x02);
         DurationTypeOffset.Should().Be(RequestLength - 1, "duration_type ends the frame");
     }
@@ -229,7 +228,7 @@ public class AuctionRegisterPacketsTests
     {
         // 3 000 000 000 does not fit in an int32: read through a 32-bit field, or truncated to one, the
         // instant purchase price would come back as something else. The client parses both edit controls
-        // straight into an int64 (spec §3.4), so the whole 64-bit field belongs to the price.
+        // straight into an int64, so the whole 64-bit field belongs to the price.
         const long expectedInstantPurchasePrice = 3_000_000_000L;
         const long expectedStartPrice = 2_500_000_000L;
         var frame = ClientRegisterFrame(startPrice: expectedStartPrice,
@@ -252,7 +251,7 @@ public class AuctionRegisterPacketsTests
     public void TryReadAuctionRegister_ReadsTheItemHandleUnsigned()
     {
         // The handle is a plain dword in the frame; 0xFFFFFFFF must come back as uint.MaxValue and never
-        // as -1 widened into the uint parameter (spec §4: `item_handle` is read unsigned, like the
+        // as -1 widened into the uint parameter (`item_handle` is read unsigned, like the
         // family's other handles).
         GameAuctionPackets.TryReadAuctionRegister(ClientRegisterFrame(itemHandle: uint.MaxValue),
             out var itemHandle, out _, out _, out _, out _).Should().BeTrue();
@@ -265,8 +264,8 @@ public class AuctionRegisterPacketsTests
     public void TryReadAuctionRegister_ReadsTheCountAsASignedInt32WithoutJudgingIt()
     {
         // rzu declares int32_t item_count and the client copies the selected row's cell; whether a
-        // non-positive or absurd count must be refused is an open decision (spec §7c), so the reader
-        // hands the value back exactly as the four bytes spell it — it neither clamps nor rejects.
+        // non-positive or absurd count must be refused is an open decision, so the reader hands the
+        // value back exactly as the four bytes spell it — it neither clamps nor rejects.
         GameAuctionPackets.TryReadAuctionRegister(ClientRegisterFrame(itemCount: -1), out _, out var count,
             out _, out _, out _).Should().BeTrue();
 
@@ -276,9 +275,9 @@ public class AuctionRegisterPacketsTests
     [Test]
     public void TryReadAuctionRegister_LeavesThePricesUnsignedInWidthAndUnjudged()
     {
-        // The sheet measures two int64 parsed from the edit controls with no visible bound (spec §7b):
-        // the reader hands the raw 64-bit values over, including a negative one, and refuses nothing —
-        // the bounds belong to the registration rules, which are not written.
+        // Measured in the client: two int64 parsed from the edit controls with no visible bound: the reader
+        // hands the raw 64-bit values over, including a negative one, and refuses nothing — the bounds
+        // belong to the registration rules, which are not written.
         GameAuctionPackets.TryReadAuctionRegister(
             ClientRegisterFrame(startPrice: long.MinValue, instantPurchasePrice: -1),
             out _, out _, out var startPrice, out var instantPurchasePrice, out _).Should().BeTrue();
@@ -294,9 +293,9 @@ public class AuctionRegisterPacketsTests
     [TestCase(255, TestName = "TryReadAuctionRegister_HandsOverAnOutOfDomainByte")]
     public void TryReadAuctionRegister_HandsTheDurationTypeOverWithoutDecidingItsDomain(byte durationType)
     {
-        // Measured: the client emits 1, 2 or 3 and never 0 (spec §3.5). What each value is worth in time,
-        // and whether 0 means "unspecified" and may be accepted, are decisions of Killian (spec §7a,
-        // §8 q1): the reader therefore bounds the frame only and never judges the byte.
+        // Measured: the client emits 1, 2 or 3 and never 0. What each value is worth in time, and whether
+        // 0 means "unspecified" and may be accepted, are decisions of Killian: the reader therefore
+        // bounds the frame only and never judges the byte.
         GameAuctionPackets.TryReadAuctionRegister(ClientRegisterFrame(durationType: durationType),
             out _, out _, out _, out _, out var readDurationType).Should().BeTrue();
 
@@ -315,7 +314,7 @@ public class AuctionRegisterPacketsTests
         // The exact length is the only accepted form: the layout is fixed, so a short frame would only
         // misalign its fields, and 36 is the trap of this lot — the client's internal message reserves a
         // dword between item_count and start_price, and a reader built from that message instead of from
-        // the wire would ask for 36 bytes (spec §3.2).
+        // the wire would ask for 36 bytes.
         var packet = new byte[length];
         Array.Copy(ClientRegisterFrame(), packet, Math.Min(length, RequestLength));
 
@@ -344,11 +343,11 @@ public class AuctionRegisterPacketsTests
     [Test]
     public void RegisterRequest_ExecutesNothingAndAnswersNothing()
     {
-        // The sheet is explicit: the registration is neither executed nor answered in this lot. Nothing in
-        // the server can write an announcement, no ResultCode for a well-formed request is established
-        // (spec §5.5, §7.1), and 1309 has no dedicated answer frame: answering Success would claim a
-        // registration that never happened, answering a refusal would invent a code. The client therefore
-        // receives no frame at all.
+        // By design: the registration is neither executed nor answered in this lot. Nothing in
+        // the server can write an announcement, no ResultCode for a well-formed request is established,
+        // and 1309 has no dedicated answer frame: answering Success would claim a registration that never
+        // happened, answering a refusal would invent a code. The client therefore receives no frame at
+        // all.
         var connection = new StorageTestHarness.FrameConnection(ClientRegisterFrame(itemHandle: 77));
         var client = StorageTestHarness.NewGameClient(connection);
 
@@ -363,10 +362,9 @@ public class AuctionRegisterPacketsTests
     [Test]
     public void RegisterRequest_OutOfDomainDurationStillAnswersNothing()
     {
-        // A duration_type of 0 is a frame the 7.3 client cannot build, but its fate is the open question 1
-        // of sheet §8: refusing it (spec §5.4 row 2) and accepting it as "unspecified" (spec §7a) are both
-        // defensible, so the lot only reports it and keeps the loop unchanged. The evidence for this
-        // choice is written in the sheet's §14.
+        // A duration_type of 0 is a frame the 7.3 client cannot build, but its fate is an open question:
+        // refusing it and accepting it as "unspecified" are both defensible, so the lot only reports it and
+        // keeps the loop unchanged.
         var connection = new StorageTestHarness.FrameConnection(ClientRegisterFrame(durationType: 0));
         var client = StorageTestHarness.NewGameClient(connection);
 
@@ -382,7 +380,7 @@ public class AuctionRegisterPacketsTests
     {
         // 31 bytes is a frame no client can build. The refusal is a TS_SC_RESULT carrying the request id —
         // never a TM_SC_AUCTION_* error frame, which exists in no reference and in no client — and it is
-        // the family's own InvalidArgument (spec §5.4, §5.7 item 4).
+        // the family's own InvalidArgument.
         var frame = new byte[RequestLength - 1];
         Array.Copy(ClientRegisterFrame(), frame, frame.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(0, 4), (uint)frame.Length);

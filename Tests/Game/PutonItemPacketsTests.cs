@@ -8,11 +8,11 @@ namespace Tests.Game;
 
 /// <summary>
 /// The wire offsets of <c>TM_CS_PUTON_ITEM</c> (200), the equip request whose port requirements the
-/// socle <c>docs/packet-specs/socle-exigences-equipement.md</c> gates: a 7 byte header, then the
-/// position (<c>int8</c>), the item handle and the target handle — 16 bytes in all (sheet §3). The
-/// position comes first at Epic 7.3; from <c>EPIC_9_6_7</c> rzu moves it after the two handles
+/// server gates: a 7 byte header, then the
+/// position (<c>int8</c>), the item handle and the target handle — 16 bytes in all. The position
+/// comes first at Epic 7.3; from <c>EPIC_9_6_7</c> rzu moves it after the two handles
 /// (<c>TS_CS_PUTON_ITEM.h:8-12</c>), so a later epic must not read offset 7 back without re-reading
-/// that header (sheet §4).
+/// that header.
 /// </summary>
 [TestFixture]
 public class PutonItemPacketsTests

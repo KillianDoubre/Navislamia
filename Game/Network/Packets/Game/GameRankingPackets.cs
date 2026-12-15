@@ -9,8 +9,8 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// <summary>
 /// The answer of the player-ranking family: <c>TM_SC_RANKING_TOP_RECORD</c> (5001). Its id is
 /// <c>X(5001, true)</c> in rzu — no version gating — and the 7.3 value is 5001. The request
-/// <c>TM_CS_RANKING_TOP_RECORD</c> (5000, a fixed 8-byte frame) is read by
-/// <see cref="GameActionPackets.TryReadRankingTopRecord"/>. See docs/packet-specs/socle-classements.md.
+/// <c>TM_CS_RANKING_TOP_RECORD</c> (5000, a fixed 8-byte frame) is read by <see
+/// cref="GameActionPackets.TryReadRankingTopRecord"/>.
 ///
 /// Wire layout, 7-byte header included — 20 + 41 x <c>records</c> bytes:
 /// <c>int8 ranking_type</c> (7), <c>uint16 requester_rank</c> (8), <c>int64 requester_score</c> (10),
@@ -44,7 +44,7 @@ public static class GameRankingPackets
     /// <summary>
     /// One answer entry. <paramref name="Score"/> is the raw wire value, in units of 1/10 000: the
     /// client divides both scores by 10 000 before using them, so the wire value is the displayed
-    /// value x 10 000 (spec §3.6, K-K4). <paramref name="Name"/> is truncated to 30 characters and
+    /// value x 10 000 (K-K4). <paramref name="Name"/> is truncated to 30 characters and
     /// NUL-terminated inside its 31-byte field, because the client copies it with a <c>strcpy</c>.
     /// </summary>
     public readonly record struct RankingRecord(ushort Rank, string Name, long Score);

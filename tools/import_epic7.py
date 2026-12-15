@@ -351,7 +351,7 @@ def main(argv):
         drop_staging(pending)
     print("\nMandatory client 7.3 filter" + (" (plan against current database)" if dry else ""))
     # Typed references follow official Resource/Script/NPC_ItemUP.lua:109,152-177,
-    # documented with all audited sources in filtre-ressources-73.md §5.
+    # kept with all their audited sources.
     # Errors propagate: an import cannot report success when its final filter fails.
     return prune_to_client73.main([args.client_dir] + ([] if dry else ["--apply"]))
 

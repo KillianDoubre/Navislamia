@@ -17,11 +17,10 @@ using Navislamia.Game.Services.Interfaces;
 namespace Tests.Game;
 
 /// <summary>
-/// TM_CS_SWAP_EQUIP (223) is header-only: 7 bytes, no payload, no result on success. See
-/// docs/packet-specs/223-swap-equip.md. There is no parser to test here, so the offsets are pinned on
-/// the frame itself and the dispatch is exercised against the real receive loop: a member of
-/// <see cref="GamePackets"/> that reaches the final switch throws "Unknown Packet Type" inside that
-/// loop, which this test would catch.
+/// TM_CS_SWAP_EQUIP (223) is header-only: 7 bytes, no payload, no result on success. There is no
+/// parser to test here, so the offsets are pinned on the frame itself and the dispatch is exercised
+/// against the real receive loop: a member of <see cref="GamePackets"/> that reaches the final switch
+/// throws "Unknown Packet Type" inside that loop, which this test would catch.
 /// </summary>
 [TestFixture]
 public class SwapEquipTests

@@ -12,7 +12,6 @@ namespace Tests.Game;
 /// offset 11) and the answer TM_SC_REGION_ACK (11) is 15 bytes as well (two int32, rx at offset 7 and ry at
 /// offset 11). The region indices are computed with the divisor announced to the client at login
 /// (WorldVisibility.RegionSize = 180), truncated toward zero.
-/// See docs/packet-specs/550-get-region-info.md.
 /// </summary>
 [TestFixture]
 public class RegionInfoPacketsTests

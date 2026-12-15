@@ -9,8 +9,7 @@ namespace Tests.Game;
 /// <summary>
 /// The decisions of the commercial storage (item shop) container that hold without a database: who may see
 /// a row, which rows become lines, the order and the cap of an emission, the two counters, the tailless
-/// quantity and the bounds of a takeout. See docs/packet-specs/socle-stockage-commercial-conteneur.md
-/// §5.1-§5.3 and §6.
+/// quantity and the bounds of a takeout.
 /// </summary>
 [TestFixture]
 public class CommercialStorageRulesTests
@@ -135,7 +134,7 @@ public class CommercialStorageRulesTests
     [Test]
     public void BuildEntries_LocksTheUidAgainstARowThatShadowsIt()
     {
-        // §5.2.2: (uint)row.Id == uid would give two rows one identity. The row whose id is the uid plus
+        // (uint)row.Id == uid would give two rows one identity. The row whose id is the uid plus
         // 2^32 is not addressable, so no line and no takeout can ever name it.
         var shadow = Row(id: (long)Uid + (1L << 32));
         CommercialStorageRules.IsAddressable(shadow).Should().BeFalse();

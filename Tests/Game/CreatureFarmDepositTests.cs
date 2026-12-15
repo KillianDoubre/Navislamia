@@ -18,7 +18,7 @@ using Navislamia.Game.Services.Creatures;
 namespace Tests.Game;
 
 /// <summary>
-/// The farm's deposition, docs/packet-specs/6002-foster-creature.md. The frame side: 6002 is 19 + 8T + 8C bytes
+/// The farm's deposition. The frame side: 6002 is 19 + 8T + 8C bytes
 /// (card handle +7, both counters +11/+15, both arrays +19) and its answer, TM_SC_RESULT_FOSTER (6003), is the
 /// 8-byte frame whose <c>result</c> sits at +7. The gesture side: the reference's order — the card, the ticket
 /// cost of its summon's key, the ticket stacks, the cracker stacks, the free slot, the row, then the
@@ -264,8 +264,8 @@ public class CreatureFarmDepositTests
     [Test]
     public async Task WithoutATicketCost_EveryDepositionIsRefused()
     {
-        // The cost table is not loaded (docs/packet-specs/6002-foster-creature.md §5.5): the seam answers 0 for
-        // every key, and no frame may be accepted on an unverified cost.
+        // The cost table is not loaded: the seam answers 0 for every key, and no frame may be accepted on an
+        // unverified cost.
         var farm = new Harness(cost: 0);
         farm.Items.Add(TicketResource, ItemType.FarmPass, TicketDuration, isCash: false);
         farm.Holds(TicketHandle, TicketResource, 5);
@@ -563,7 +563,7 @@ public class CreatureFarmDepositTests
         receive.Should().NotThrow();
         StorageTestHarness.WaitFor(() => connection.Sent.Count > 0);
 
-        connection.Sent.Should().ContainSingle("a well formed frame is always answered (§5.6)");
+        connection.Sent.Should().ContainSingle("a well formed frame is always answered");
         connection.Sent[0][7].Should().Be(0);
     }
 
@@ -589,7 +589,7 @@ public class CreatureFarmDepositTests
     public void AMalformedDeposit_IsLoggedAndNotAnswered()
     {
         // 27 bytes announced but both counters at zero: the reader bounds the frame, and the deposit's
-        // convention keeps a malformed one unanswered (§5.6).
+        // convention keeps a malformed one unanswered.
         var frame = new byte[27];
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(0, 4), 27);
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4, 2), (ushort)GamePackets.TM_CS_FOSTER_CREATURE);

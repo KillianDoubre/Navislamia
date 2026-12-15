@@ -111,9 +111,9 @@ public class TelecasterContext : SoftDeletionContext
 
     /// <summary>
     /// The commercial storage (item shop) container: one table of its own, never the kept/auction
-    /// <c>ItemStorages</c> (docs/packet-specs/socle-stockage-commercial-conteneur.md §5.1). The index is
-    /// the pair the read path filters on at every world entry: the account of the reader and the target
-    /// of the delivery, which is empty for an account-level purchase.
+    /// <c>ItemStorages</c>. The index is the pair the read path filters on at every world entry: the
+    /// account of the reader and the target of the delivery, which is empty for an account-level
+    /// purchase.
     /// </summary>
     private static void ConfigurePaidItems(ModelBuilder modelBuilder)
     {
@@ -208,7 +208,7 @@ public class TelecasterContext : SoftDeletionContext
             .WithMany(i => i.PartyMembers)
             .HasForeignKey(c => c.PartyId);
         
-        // A leader may have led parties before (soft-deleted rows keep them): not unique (socle-groupe.md §persistance).
+        // A leader may have led parties before (soft-deleted rows keep them): not unique.
         modelBuilder.Entity<PartyEntity>()
             .HasOne(p => p.Leader)
             .WithMany()

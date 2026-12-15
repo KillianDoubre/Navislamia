@@ -8,7 +8,7 @@ namespace Navislamia.Game.Services;
 /// are ported from <c>WorldSession::onDropItem</c> in NGemity
 /// (Chihiro/src/Network/GameNetwork/WorldSession.cpp:1433-1443); the equipped-item refusal is our own,
 /// neither reference has it. A "may not drop" flag stays absent: it is not exploitable in this
-/// repository (see docs/packet-specs/203-drop-item.md §5.3 and §7).
+/// repository.
 /// </summary>
 public static class GroundItemDropRules
 {

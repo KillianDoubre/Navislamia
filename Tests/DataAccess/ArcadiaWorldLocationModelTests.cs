@@ -10,7 +10,7 @@ using Navislamia.Game.DataAccess.Entities.Arcadia;
 namespace Tests.DataAccess;
 
 /// <summary>
-/// The `WorldLocations` mapping and its migration. The fiche 902/903 asks for a DbSet nobody had mapped
+/// The `WorldLocations` mapping and its migration. Packets 902/903 need a DbSet nobody had mapped
 /// before, so the table does not exist in any migrated Arcadia database yet: the migration is part of the
 /// packet's delivery, and an unmigrated table makes `WorldRepository.LoadWorldIntoMemory` fail at startup.
 /// These two tests are the offline proof that the model, the migration target model (the `.Designer.cs`)

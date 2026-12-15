@@ -4,9 +4,9 @@ using Navislamia.Game.Network.Clients;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The trade half of the player booth (docs/packet-specs/705-buy-from-booth.md): publishing an open booth
-/// to the players who see its owner, naming booths (707/708), closing them (709), and the two trades,
-/// buying from a sell booth (705) and selling to a buy booth (706), both reported to the owner with 710.
+/// The trade half of the player booth: publishing an open booth to the players who see its owner, naming
+/// booths (707/708), closing them (709), and the two trades, buying from a sell booth (705) and selling
+/// to a buy booth (706), both reported to the owner with 710.
 /// </summary>
 public interface IBoothTradeService
 {

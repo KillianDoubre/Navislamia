@@ -125,7 +125,7 @@ public class Client : IDisposable
     /// still held by the services that outlive the session — a monster's damage ledger and last attacker, a corpse
     /// waiting for its leave, a ground item's owner — and the next tick that read one threw: the combat tick was
     /// abandoned for every player, and a monster hit by a player who left could no longer die (found by the load
-    /// test, docs/packet-specs/test-de-charge.md). They stay; a send to the closed connection is dropped.
+    /// test). They stay; a send to the closed connection is dropped.
     /// </remarks>
     public void Dispose()
     {

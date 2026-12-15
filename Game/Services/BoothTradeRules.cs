@@ -23,9 +23,9 @@ public sealed record BoothReservation(ResultCode Result, IReadOnlyList<BoothTrad
 }
 
 /// <summary>
-/// The trade rules of the player booth (docs/packet-specs/705-buy-from-booth.md §5). No reference
-/// implements a booth trade — NGemity declares the packets and handles none — so these rules are
-/// Navislamia's, each one stated where the client or a reference constrains it:
+/// The trade rules of the player booth. No reference implements a booth trade — NGemity declares
+/// the packets and handles none — so these rules are Navislamia's, each one stated where the client
+/// or a reference constrains it:
 /// <list type="bullet">
 /// <item><description><b>type 1 sells, type 2 buys</b>: the 7.3 client makes 1 the default of its creation
 /// window (<c>setne al</c> / <c>inc al</c>, <c>SFrame.exe 0x48D5FB</c>) and keeps <c>type == 1</c> as the

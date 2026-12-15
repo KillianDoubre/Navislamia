@@ -81,7 +81,7 @@ public partial class DungeonTests
     public void Imported_resources_preserve_regions_levels_and_all_difficulties()
     {
         _catalog.Dungeons.Should().HaveCount(21);
-        // The Epic 7 instances only, Vulcanus and Cubric: 40000-70000 are 9.4 content (socle-donjons-instances-secrets.md).
+        // The Epic 7 instances only, Vulcanus and Cubric: 40000-70000 are 9.4 content.
         _catalog.Instances.Keys.Should().BeEquivalentTo(new[] { 20000, 30000 });
         new DungeonCatalog(Options.Create(new DungeonOptions { TimeZone = "UTC" })).Instances.Keys.Should()
             .Equal(new[] { 20000 }, "a server leaves out Cubric, whose map the 7.3 client does not hold (ClientLaterContent)");

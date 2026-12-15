@@ -104,7 +104,7 @@ public class ItemUseService : IItemUseService
         }
 
         // A resource the catalog does not know cannot be judged: refusing it would be an unproven
-        // refusal, so the use is left ungated (fiche §6).
+        // refusal, so the use is left ungated.
         if (_catalog.TryGetLevels((int)item.ItemResourceId, out var levels))
         {
             var gate = ItemUseRules.CheckUseLevel(info.CharacterLevel, levels);
@@ -170,7 +170,7 @@ public class ItemUseService : IItemUseService
             }
         }
 
-        // TOGGLE_STATE (a ride item): on, off, or refused before anything else happens (docs/packet-specs/socle-monture-objet.md).
+        // TOGGLE_STATE (a ride item): on, off, or refused before anything else happens.
         if (hasFields && fields.StateId is > 0 && HasEffect(fields, ItemEffectInstant.ToggleState))
         {
             var toggle = await ToggleStateAsync(client, item, request.ItemHandle, (int)fields.StateId.Value,

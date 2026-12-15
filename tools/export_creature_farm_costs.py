@@ -6,7 +6,7 @@ Program.ConfigureCreatureFarmTicketCosts. The source is the client table, not th
 whose form 2 costs 7..10 where the 7.3 client costs 3..12), and it is excluded from Git anyway
 (reference/README.md). Only the client copy prices what the 7.3 client can deposit.
 
-Layout of db_creaturefarm.rdb (measured, docs/packet-specs/socle-cout-tickets-ferme.md §3.1): a
+Layout of db_creaturefarm.rdb (measured): a
 128-byte header (ASCII date then zeroes), a uint32 record count at 0x80, then one 4-byte record per
 key, in increasing (rate, form, enhance_level) order: rate @0, form @1, enhance_level @2 and the
 ticket_count it returns @3 — four uint8, which is the column order the official

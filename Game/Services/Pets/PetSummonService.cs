@@ -45,13 +45,12 @@ public interface IPetSummonService
 }
 
 /// <summary>
-/// Calling a familier (pet) with its cage, and naming it. The 7.3 cage item carries the effect
-/// <c>SummonPet</c> (90) with no pet in its values: the pet is the client table's row whose <c>cage_id</c> is
-/// the item (<see cref="IPetCatalog"/>). One pet at a time, toggled by its cage
-/// (<see cref="PetSummonRules.Decide"/>). Its name is stored per cage (<c>Pets</c>); an unnamed pet opens the
-/// client's name box (353) instead of coming out until the master names it (354). The frames follow the official
-/// server: every pet is registered once (351) under the handle its calls use, a call only puts it in the world;
-/// see docs/packet-specs/socle-familier-pet.md §15-18.
+/// Calling a familier (pet) with its cage, and naming it. The 7.3 cage item carries the effect <c>SummonPet</c>
+/// (90) with no pet in its values: the pet is the client table's row whose <c>cage_id</c> is the item (<see
+/// cref="IPetCatalog"/>). One pet at a time, toggled by its cage (<see cref="PetSummonRules.Decide"/>). Its name
+/// is stored per cage (<c>Pets</c>); an unnamed pet opens the client's name box (353) instead of coming out
+/// until the master names it (354). The frames follow the official server: every pet is registered once (351)
+/// under the handle its calls use, a call only puts it in the world;
 /// </summary>
 public class PetSummonService : IPetSummonService
 {

@@ -14,8 +14,7 @@ namespace Tests.Game;
 /// <summary>
 /// TM_CS_STORAGE (212) is 20 bytes on the wire — the 7-byte header, a uint32 item handle at offset 7, a
 /// mode at offset 11 and a signed int64 count at offset 12 — while TM_SC_OPEN_STORAGE (211) is the 7-byte
-/// header alone for Epic 7.3: rzu only adds maxStorageItemCount from EPIC_7_4 on. See
-/// docs/packet-specs/211-212-storage.md §3.
+/// header alone for Epic 7.3: rzu only adds maxStorageItemCount from EPIC_7_4 on.
 /// </summary>
 [TestFixture]
 public class StoragePacketsTests

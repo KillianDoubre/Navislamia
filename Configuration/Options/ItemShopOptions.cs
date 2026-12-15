@@ -4,9 +4,9 @@ namespace Navislamia.Configuration.Options;
 
 /// <summary>
 /// The item shop: the web page the 7.3 client opens on a <c>TM_SC_OPEN_ITEM_SHOP</c> (10001) and the points it is paid
-/// with (docs/packet-specs/10000-open-item-shop.md, *Boutique livrée*). <see cref="Enabled"/>, <see cref="Url"/> and
-/// the lifetimes come from the <c>ItemShop</c> section of <c>appsettings</c>; <see cref="Entries"/> from
-/// <c>DevConsole/item-shop.73.json</c>, read with System.Text.Json at startup like the other catalogues.
+/// with. <see cref="Enabled"/>, <see cref="Url"/> and the lifetimes come from the <c>ItemShop</c> section of
+/// <c>appsettings</c>; <see cref="Entries"/> from <c>DevConsole/item-shop.73.json</c>, read with System.Text.Json at
+/// startup like the other catalogues.
 /// </summary>
 public class ItemShopOptions
 {

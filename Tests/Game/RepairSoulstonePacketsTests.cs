@@ -33,11 +33,10 @@ namespace Tests.Game;
 /// frame whose six slots are all zero (predicate <c>0x56b270-0x56b2ae</c>).
 /// </para>
 /// <para>
-/// The repository reads, bounds and resolves the frame, then refuses it: no reference describes a
-/// recharging engine, a Lak cost, a formula or where a stone's Soul Power lives, and no frame of the family
-/// carries a result (fiche §5.2, §7). The tests below therefore assert the wire layout, the refusals and the
-/// fact that a zero slot is a sentinel and never an item — not a working recharge. See
-/// docs/packet-specs/262-repair-soulstone.md and docs/packet-specs/socle-artisanat-objets.md.
+/// The repository reads, bounds and resolves the frame, then refuses it: no reference describes a recharging
+/// engine, a Lak cost, a formula or where a stone's Soul Power lives, and no frame of the family carries a
+/// result. The tests below therefore assert the wire layout, the refusals and the fact that a zero slot is a
+/// sentinel and never an item — not a working recharge.
 /// </para>
 /// </summary>
 [TestFixture]
@@ -356,11 +355,11 @@ public class RepairSoulstonePacketsTests
     [Test]
     public async Task HandleAsync_RequiresNoContactStateAndWritesNone()
     {
-        // NGemity arms SetLastContact("RepairSoulStone", 1) when it opens the window (Messages.cpp:939) and
-        // its model reads that state for 260; the repository's equivalent is the dialog page's own trigger
-        // list. The specification leaves 262 without any guard (it prescribes no contact state: fiche §5.4),
-        // and this lot invents none — nothing is read and nothing is written, so the frame is refused the
-        // same way whatever the session held before.
+        // NGemity arms SetLastContact(1) when it opens the window (Messages.cpp:939) and its model reads
+        // that state for 260; the repository's equivalent is the dialog page's own trigger list. The
+        // specification leaves 262 without any guard (no contact state is prescribed), and this
+        // lot invents none — nothing is read and nothing is written, so the frame is refused the same way
+        // whatever the session held before.
         var harness = Build();
         AnswersWithItems(harness, SixHandles);
         harness.Session.NpcDialogHandle = 0x40000001u;

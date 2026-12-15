@@ -7,9 +7,9 @@ namespace Navislamia.Game.Network.Packets.Game;
 
 /// <summary>
 /// <c>TM_SC_MIX_RESULT</c> (257) at Epic 7.3: header (7) + <c>count</c> <c>uint32</c> @7 + <c>count</c> item
-/// handles from @11, <b>11 + 4 × M</b> bytes. rzu's <c>type</c> field is gated <c>>= EPIC_8_1</c> and absent
-/// (docs/packet-specs/socle-artisanat-ressources.md §3.2). The handles are the items whose state the client
-/// must refresh: the target of a successful craft, none after a failure.
+/// handles from @11, <b>11 + 4 × M</b> bytes. rzu's <c>type</c> field is gated <c>>= EPIC_8_1</c> and
+/// absent. The handles are the items whose state the client must refresh: the target of a successful craft,
+/// none after a failure.
 /// </summary>
 public static class GameCraftingPackets
 {

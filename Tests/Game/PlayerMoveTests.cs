@@ -17,8 +17,7 @@ using NUnit.Framework;
 namespace Tests.Game;
 
 /// <summary>
-/// The official <c>onMoveRequest</c>/<c>GetValidWayPoint</c> checks and the death stop
-/// (docs/packet-specs/socle-anti-triche-deplacement.md).
+/// The official <c>onMoveRequest</c>/<c>GetValidWayPoint</c> checks and the death stop.
 /// </summary>
 [TestFixture]
 public class PlayerMoveTests
@@ -32,9 +31,8 @@ public class PlayerMoveTests
     private static readonly (float X, float Y)[] East = { (1080, 1000) };
 
     /// <summary>
-    /// A NaN or infinite coordinate in a request is refused before it reaches any integer conversion: since .NET 9 a
-    /// NaN converts to 0 rather than int.MinValue (docs/plan-migration-net10.md, 3.2), and neither must ever be a
-    /// position.
+    /// A NaN or infinite coordinate in a request is refused before it reaches any integer conversion: since.NET 9 a
+    /// NaN converts to 0 rather than int.MinValue (3.2), and neither must ever be a position.
     /// </summary>
     [TestCase(float.NaN, 1010f)]
     [TestCase(1010f, float.NaN)]

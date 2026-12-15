@@ -17,20 +17,18 @@ namespace Navislamia.Game.Services;
 /// </remarks>
 public static class WorldObjectStreamer
 {
-    /// <param name="visibilityLock">Guards the client's maps; the world ticks and the client thread
-    /// both reach them.</param>
-    /// <param name="inRange">What the spatial index says is inside the view.</param>
-    /// <param name="getId">The object's stable instance id, the key of the visible set.</param>
-    /// <param name="buildEnter">Builds the object's enter packet for the handle it is given.</param>
-    /// <param name="handlesById">The client's visible set.</param>
-    /// <param name="idsByHandle">Optional reverse map, for kinds the client can act on by handle.</param>
-    /// <param name="canEnter">Whether the object may be streamed. One that may not but is already
-    /// visible stays visible rather than leaving: a monster's corpse outlives its death, and its
-    /// <c>TS_SC_LEAVE</c> is deferred by the combat tick so the client can play the animation.</param>
-    /// <param name="onEntered">Optional follow-up, called under the same lock and with the same handle,
-    /// once the object's handle is recorded. It exists so a frame that races this one cannot miss the
-    /// object: a monster brings the states it already carries here (docs/packet-specs/
-    /// socle-etats-monstre-entree.md).</param>
+    /// <param name="visibilityLock">Guards the client's maps; the world ticks and the client thread both
+    /// reach them.</param> <param name="inRange">What the spatial index says is inside the view.</param>
+    /// <param name="getId">The object's stable instance id, the key of the visible set.</param> <param
+    /// name="buildEnter">Builds the object's enter packet for the handle it is given.</param> <param
+    /// name="handlesById">The client's visible set.</param> <param name="idsByHandle">Optional reverse
+    /// map, for kinds the client can act on by handle.</param> <param name="canEnter">Whether the object
+    /// may be streamed. One that may not but is already visible stays visible rather than leaving: a
+    /// monster's corpse outlives its death, and its <c>TS_SC_LEAVE</c> is deferred by the combat tick so
+    /// the client can play the animation.</param> <param name="onEntered">Optional follow-up, called
+    /// under the same lock and with the same handle, once the object's handle is recorded. It exists so a
+    /// frame that races this one cannot miss the object: a monster brings the states it already carries
+    /// here.</param>
     public static void Stream<T>(
         GameClient client,
         System.Threading.Lock visibilityLock,

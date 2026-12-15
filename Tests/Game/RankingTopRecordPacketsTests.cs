@@ -9,7 +9,7 @@ using Navislamia.Game.Network.Packets.Game;
 namespace Tests.Game;
 
 /// <summary>
-/// The player-ranking family, lot K1 of docs/packet-specs/socle-classements.md:
+/// The player-ranking family:
 /// TM_CS_RANKING_TOP_RECORD (5000) is a fixed 8-byte frame (7-byte header + int8 ranking_type at offset 7)
 /// and TM_SC_RANKING_TOP_RECORD (5001) is 20 + 41 x records bytes (header, int8 ranking_type at 7,
 /// uint16 requester_rank at 8, int64 requester_score at 10, uint16 records at 18, then 41-byte entries

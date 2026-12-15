@@ -19,7 +19,7 @@ using Navislamia.Game.Services.Stats;
 
 namespace Tests.Game;
 
-/// <summary>A summon in a fight: hate, damage, death and its hold (docs/packet-specs/socle-invocations-progression.md).</summary>
+/// <summary>A summon in a fight: hate, damage, death and its hold.</summary>
 [TestFixture]
 public class SummonCombatTests
 {

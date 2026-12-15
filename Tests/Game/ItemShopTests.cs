@@ -18,8 +18,8 @@ using Navislamia.Game.Services.ItemShop;
 namespace Tests.Game;
 
 /// <summary>
-/// The item shop (docs/packet-specs/10000-open-item-shop.md, *Boutique livrée*): the 10001 frame, the URL id the client
-/// builds from it, the one-time passwords, the catalogue, the points and the page.
+/// The item shop: the 10001 frame, the URL id the client builds from it, the one-time passwords, the catalogue, the
+/// points and the page.
 /// </summary>
 [TestFixture]
 public class ItemShopTests

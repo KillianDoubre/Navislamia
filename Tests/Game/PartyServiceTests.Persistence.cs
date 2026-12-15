@@ -16,7 +16,7 @@ using Npgsql;
 
 namespace Tests.Game;
 
-/// <summary>The parties across restarts (socle-groupe.md, *Persistance*, Trello 6nctY154).</summary>
+/// <summary>The parties across restarts (Trello 6nctY154).</summary>
 public partial class PartyServiceTests
 {
     private sealed class RecordingStore : IPartyStore

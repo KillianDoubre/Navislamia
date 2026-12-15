@@ -59,7 +59,7 @@ public class ItemShopRepository : IItemShopRepository
         context.PaidItems.Add(new PaidItemEntity
         {
             AccountId = purchase.AccountId,
-            // An account-wide line: any character of the account takes it (§5.2.3 of the container sheet), the
+            // An account-wide line: any character of the account takes it, the
             // official "bought on the web site" case (avatar_id -1, DB_CommercialItemStorage.cpp:156).
             CharacterId = null,
             CharacterName = purchase.CharacterName,

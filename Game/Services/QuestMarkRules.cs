@@ -4,10 +4,9 @@ using Navislamia.Game.Network.Packets.Enums;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The quest mark over an NPC's head, for one player (docs/packet-specs/socle-marqueurs-quete.md): the NPC's creature
-/// status carries it (<c>TS_SC_ENTER</c> @26, <c>TS_SC_STATUS_CHANGE</c> 500), one bit at most, the first that holds of
-/// <c>GetStatusCode</c> (<c>GameMessage.cpp:1843-1856</c>): a quest to hand in ("?"), else one to take ("!"), else one in
-/// progress.
+/// The quest mark over an NPC's head, for one player: the NPC's creature status carries it (<c>TS_SC_ENTER</c> @26,
+/// <c>TS_SC_STATUS_CHANGE</c> 500), one bit at most, the first that holds of <c>GetStatusCode</c>
+/// (<c>GameMessage.cpp:1843-1856</c>): a quest to hand in, else one to take, else one in progress.
 /// </summary>
 public static class QuestMarkRules
 {

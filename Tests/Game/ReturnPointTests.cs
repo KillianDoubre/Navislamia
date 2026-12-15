@@ -13,7 +13,7 @@ using Navislamia.Game.Services.ReturnPoints;
 
 namespace Tests.Game;
 
-/// <summary>docs/packet-specs/socle-point-de-retour.md.</summary>
+/// <summary>The return point, the race start points and the town teleporters.</summary>
 [TestFixture]
 public class ReturnPointTests
 {

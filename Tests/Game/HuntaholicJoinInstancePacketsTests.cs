@@ -15,9 +15,8 @@ namespace Tests.Game;
 /// TM_CS_HUNTAHOLIC_JOIN_INSTANCE (4004) is 28 bytes on the wire — the 7-byte header, a signed int32
 /// <c>instance_no</c> at offset 7 and a fixed 17-byte password buffer at 11 — and is answered by nothing in this
 /// lot: no reference declares a server to client packet for 4004, and the one client reaction identified (the
-/// daily quota refusal with <c>result = 0x20</c>) prints the room *creation* notice, so it is not emitted.
-/// The client writes the length 28 in hard, so a short or padded frame is refused before any field is read.
-/// See docs/packet-specs/4004-huntaholic-join-instance.md §3, §3.4, §5.2, §5.3.
+/// daily quota refusal with <c>result = 0x20</c>) prints the room *creation* notice, so it is not emitted. The
+/// client writes the length 28 in hard, so a short or padded frame is refused before any field is read.
 /// </summary>
 [TestFixture]
 public class HuntaholicJoinInstancePacketsTests

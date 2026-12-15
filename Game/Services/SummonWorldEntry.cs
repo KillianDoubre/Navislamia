@@ -4,8 +4,7 @@ namespace Navislamia.Game.Services;
 
 /// <summary>
 /// Everything <see cref="SummonWorldService"/> needs to put one summon on the wire, and nothing else:
-/// what a reference settles is defaulted or documented, what it does not is <b>caller-supplied</b>, as
-/// <c>docs/packet-specs/socle-invocation-monde.md</c> §7 requires. A field whose value is still open is
+/// what a reference settles is defaulted or documented, what it does not is <b>caller-supplied</b>. A field whose value is still open is
 /// never given a plausible-looking default here — the caller states it or the summon does not enter.
 /// </summary>
 public sealed class SummonWorldEntry
@@ -14,26 +13,26 @@ public sealed class SummonWorldEntry
     /// <summary>
     /// The card the summon belongs to — <c>card_handle</c>, the first field of <c>TS_SC_ADD_SUMMON_INFO</c>
     /// (301, absolute offset 7, <c>BuildAddSummonInfo</c>) and of <c>TS_SC_REMOVE_SUMMON_INFO</c> (302).
-    /// <c>SummonEntity.CardItemId</c> per §6.
+    /// <c>SummonEntity.CardItemId</c>.
     /// </summary>
     public uint CardHandle { get; init; }
 
     /// <summary>
     /// <c>code</c> of the 301 and <c>summon_code</c> of the entry (3, offset 68): the reference reads
-    /// <c>SummonEntity.SummonResourceId</c> for the second and the same value for the first — the narrowing
-    /// §6 records — but the caller supplies it because no foreign key guarantees the column holds a
-    /// <c>SummonResource.id</c> (<c>NON ÉTABLI</c> 3). Written as an <c>int32</c> in the 301 and as an
-    /// encoded <c>uint32</c> in the 3: the two fields carry one value, the cast is the only difference.
+    /// <c>SummonEntity.SummonResourceId</c> for the second and the same value for the first — a narrowing —
+    /// but the caller supplies it because no foreign key guarantees the column holds a
+    /// <c>SummonResource.id</c>. Written as an <c>int32</c> in the 301 and as an encoded <c>uint32</c> in
+    /// the 3: the two fields carry one value, the cast is the only difference.
     /// </summary>
     public int Code { get; set; }
 
-    /// <summary>The summon's display name — <c>SummonEntity.Name</c>, 18 usable characters (§3.1, offset 76).</summary>
+    /// <summary>The summon's display name — <c>SummonEntity.Name</c>, 18 usable characters (offset 76).</summary>
     public string Name { get; set; } = string.Empty;
 
     /// <summary><c>SummonEntity.Lv</c>: level of the entry (offset 50) and of the 301 (offset 44).</summary>
     public int Level { get; set; }
 
-    /// <summary><c>SummonEntity.Sp</c> — the 301 only; the entry tram carries no SP (§3.1).</summary>
+    /// <summary><c>SummonEntity.Sp</c> — the 301 only; the entry tram carries no SP.</summary>
     public int Sp { get; init; }
 
     /// <summary>The summon's current health: <c>hp</c> of the entry only — the 301 carries no HP.</summary>
@@ -41,7 +40,7 @@ public sealed class SummonWorldEntry
 
     /// <summary>
     /// <c>max_hp</c> of the entry. <b>Caller-supplied</b>: NGemity sends the summon's own maximum, which is
-    /// not implemented on its side either, so no reference settles the value (§7, <c>NON ÉTABLI</c> 5).
+    /// not implemented on its side either, so no reference settles the value.
     /// </summary>
     public int MaxHp { get; init; }
 
@@ -53,38 +52,38 @@ public sealed class SummonWorldEntry
 
     /// <summary>
     /// <c>face_direction</c> of the entry (offset 30), copied from the master's by the reference: the
-    /// caller decides from the master's state (§5.2).
+    /// caller decides from the master's state.
     /// </summary>
     public float FaceDirection { get; init; }
 
     /// <summary>
     /// The <c>z</c> the summon is placed at. <b>Caller-supplied</b>: the reference sends the summon's own
-    /// <c>z</c>, which its placement never sets — do not assume the master's (§5.2, <c>NON ÉTABLI</c> 6).
+    /// <c>z</c>, which its placement never sets — do not assume the master's.
     /// </summary>
     public float Z { get; init; }
 
     /// <summary>
-    /// <c>enhance</c> of the entry (offset 95), a field Epic ≥ 7.1 added and nothing fills yet
-    /// (<c>NON ÉTABLI</c> 7). Leave at 0 while no source exists.
+    /// <c>enhance</c> of the entry (offset 95), a field Epic ≥ 7.1 added and nothing fills yet.
+    /// Leave at 0 while no source exists.
     /// </summary>
     public byte Enhance { get; init; }
 
     /// <summary>
-    /// 1 on the first entry into the world, 0 on a re-entry (offset 59, <c>NON ÉTABLI</c> 8).
+    /// 1 on the first entry into the world, 0 on a re-entry (offset 59).
     /// </summary>
     public bool IsFirstEnter { get; init; }
 
     /// <summary>
-    /// The bounded jitter applied to the master's position: one of
-    /// <see cref="SummonWorldService.SummonNoiseRange"/> (summoning), <see
+    /// The bounded jitter applied to the master's position: one of <see
+    /// cref="SummonWorldService.SummonNoiseRange"/> (summoning), <see
     /// cref="SummonWorldService.LoginNoiseRange"/> (login) or <see
-    /// cref="SummonWorldService.WarpNoiseRange"/> (warp) — the caller knows which path it is on.
-    /// 0 places the summon exactly on its master, which the reference never does (§5.2, §5.4).
+    /// cref="SummonWorldService.WarpNoiseRange"/> (warp) — the caller knows which path it is on. 0
+    /// places the summon exactly on its master, which the reference never does.
     /// </summary>
     public int NoiseRange { get; init; }
 
     /// <summary>
-    /// Reads the fields a summon's own row carries (§6) and takes the rest from the caller — the shape
+    /// Reads the fields a summon's own row carries and takes the rest from the caller — the shape
     /// <c>GameSummonPackets.BuildAddSummonInfo(SummonEntity, …)</c> already uses.
     /// </summary>
     public static SummonWorldEntry FromEntity(SummonEntity summon, int code, int maxHp, int maxMp,

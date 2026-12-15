@@ -16,9 +16,8 @@ using Navislamia.Game.Services.Pets;
 namespace Tests.Game;
 
 /// <summary>
-/// Calling a pet with its cage and naming it (docs/packet-specs/socle-familier-pet.md §15-17): the cage → pet
-/// link of the 7.3 client table, the toggle, the frames sent through <see cref="PetWorldService"/>, and the
-/// 353/354 name exchange.
+/// Calling a pet with its cage and naming it: the cage → pet link of the 7.3 client table, the toggle, the
+/// frames sent through <see cref="PetWorldService"/>, and the 353/354 name exchange.
 /// </summary>
 [TestFixture]
 public class PetCageTests

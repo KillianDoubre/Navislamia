@@ -13,7 +13,6 @@ namespace Navislamia.Game.Services;
 /// enhancement (101/103) and its <c>procEnhanceFail</c>, creature cards (104/105), item level (2xx/3xx),
 /// recycling (401/402), restoration (501), appearance (603), elements (701/702), sockets (703/704) and ethereal
 /// durability (801-806). <c>value[k]</c> of the source is <c>mix_value_0(k+1)</c>.
-/// docs/packet-specs/socle-artisanat-objets-officiel.md.
 /// </summary>
 public static partial class CraftingEngine
 {

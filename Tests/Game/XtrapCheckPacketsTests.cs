@@ -22,7 +22,6 @@ namespace Tests.Game;
 /// pCheckBuffer starting at offset 7 — and carries no length field, so the exact 135-byte form is the
 /// only one accepted. No reference server handles it and the 7.3 client never emits it: the frame is
 /// bounded and dropped, with no answer and no sanction.
-/// See docs/packet-specs/59-xtrap-check.md.
 /// </summary>
 [TestFixture]
 public class XtrapCheckPacketsTests
@@ -79,7 +78,7 @@ public class XtrapCheckPacketsTests
     {
         // TM_SC_XTRAP_CHECK (58) is server to client and no code path in this server ever sends one.
         // Declaring it would add an inert enum member and widen the collision zone with the anti-cheat
-        // base work; spec §9.6 leaves the choice to Killian and defaults to leaving it out.
+        // base work; it is left out.
         Enum.IsDefined(typeof(GamePackets), (ushort)58).Should().BeFalse();
     }
 
@@ -105,7 +104,7 @@ public class XtrapCheckPacketsTests
     [Test]
     public void Frame_ChecksumIsTheSumOfTheSixHeaderBytes()
     {
-        // Length 135 (0x87 00 00 00) + id 59 (0x3B 00): the spec's own value, 194 (0xC2).
+        // Length 135 (0x87 00 00 00) + id 59 (0x3B 00): 194 (0xC2).
         var frame = ClientFrame();
 
         Checksum(frame).Should().Be(194);
@@ -169,7 +168,7 @@ public class XtrapCheckPacketsTests
     public void TryReadXtrapCheck_AcceptsAFullyZeroBuffer()
     {
         // A zero buffer is not a malformed frame: nothing establishes that "no buffer" differs from a
-        // legitimately zero one (spec §10.3), so the reader must not invent that distinction.
+        // legitimately zero one, so the reader must not invent that distinction.
         var frame = new byte[PacketLength];
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(0, 4), PacketLength);
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4, 2), 59);

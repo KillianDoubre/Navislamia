@@ -1,9 +1,8 @@
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The official hate amounts (docs/packet-specs/socle-haine.md): a swing is worth its damage
-/// (<c>StructCreature::Attack</c>, modifiers at 1), a skill its <c>SkillBase::GetHatePoint</c>
-/// (2012-11 <c>0x140202f70</c>).
+/// The official hate amounts: a swing is worth its damage (<c>StructCreature::Attack</c>, modifiers
+/// at 1), a skill its <c>SkillBase::GetHatePoint</c> (2012-11 <c>0x140202f70</c>).
 /// </summary>
 public static class HateRules
 {

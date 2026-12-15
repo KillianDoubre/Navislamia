@@ -77,7 +77,7 @@ public class HuntaholicRespawnRow
 /// <summary>
 /// One <c>HuntaholicHealingpropResource</c> row, the <c>FIELD_PROP_RESPAWN_INFO</c> the loader builds from it
 /// (<c>offset_z</c>, <c>around_*</c> rotation, <c>scale_*</c>, height lock). Posed on each room's layer when its hunt
-/// begins (socle-huntaholic.md §8).
+/// begins.
 /// </summary>
 public class HuntaholicHealingPropRow
 {

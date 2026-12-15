@@ -3,12 +3,12 @@ using Navislamia.Game.DataAccess.Entities.Enums;
 namespace Navislamia.Game.Services.Pets;
 
 /// <summary>
-/// The pet's pickup filter, the value of <c>TM_CS_SET_PET_FILTER</c> (355): which ground items the pet collects,
-/// by the item's <c>type</c> column (<see cref="ItemBaseType"/>). Ported bit for bit from the 7.3 client's own
-/// gather (<c>SFrame.exe</c> @<c>0x473ea3</c>, the <c>GetItemObjects_For_PetAutoGather</c> that
-/// <c>SGameLocalPet</c> calls with the filter, @<c>0x6cd89e</c>), whose window labels are the client's strings
-/// "Pickup Filter — All, Consumable, Soulstone, Cube, Card, Gear, Etc". No official server reads 355: the client
-/// filters its own pet. This server also gathers for the pet, so it follows the same rule (socle-familier-pet.md §19).
+/// The pet's pickup filter, the value of <c>TM_CS_SET_PET_FILTER</c> (355): which ground items the pet collects, by
+/// the item's <c>type</c> column (<see cref="ItemBaseType"/>). Ported bit for bit from the 7.3 client's own gather
+/// (<c>SFrame.exe</c> @<c>0x473ea3</c>, the <c>GetItemObjects_For_PetAutoGather</c> that <c>SGameLocalPet</c> calls
+/// with the filter, @<c>0x6cd89e</c>), whose window labels are the client's strings "Pickup Filter — All, Consumable,
+/// Soulstone, Cube, Card, Gear, Etc". No official server reads 355: the client filters its own pet. This server also
+/// gathers for the pet, so it follows the same rule.
 /// </summary>
 public static class PetPickupFilter
 {
@@ -29,7 +29,7 @@ public static class PetPickupFilter
     /// Whether the pet collects an item of <paramref name="type"/> under <paramref name="filter"/>. A reusable item
     /// (<see cref="ItemBaseType.Use"/>, the cages among them) is always collected. <c>null</c> is an item with no
     /// client record — gold, code 0 — whose category the client reads from a fallback record that nothing
-    /// establishes: it is collected (NON ÉTABLI, §19).
+    /// establishes: it is collected.
     /// </summary>
     public static bool Collects(uint filter, ItemBaseType? type)
     {

@@ -4,7 +4,7 @@ Writes DevConsole/pet-catalog.73.json, read at startup by Program.ConfigurePetCa
 the source, not the 9.4 PetResource export: it lists the 106 pets this client knows, and its cage links
 are unique, whereas the 9.4 table reuses 27 cage ids for two pets each (a later-epic artefact).
 
-Layout of db_pet.rdb (measured, docs/packet-specs/socle-familier-pet.md, lot 2): a 128-byte header (date
+Layout of db_pet.rdb (measured): a 128-byte header (date
 and packer banner), a uint32 record count at 0x80, then fixed 332-byte records from 0x84 with
 id @0, type @4, name_id @8, cage_id @12 (all int32) and the model name as a nul-terminated ASCII string
 @64. The script refuses a file whose size does not divide into that layout.

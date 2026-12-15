@@ -9,7 +9,7 @@ namespace Navislamia.Game.Services.Props;
 /// <summary>
 /// The town teleporters of NPC_TeleportTown.lua (Epic 7 Part 4, branches/Live): the arrival spread of their three
 /// teleports and the island teleporter's menu, which depends on the character. The other teleporters' pages are in
-/// the dialog catalogue (tools/export_town_teleporters.py). See docs/packet-specs/socle-point-de-retour.md.
+/// the dialog catalogue (tools/export_town_teleporters.py).
 /// </summary>
 public static class TownTeleportRules
 {

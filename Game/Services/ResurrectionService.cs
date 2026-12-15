@@ -15,13 +15,13 @@ namespace Navislamia.Game.Services;
 /// <summary>
 /// Handles <c>TM_CS_RESURRECTION</c> (513): a player character at 0 HP is brought back at its return
 /// point. The death itself is carried by the hit that lands (<c>target_hp = 0</c>) and by the
-/// <c>hp</c> property — this version has no server-side death packet (§3.2 of the specification).
+/// <c>hp</c> property — this version has no server-side death packet.
 /// </summary>
 /// <remarks>
 /// The return point is the official one, the script flags <c>rx</c>/<c>ry</c> (<c>revive_in_town</c> →
 /// <c>warp_to_revive_position</c> → <c>StructPlayer::GetLastTownPosition</c>), read at world entry and moved by the
-/// teleporters and the level-5 rule (<see cref="ReturnPoints.ReturnPointService"/>,
-/// docs/packet-specs/socle-point-de-retour.md). The character comes back on layer 0 with full HP.
+/// teleporters and the level-5 rule (<see cref="ReturnPoints.ReturnPointService"/>). The character comes back on
+/// layer 0 with full HP.
 /// </remarks>
 public class ResurrectionService : IResurrectionService
 {
@@ -152,8 +152,8 @@ public class ResurrectionService : IResurrectionService
             client.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "hp", hp));
             client.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "mp", mp));
 
-            // Which of these three frames closes the client's death window is not established
-            // (§15.2): the recommendation is to send the result, the warp and the vitals together.
+            // Which of these three frames closes the client's death window is not established: the
+            // recommendation is to send the result, the warp and the vitals together.
             client.SendResult(requestId, (ushort)ResultCode.Success);
 
             _logger.Debug("{clientTag} resurrected at ({x}, {y}) with {hp} hp", client.ClientTag,
@@ -229,7 +229,7 @@ public class ResurrectionService : IResurrectionService
     /// state it carried when it died (a buff such as skill 3472's state 13472). The port of NGemity's
     /// <c>WorldSession::onRevive</c> + <c>Unit::ResurrectByState</c>: pick the highest-level resurrection
     /// state, give back its share of HP and MP, take the state off, answer 513. Without such a state the
-    /// answer is <c>NotActable</c>, as in the reference. See docs/packet-specs/socle-effets-resurrection.md.
+    /// answer is <c>NotActable</c>, as in the reference.
     /// </summary>
     private void ResurrectByState(GameClient client, ushort requestId)
     {

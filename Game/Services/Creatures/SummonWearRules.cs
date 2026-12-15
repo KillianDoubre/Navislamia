@@ -9,8 +9,8 @@ namespace Navislamia.Game.Services.Creatures;
 /// <summary>
 /// Where a summon wears an item, <c>StructSummon::TranslateWearPosition</c> of the official server: only an item in
 /// card form (<c>ITEM_FLAG_CARD</c>, bit 0) goes on a summon, judged against the summon's level; its slots are
-/// <c>0..slot_amount-1</c> of the card's <c>CreatureEnhance</c> row — 0 and 1 for equipment, 2 for an accessory,
-/// 3 and above for an artifact (docs/packet-specs/socle-equipement-invocation.md).
+/// <c>0..slot_amount-1</c> of the card's <c>CreatureEnhance</c> row — 0 and 1 for equipment, 2 for an accessory, 3
+/// and above for an artifact.
 /// </summary>
 public static class SummonWearRules
 {

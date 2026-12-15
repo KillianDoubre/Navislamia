@@ -19,7 +19,7 @@ public static class GameActionPackets
     /// The maximum number of material slots of <c>TM_CS_MIX</c> (256), i.e. the size of the reference
     /// material table (NGemity <c>MAX_SUB_MATERIAL_COUNT</c>, MixManager.h:24) and of the reference
     /// guard. The 7.3 client itself has not been observed: 9 is the best established bound, not a
-    /// measured one (spec §7 NON ÉTABLI 12).
+    /// measured one.
     /// </summary>
     public const int MaxSubItems = 9;
 
@@ -40,8 +40,8 @@ public static class GameActionPackets
 
     /// <summary>
     /// <c>TM_CS_PUTON_CARD</c> (214), the Epic 7.3 form: the wear slot of the target equipment then
-    /// the handle of the soul stone moved into it (fiche §3.2). <c>position</c> is a single byte
-    /// below <c>EPIC_9_6_7</c>, where rzu widens it to <c>int32</c>.
+    /// the handle of the soul stone moved into it. <c>position</c> is a single byte below
+    /// <c>EPIC_9_6_7</c>, where rzu widens it to <c>int32</c>.
     /// </summary>
     public readonly record struct PutonCardRequest(sbyte Position, uint ItemHandle);
 
@@ -79,11 +79,10 @@ public static class GameActionPackets
     /// <summary>
     /// <c>TM_CS_CHECK_ILLEGAL_USER</c> (57): the client's internal security watch reports a suspected
     /// illegal program. The frame is of fixed size — 7-byte header plus a single <c>uint32</c>
-    /// <c>log_code</c> at offset 7 — so the exact 11-byte form is the only one accepted: a short or
-    /// padded frame is refused rather than partially read, exactly like <see cref="TryReadGetRegionInfo"/>.
-    /// The field is named by rzu; neither rzu nor NGemity says what a server does with it, and the client
-    /// only ever sends 0 on the single emission path found in SFrame.exe (see
-    /// docs/packet-specs/57-check-illegal-user.md §2.5, §5.5).
+    /// <c>log_code</c> at offset 7 — so the exact 11-byte form is the only one accepted: a short or padded
+    /// frame is refused rather than partially read, exactly like <see cref="TryReadGetRegionInfo"/>. The
+    /// field is named by rzu; neither rzu nor NGemity says what a server does with it, and the client only
+    /// ever sends 0 on the single emission path found in SFrame.exe.
     /// </summary>
     public static bool TryReadCheckIllegalUser(ReadOnlySpan<byte> packet, out uint logCode)
     {
@@ -102,10 +101,9 @@ public static class GameActionPackets
     /// <c>TM_CS_SUMMON_CARD_SKILL_LIST</c> (452): the client asks for the skill list of the summon tied to
     /// a creature card. The frame is of fixed size — 7-byte header plus a single <c>uint32</c>
     /// <c>item_handle</c> at offset 7 — so the exact 11-byte form is the only one accepted: a short or
-    /// padded frame is refused rather than partially read, exactly like
-    /// <see cref="TryReadCheckIllegalUser"/>. The field is named by rzu; what the client actually puts in
-    /// it is not established (docs/packet-specs/452-summon-card-skill-list.md §7b), so the value is only
-    /// ever logged, never resolved into a card or a summon.
+    /// padded frame is refused rather than partially read, exactly like <see
+    /// cref="TryReadCheckIllegalUser"/>. The field is named by rzu; what the client actually puts in it is
+    /// not established, so the value is only ever logged, never resolved into a card or a summon.
     /// </summary>
     public static bool TryReadSummonCardSkillList(ReadOnlySpan<byte> packet, out uint itemHandle)
     {
@@ -193,8 +191,7 @@ public static class GameActionPackets
     /// <summary>
     /// <c>TS_CS_DROP_QUEST</c> (603), the Epic 7.3 form: a single <b>signed</b> quest code and nothing
     /// else (the client writes <c>length = 0xb</c>). Negative values are representable and must be
-    /// refused as such instead of being reinterpreted as a large unsigned code
-    /// (<c>docs/packet-specs/socle-quetes.md</c> §3.1).
+    /// refused as such instead of being reinterpreted as a large unsigned code.
     /// </summary>
     public readonly record struct DropQuestRequest(int Code);
 
@@ -216,20 +213,18 @@ public static class GameActionPackets
 
     /// <summary>
     /// <c>TM_CS_QUEST_INFO</c> (604): the quest the player selected in the list window when pressing
-    /// <c>quest_info_button</c>, recopied by the client as a signed 32-bit code
-    /// (<c>docs/packet-specs/604-quest-info.md</c> §3.1).
+    /// <c>quest_info_button</c>, recopied by the client as a signed 32-bit code.
     /// </summary>
     public readonly record struct QuestInfoRequest(int Code);
 
     /// <summary>
     /// Reads <c>TM_CS_QUEST_INFO</c> (604). The 7.3 client's constructor writes <c>length = 0xb</c> and
-    /// initialises offsets 0 to 10 only, with no hidden field and no variable tail
-    /// (<c>SFrame.exe 0x0048d1b0</c>), so the exact 11-byte form is the only one accepted: a short or
-    /// padded frame is refused rather than partially read, exactly like
-    /// <see cref="TryReadCheckIllegalUser"/>. The code is read <b>signed</b> — rzu and NGemity both
-    /// declare it <c>int32_t</c> and the client copies the dword as is — and is not validated against
-    /// the character's quests: 604 answers nothing and changes no state, so that verdict would be read
-    /// by nobody (fiche §5.5).
+    /// initialises offsets 0 to 10 only, with no hidden field and no variable tail (<c>SFrame.exe
+    /// 0x0048d1b0</c>), so the exact 11-byte form is the only one accepted: a short or padded frame is
+    /// refused rather than partially read, exactly like <see cref="TryReadCheckIllegalUser"/>. The code
+    /// is read <b>signed</b> — rzu and NGemity both declare it <c>int32_t</c> and the client copies the
+    /// dword as is — and is not validated against the character's quests: 604 answers nothing and
+    /// changes no state, so that verdict would be read by nobody.
     /// </summary>
     public static bool TryReadQuestInfo(ReadOnlySpan<byte> packet, out QuestInfoRequest request)
     {
@@ -250,7 +245,7 @@ public static class GameActionPackets
     /// <summary>
     /// <c>TM_CS_END_QUEST</c> (605): the quest the player finishes, and the optional reward slot chosen —
     /// <c>-1</c> when none is, the value the 7.3 client writes itself (<c>mov BYTE PTR [eax+0x17],0xff</c>,
-    /// <c>SFrame.exe 0x0061aeae</c>; docs/packet-specs/605-end-quest.md §3).
+    /// <c>SFrame.exe 0x0061aeae</c>).
     /// </summary>
     public readonly record struct EndQuestRequest(int Code, sbyte OptionalReward);
 
@@ -397,7 +392,7 @@ public static class GameActionPackets
     /// <summary>
     /// <c>TM_CS_PUTON_ITEM_SET</c> (281): 24 positional item handles with no position and no target.
     /// The Epic 7.3 client builds a 119-byte frame (28 handles) while rzu and NGemity only describe
-    /// the first 24; the trailing bytes are ignored rather than refused (sheet §3 and §7.1).
+    /// the first 24; the trailing bytes are ignored rather than refused.
     /// </summary>
     public static bool TryReadPutonItemSet(ReadOnlySpan<byte> packet, out uint[] handles)
     {
@@ -420,7 +415,7 @@ public static class GameActionPackets
     /// <summary>
     /// <c>TM_CS_PUTON_CARD</c> (214): 7 header bytes, then <c>position</c> at 7 and the card handle at 8,
     /// for 12 bytes total. Longer frames are accepted and their trailing bytes ignored: the reference
-    /// declares 12 bytes but the frame the client really emits was never measured (fiche §3.3, §7.4).
+    /// declares 12 bytes but the frame the client really emits was never measured.
     /// </summary>
     public static bool TryReadPutonCard(ReadOnlySpan<byte> packet, out PutonCardRequest request)
     {
@@ -454,13 +449,13 @@ public static class GameActionPackets
 
     /// <summary>
     /// Highest ordinal <c>TM_CS_PUTOFF_CARD</c> (215) can carry: the client resolves the target through its
-    /// own table of six dwords, so 0..5 is the whole established domain (fiche §2.4).
+    /// own table of six dwords, so 0..5 is the whole established domain.
     /// </summary>
     public const sbyte PutoffCardMaxPosition = 5;
 
     /// <summary>
     /// The fallback byte of <c>TM_CS_PUTOFF_CARD</c> (215) when the target handle is not in the client's
-    /// table of six: the field is written as 0xFF, i.e. this signed value (fiche §2.4).
+    /// table of six: the field is written as 0xFF, i.e. this signed value.
     /// </summary>
     public const sbyte PutoffCardNotInTable = -1;
 
@@ -468,9 +463,9 @@ public static class GameActionPackets
     /// <c>TM_CS_PUTOFF_CARD</c> (215), the Epic 7.3 form: a 7-byte header then one signed byte at offset 7,
     /// 8 bytes in total, with no handle, no checksum field of its own and no padding. That byte is an
     /// ordinal the client <em>computes</em> inside its own object table (0..5, or 0xFF), unlike the field
-    /// copied by the twin packet 214 — what the six entries hold is not established (fiche §2.4, §7.a), so
-    /// this reader hands the raw signed value over and interprets nothing. The client writes the length in
-    /// hard at 8, so any other length is an anomaly and is refused rather than partially read.
+    /// copied by the twin packet 214 — what the six entries hold is not established, so this reader hands
+    /// the raw signed value over and interprets nothing. The client writes the length in hard at 8, so any
+    /// other length is an anomaly and is refused rather than partially read.
     /// </summary>
     public static bool TryReadPutoffCard(ReadOnlySpan<byte> packet, out sbyte position)
     {
@@ -488,7 +483,7 @@ public static class GameActionPackets
     public static bool TryReadUseItem(ReadOnlySpan<byte> packet, out UseItemRequest request)
     {
         // 7 header + item_handle (4) + target_handle (4) + szParameter (32). The 32 trailing bytes
-        // are consumed for their size only: their content is not established (spec §7.3).
+        // are consumed for their size only: their content is not established.
         const int packetLength = HeaderSize + 40;
         if (packet.Length < packetLength)
         {
@@ -577,7 +572,7 @@ public static class GameActionPackets
     /// <summary>
     /// One <c>TS_REWARD_INFO</c> record of <c>TM_CS_DONATE_REWARD</c> (259): a signed reward slot followed
     /// by its unsigned quantity. The record is exactly three bytes — rzu declares `int8_t` then `uint16_t`
-    /// with no padding, and the 7.3 client advances its write pointer by three per record (§3).
+    /// with no padding, and the 7.3 client advances its write pointer by three per record.
     /// </summary>
     public readonly record struct DonateRewardEntry(sbyte RewardType, ushort Count);
 
@@ -586,8 +581,8 @@ public static class GameActionPackets
     /// many three-byte records, so the whole frame is 8 + 3N bytes (8, 11, 14, 17 or 20 for N in 0..4).
     /// The envelope is judged before any byte of a record is read: the count must agree with the announced
     /// length (the client derives both from the same N), a 7.3 client only ever fills the four slots it
-    /// declares, each slot once, and never emits a zero quantity (§3, §5.4). The empty frame (N = 0) is a
-    /// legitimate selection and is accepted. Refusing on <c>false</c>; nothing is invented past offset 7.
+    /// declares, each slot once, and never emits a zero quantity. The empty frame (N = 0) is a legitimate
+    /// selection and is accepted. Refusing on <c>false</c>; nothing is invented past offset 7.
     /// </summary>
     public static bool TryReadDonateReward(ReadOnlySpan<byte> packet, out DonateRewardEntry[] rewards)
     {
@@ -706,7 +701,6 @@ public static class GameActionPackets
     /// count of material slots at 13, then N 6-byte records from 15). N is bounded by 9, the maximum of
     /// the reference material table (NGemity <c>MAX_SUB_MATERIAL_COUNT</c>, MixManager.h:24) and of the
     /// reference guard. The 8.1+ frame is unchanged: rzu gates no field of this packet.
-    /// See docs/packet-specs/socle-artisanat-objets.md §3.1 and §9.2.
     /// </summary>
     public static bool TryReadMix(ReadOnlySpan<byte> packet, out MixRequest request)
     {
@@ -766,7 +760,6 @@ public static class GameActionPackets
     /// <c>TM_CS_SOULSTONE_CRAFT</c> (260), fixed 27 bytes: 7 header, the craft item handle at 7, then four
     /// slot handles at 11, 15, 19 and 23. Four is the socket count of both references (NGemity
     /// ItemInstance.h:89, the repository's TelecasterContext.cs HasMaxLength(4)).
-    /// See docs/packet-specs/socle-artisanat-objets.md §3.3.
     /// </summary>
     public static bool TryReadSoulstoneCraft(ReadOnlySpan<byte> packet, out SoulstoneCraftRequest request)
     {
@@ -800,7 +793,7 @@ public static class GameActionPackets
 
     /// <summary>
     /// <c>TM_CS_REPAIR_SOULSTONE</c> (262), fixed 31 bytes: 7 header, then six handles at 7, 11, 15, 19,
-    /// 23 and 27. See docs/packet-specs/socle-artisanat-objets.md §3.4.
+    /// 23 and 27.
     /// </summary>
     public static bool TryReadRepairSoulstone(ReadOnlySpan<byte> packet, out RepairSoulstoneRequest request)
     {
@@ -833,7 +826,6 @@ public static class GameActionPackets
     /// <summary>
     /// <c>TM_CS_TRANSMIT_ETHEREAL_DURABILITY</c> (263), fixed 11 bytes in 7.3 (7 header, one handle at 7).
     /// The packet exists from EPIC_7_2 and carries no other field.
-    /// See docs/packet-specs/socle-artisanat-objets.md §3.5.
     /// </summary>
     public static bool TryReadTransmitEtherealDurability(ReadOnlySpan<byte> packet,
         out TransmitEtherealDurabilityRequest request)
@@ -852,20 +844,17 @@ public static class GameActionPackets
     }
 
     /// <summary>
-    /// <c>TM_CS_TRANSMIT_ETHEREAL_DURABILITY_TO_EQUIPMENT</c> (264): a float rate and nothing else in
-    /// 7.3. The <c>target</c> field of the later clients (player, or the summon 1 to 6) is gated
-    /// <c>version &gt;= EPIC_8_1</c> and is absent here, so the request only ever designates the player.
-    /// The rate is a share of the restitution asked for in <c>(0,1]</c> — both emitters of the 7.3 client
-    /// write <c>1.0f</c> or <c>part/100</c>, never anything else (docs/packet-specs/264-transmit-ethereal-durability-to-equipment.md
-    /// §2.3). The reader keeps the float exactly as the wire carries it; bounding it is
-    /// <c>CraftingSocleRules.IsRestorableRate</c>'s job.
+    /// <c>TM_CS_TRANSMIT_ETHEREAL_DURABILITY_TO_EQUIPMENT</c> (264): a float rate and nothing else in 7.3. The <c>target</c> field
+    /// of the later clients (player, or the summon 1 to 6) is gated <c>version &gt;= EPIC_8_1</c> and is absent here, so the request
+    /// only ever designates the player. The rate is a share of the restitution asked for in <c>(0,1]</c> — both emitters of the 7.3
+    /// client write <c>1.0f</c> or <c>part/100</c>, never anything else. The reader keeps the float exactly as the wire carries it;
+    /// bounding it is <c>CraftingSocleRules.IsRestorableRate</c>'s job.
     /// </summary>
     public readonly record struct TransmitEtherealDurabilityToEquipmentRequest(float Rate);
 
     /// <summary>
     /// <c>TM_CS_TRANSMIT_ETHEREAL_DURABILITY_TO_EQUIPMENT</c> (264), fixed 11 bytes in 7.3: 7 header, one
     /// IEEE-754 float at 7. The 12-byte 8.1 form is refused, not partially read.
-    /// See docs/packet-specs/socle-artisanat-objets.md §3.6.
     /// </summary>
     public static bool TryReadTransmitEtherealDurabilityToEquipment(ReadOnlySpan<byte> packet,
         out TransmitEtherealDurabilityToEquipmentRequest request)
@@ -956,7 +945,7 @@ public static class GameActionPackets
     /// Usable characters in the field: 18. The 19th byte is the terminator — the client copies the typed
     /// name up to the NUL and forces a NUL into the last byte of the field, so a longer name is truncated
     /// there. This is the width of the field, not a rule of the client: neither the accepted minimum nor
-    /// the uniqueness of a name is established (fiche §7(e)), and nothing here enforces either.
+    /// the uniqueness of a name is established, and nothing here enforces either.
     /// </summary>
     public const int ChangeSummonNameMaxLength = ChangeSummonNameFieldSize - 1;
 
@@ -973,8 +962,7 @@ public static class GameActionPackets
     /// </para>
     /// <para>
     /// The value crosses the server <strong>unapplied</strong>: this reader decides nothing about which
-    /// summon is renamed (the frame carries no target, fiche §3.3) nor about the length or uniqueness of
-    /// a name (fiche §7(d), §7(e)). See docs/packet-specs/323-change-summon-name.md.
+    /// summon is renamed (the frame carries no target) nor about the length or uniqueness of a name.
     /// </para>
     /// </summary>
     public static bool TryReadChangeSummonName(ReadOnlySpan<byte> packet, out string name)
@@ -1001,10 +989,10 @@ public static class GameActionPackets
     /// <summary>
     /// TM_CS_RANKING_TOP_RECORD (5000) carries one <c>int8 ranking_type</c> and nothing else: the 7.3
     /// client writes the length 8 in hard from its only emission site, so a frame of any other length
-    /// comes from a non conforming client. The specification decides no answer for it (log and drop,
-    /// spec §5.3 / §7i), which is why only the exact 8-byte form is accepted. The domain of the value
-    /// is not established (§7a): it crosses the server untouched and is copied back into the answer.
-    /// See docs/packet-specs/socle-classements.md and <see cref="GameRankingPackets"/>.
+    /// comes from a non conforming client. The specification decides no answer for it (log and drop),
+    /// which is why only the exact 8-byte form is accepted. The domain of the value is not
+    /// established: it crosses the server untouched and is copied back into the answer. See
+    /// <see cref="GameRankingPackets"/>.
     /// </summary>
     public static bool TryReadRankingTopRecord(ReadOnlySpan<byte> packet, out RankingTopRecordRequest request)
     {
@@ -1045,10 +1033,9 @@ public static class GameActionPackets
     /// <para>
     /// No refusal rule is established for this packet: a frame shorter than the declared 12 bytes cannot be
     /// read at all and is refused, while a longer frame is read from its first 12 bytes rather than
-    /// rejected, because the fiche leaves the disposition of a non conforming length open (§5.3.4, §7).
-    /// The 7.3 client never builds this frame at all — summoning goes through the summon creature skill,
-    /// that is <c>TM_CS_SKILL</c> (400) — so no real capture exists to confirm either case.
-    /// See docs/packet-specs/304-summon.md.
+    /// rejected, because the disposition of a non conforming length is not established. The 7.3 client
+    /// never builds this frame at all — summoning goes through the summon creature skill, that is
+    /// <c>TM_CS_SKILL</c> (400) — so no real capture exists to confirm either case.
     /// </para>
     /// </summary>
     public static bool TryReadSummon(ReadOnlySpan<byte> packet, out sbyte isSummon, out uint cardHandle)
@@ -1072,7 +1059,7 @@ public static class GameActionPackets
     /// (<c>show_dialog = !setting[44]</c>) and expects it back in the <c>open_dialog</c> byte of the 303
     /// answer, so it is read here and never fixed. The client only writes 0 or 1; reading any other
     /// non-zero value as true is a documented normalisation, not an observation. Only the 8-byte form is
-    /// accepted: the sheet defines no answer at all for a request of another length.
+    /// accepted: no answer is defined for a request of another length.
     /// </summary>
     public static bool TryReadGetSummonSetupInfo(ReadOnlySpan<byte> packet, out SummonSetupInfoRequest request)
     {
@@ -1090,8 +1077,8 @@ public static class GameActionPackets
     /// <summary>
     /// TM_EQUIP_SUMMON (303) in the client to server direction, exactly 32 bytes: the 7-byte header, the
     /// <c>open_dialog</c> byte at offset 7, then six <c>card_handle</c> words at offsets 8, 12, 16, 20, 24
-    /// and 28 — the layout of the server's own 303 (client builder VA <c>0x48cd10</c>, <c>Length = 0x20</c>;
-    /// docs/packet-specs/324-get-summon-setup-info.md §5.4). Any other length is refused.
+    /// and 28 — the layout of the server's own 303 (client builder VA <c>0x48cd10</c>, <c>Length =
+    /// 0x20</c>). Any other length is refused.
     /// </summary>
     public static bool TryReadEquipSummon(ReadOnlySpan<byte> packet, out EquipSummonRequest request)
     {
@@ -1116,9 +1103,8 @@ public static class GameActionPackets
     /// <summary>
     /// The size of <c>TM_CS_TURN_ON_PK_MODE</c> (800) on the wire: the 7-byte header and nothing else.
     /// rzu's <c>TS_CS_TURN_ON_PK_MODE_DEF(_)</c> is empty — no field is defined after the header — and the
-    /// client's own constructor writes <c>Length = 7</c> (SFrame.exe+0x684bb8, id 0x320 at
-    /// +0x684bd2) without writing a single body byte.
-    /// See docs/packet-specs/800-turn-on-pk-mode.md §3.1.
+    /// client's own constructor writes <c>Length = 7</c> (SFrame.exe+0x684bb8, id 0x320 at +0x684bd2)
+    /// without writing a single body byte.
     /// </summary>
     public const int TurnOnPkModeLength = HeaderSize;
 
@@ -1138,20 +1124,18 @@ public static class GameActionPackets
     /// rzu's <c>TS_CS_TURN_OFF_PK_MODE_DEF(_)</c> is empty — no field is defined after the header — and the
     /// client's own constructor writes <c>Length = 7</c> (SFrame.exe+0x684c08, id 0x321 at +0x684c22)
     /// without writing a single body byte.
-    /// See docs/packet-specs/801-turn-off-pk-mode.md §3.1.
     /// </summary>
     public const int TurnOffPkModeLength = HeaderSize;
 
     /// <summary>
     /// <c>TM_CS_TURN_OFF_PK_MODE</c> (801): the player switched PK mode off, a <b>header-only</b> frame —
     /// its whole body is the header, like 23, 25 and 27 (<c>TM_CS_RETURN_LOBBY</c> and friends), and like
-    /// its twin 800. The exact 7-byte form is therefore the only one accepted: the client writes that
-    /// length in hard and exposes no producer for any other form (a single constructor, called from exactly
-    /// two sites), so a longer frame is a protocol anomaly refused before anything is applied, and nothing
-    /// is ever read past the header. A frame shorter than its own header never reaches the dispatch at all —
+    /// its twin 800. The exact 7-byte form is therefore the only one accepted: the client writes that length
+    /// in hard and exposes no producer for any other form (a single constructor, called from exactly two
+    /// sites), so a longer frame is a protocol anomaly refused before anything is applied, and nothing is
+    /// ever read past the header. A frame shorter than its own header never reaches the dispatch at all —
     /// the receive loop disconnects on it (<c>GameClient.OnDataReceived</c>) — so the 7-byte case is the
     /// only one the loop can hand over.
-    /// See docs/packet-specs/801-turn-off-pk-mode.md §5.2.
     /// </summary>
     public static bool TryReadTurnOffPkMode(ReadOnlySpan<byte> packet) => packet.Length == TurnOffPkModeLength;
 
@@ -1171,8 +1155,8 @@ public static class GameActionPackets
     /// <summary>
     /// Reads the Epic 7.3 <c>TM_CS_DONATE_ITEM</c> (258) frame: header, <c>gold</c> (int64) at 7,
     /// <c>jp</c> (int32) at 15, the item count (int8) at 19 and then <c>12 × count</c> bytes of
-    /// records — handle (uint32) then count (int64) each. The total length is therefore
-    /// <c>20 + 12 × count</c>, the invariant the client's own frame builder writes (spec §3).
+    /// records — handle (uint32) then count (int64) each. The total length is therefore <c>20 + 12
+    /// × count</c>, the invariant the client's own frame builder writes.
     ///
     /// The count is read before anything else and is <b>signed</b>: an octet ≥ 0x80 is a negative
     /// count, an invalid argument rather than a large one. A frame shorter than the announced count

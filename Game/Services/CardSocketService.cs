@@ -9,13 +9,13 @@ using Serilog;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// Handles <c>TM_CS_PUTON_CARD</c> (214), socketing a soul stone into an equipment socket. The scope
-/// is the one the fiche fixes: read the frame, resolve the target under the retained reading, judge it
+/// Handles <c>TM_CS_PUTON_CARD</c> (214), socketing a soul stone into an equipment socket. The scope:
+/// read the frame, resolve the target under the retained reading, judge it
 /// through <see cref="CardSocketRules"/>, socket the stone, answer.
 /// <para>
 /// The stone's bonus is not applied to the character's stats: the reference recomputes stats after
 /// socketing but Navislamia's stat calculator does not read sockets yet. The cost some references
-/// charge for socketing is deliberately not charged either (fiche §7.3).
+/// charge for socketing is deliberately not charged either.
 /// </para>
 /// </summary>
 public class CardSocketService : ICardSocketService
@@ -43,7 +43,7 @@ public class CardSocketService : ICardSocketService
             return;
         }
 
-        // The named decision point of the retained reading (fiche §7.1): position is a wear slot.
+        // The named decision point of the retained reading: position is a wear slot.
         var target = CardSocketRules.ResolveTarget(request.Position, request.ItemHandle);
 
         CardSocketResult result;
@@ -73,9 +73,9 @@ public class CardSocketService : ICardSocketService
             ? GameCharacterPackets.BuildDestroyItem(target.CardHandle)
             : GameCharacterPackets.BuildUpdateItemCount(target.CardHandle, result.Remaining));
 
-        // The sockets reach the client in the item sheet only: no wear-info packet carries them
+        // The sockets reach the client in the item record only: no wear-info packet carries them
         // (GameCharacterPackets.WriteInventoryItem), so the socketed item is sent as a one-item
-        // inventory sheet, which is what the reference answers with too.
+        // inventory record, which is what the reference answers with too.
         foreach (var packet in GameCharacterPackets.BuildInventory(new[] { result.Target }))
         {
             client.Connection.Send(packet);

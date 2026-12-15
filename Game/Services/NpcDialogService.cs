@@ -261,7 +261,7 @@ public class NpcDialogService : INpcDialogService
         {
             // Only the official entries that open a native window confirm first: enter_dungeon (SCRIPT_WarpToDungeon,
             // the raid window), enter_instance_dungeon, enter_secret_dungeon and leave_instance_dungeon. A menu's
-            // warp_to_instance_dungeon / warp_to_secret_dungeon warps at once (socle-fenetres-script.md §3).
+            // warp_to_instance_dungeon / warp_to_secret_dungeon warps at once.
             _ = SelectDungeonAsync(client, action, confirm: OpensConfirmation(trigger, action));
             return;
         }
@@ -288,7 +288,7 @@ public class NpcDialogService : INpcDialogService
             return;
         }
 
-        // A teleporter's Binding_* action: the return point it names (docs/packet-specs/socle-point-de-retour.md).
+        // A teleporter's Binding_* action: the return point it names.
         if (_returnPoints is not null && _returnPoints.TryBind(client, ReadFunctionName(trigger)))
         {
             lock (info.NpcVisibilityLock)
@@ -316,7 +316,7 @@ public class NpcDialogService : INpcDialogService
         // show_creature_farm_window() (NPC 11467, SCRIPT_ShowCreatureFarmWindow): an empty TS_SC_DIALOG of
         // TYPE_CREATURE_FARM_WINDOW (9) titled "CreatureFarm" opens the farm window, which asks its content with
         // 6000 and deposits, retrieves and nurses with 6002/6004/6006. The dialog stays current, like the auction
-        // window's (docs/packet-specs/socle-ferme-creatures-officielle.md).
+        // window's.
         if (ReadFunctionName(trigger) == Creatures.CreatureFarmRules.WindowFunction)
         {
             client.Connection.Send(GameNpcDialogPackets.BuildDialog(npcHandle, "CreatureFarm", string.Empty,
@@ -498,12 +498,11 @@ public class NpcDialogService : INpcDialogService
     }
 
     /// <summary>
-    /// The entries of a catalogue menu, an event's left out while its event is closed (<see cref="NpcEvents"/>): the
-    /// town NPCs offered Halloween candy all year. An entry leading to an instance dungeon the 7.3 catalogue does not
-    /// declare is left out too: the Vanguards' menu (<c>NPC_Teleport_instanceDuneGeon_contact</c>) comes from the 9.4 Lua
-    /// and offers instances 40000-50000, whose labels the 7.3 client does not have (docs/packet-specs/
-    /// socle-donjons-instances-secrets.md, *Instances 40000-70000*). A hidden entry is never advertised, so it cannot be
-    /// selected either.
+    /// The entries of a catalogue menu, an event's left out while its event is closed (<see cref="NpcEvents"/>): the town
+    /// NPCs offered Halloween candy all year. An entry leading to an instance dungeon the 7.3 catalogue does not declare
+    /// is left out too: the Vanguards' menu (<c>NPC_Teleport_instanceDuneGeon_contact</c>) comes from the 9.4 Lua and
+    /// offers instances 40000-50000, whose labels the 7.3 client does not have. A hidden entry is never advertised, so it
+    /// cannot be selected either.
     /// </summary>
     private IEnumerable<NpcDialogMenuEntry> ShownMenu(IEnumerable<NpcDialogMenuEntry> menu)
     {

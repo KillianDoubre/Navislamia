@@ -14,8 +14,8 @@ using NUnit.Framework;
 namespace Tests.Game;
 
 /// <summary>
-/// The effects of a resolved mix (docs/packet-specs/socle-artisanat-ressources.md §14 and §15): NGemity's
-/// five handled types with Killian's failure policy, the dice injected so every branch is decided here.
+/// The effects of a resolved mix: NGemity's five handled types with Killian's failure policy, the dice
+/// injected so every branch is decided here.
 /// </summary>
 [TestFixture]
 public class CraftingEngineTests

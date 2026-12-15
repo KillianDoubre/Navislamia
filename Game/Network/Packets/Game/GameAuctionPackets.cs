@@ -8,7 +8,7 @@ namespace Navislamia.Game.Network.Packets.Game;
 
 /// <summary>
 /// The common auction record, 96 bytes: <c>auction_uid</c>, the 75-byte <see cref="ItemFixedInfo"/>
-/// motif, <c>duration_type</c> and the two 64-bit prices. See docs/packet-specs/socle-encheres.md §3.8.
+/// motif, <c>duration_type</c> and the two 64-bit prices.
 /// </summary>
 public readonly record struct AuctionInfo(
     int AuctionUid,
@@ -19,7 +19,7 @@ public readonly record struct AuctionInfo(
 
 /// <summary>
 /// An entry of <c>TM_SC_AUCTION_SEARCH</c> (1301): the common record plus the seller name and the
-/// status byte the search window displays. The semantics of that byte are not established (§8.1).
+/// status byte the search window displays. The semantics of that byte are not established.
 /// </summary>
 public readonly record struct SearchedAuctionInfo(AuctionInfo Auction, string SellerName, byte Flag);
 
@@ -43,7 +43,7 @@ public readonly record struct ItemKeepingEntry(int KeepingUid, ItemFixedInfo Ite
 /// <c>TM_CS_AUCTION_SEARCH</c> (1300): the search the player launched in the auction house. The two
 /// category ids are the first two columns of the client's <c>db_auctioncategoryresource.rdb</c>. The
 /// effect of <paramref name="IsEquipable"/> and the filtering policy itself are not established —
-/// the fields are only read and logged. See docs/packet-specs/1300-auction-search.md §5.5, §5.6.
+/// the fields are only read and logged.
 /// </summary>
 public readonly record struct AuctionSearchRequest(int CategoryId, int SubCategoryId, string Keyword,
     int PageNum, bool IsEquipable);
@@ -52,7 +52,7 @@ public readonly record struct AuctionSearchRequest(int CategoryId, int SubCatego
 /// The three server to client frames of the auction family, Epic 7.3 branch. The 7.3 client copies
 /// every table in one block without ever looking at <c>auction_info_count</c> (5120 bytes for 1301,
 /// 3880 for 1303 and 1305), so all forty slots are always written — a short frame is a silent
-/// misalignment. Slots past the entries stay zero. See docs/packet-specs/socle-encheres.md §5.2.
+/// misalignment. Slots past the entries stay zero.
 /// </summary>
 public static class GameAuctionPackets
 {
@@ -64,11 +64,11 @@ public static class GameAuctionPackets
     // builders — and nowhere else: the three open sibling branches of this file each insert in another
     // part of it (hermes/packet-1300-auction-search right after SellerNameSize, 1302 right after the
     // builders, 1304 at the very end of the class), so this blank stretch is the only one a three way
-    // merge of the four lots leaves untouched (measured, sheet 1306 §13.7).
+    // merge of the four lots leaves untouched (measured).
 
     /// <summary>
     /// Absolute offset of <c>auction_uid</c> in the <c>TM_CS_AUCTION_BID</c> (1306) request: the header
-    /// is seven bytes, so the payload starts at 7 (spec §3.1).
+    /// is seven bytes, so the payload starts at 7.
     /// </summary>
     public const int BidRequestAuctionUidOffset = HeaderSize;
 
@@ -77,17 +77,17 @@ public static class GameAuctionPackets
 
     /// <summary>
     /// Total size of <c>TM_CS_AUCTION_BID</c> (1306): 7 header + 4 + 8 = 19, the literal <c>0x13</c> the
-    /// 7.3 client writes in its construction routine (spec §3.1). No padding, no other field.
+    /// 7.3 client writes in its construction routine. No padding, no other field.
     /// </summary>
     public const int BidRequestSize = BidRequestPriceOffset + 8;
 
     /// <summary>
     /// Reads <c>TM_CS_AUCTION_BID</c> (1306), the nineteen-byte bid request. A shorter frame is refused
-    /// rather than partially read, like the 1300 and 1302 readers.
-    /// <c>price</c> is read as a <c>long</c>, never an <c>int</c>: it is the only 64-bit field of the
-    /// family's requests (spec §3.1), and the client fills it from a 64-bit integer produced by its input
-    /// control (spec §2). No bound is applied — the client's own scale and limits are not established
-    /// (spec §7.2) — and <c>auction_uid</c> is read signed, exactly as rzu declares it.
+    /// rather than partially read, like the 1300 and 1302 readers. <c>price</c> is read as a <c>long</c>,
+    /// never an <c>int</c>: it is the only 64-bit field of the family's requests, and the client fills it
+    /// from a 64-bit integer produced by its input control. No bound is applied — the client's own scale
+    /// and limits are not established — and <c>auction_uid</c> is read signed, exactly as rzu declares
+    /// it.
     /// </summary>
     public static bool TryReadAuctionBid(ReadOnlySpan<byte> packet, out int auctionUid, out long price)
     {
@@ -125,7 +125,7 @@ public static class GameAuctionPackets
 
     /// <summary>
     /// Size of the <c>keyword</c> zone of <c>TM_CS_AUCTION_SEARCH</c> (1300): a fixed, not
-    /// length-prefixed, NUL-terminated ASCII area (spec §3.2).
+    /// length-prefixed, NUL-terminated ASCII area.
     /// </summary>
     public const int KeywordSize = 31;
 
@@ -146,14 +146,14 @@ public static class GameAuctionPackets
 
     /// <summary>
     /// Total size of <c>TM_CS_AUCTION_SEARCH</c> (1300): 7 header + 4 + 4 + 31 + 4 + 1 = 51, the literal
-    /// the 7.3 client's constructor and sender both write (spec §3.1).
+    /// the 7.3 client's constructor and sender both write.
     /// </summary>
     public const int SearchRequestSize = SearchRequestIsEquipableOffset + 1;
 
     /// <summary>
     /// Reads <c>TM_CS_AUCTION_SEARCH</c> (1300), the 51-byte search request. A shorter frame is refused
     /// rather than partially read: the layout is fixed, so four unread bytes would silently misalign the
-    /// tail of the frame. Nothing else in the frame carries a player, item or price (spec §5.1).
+    /// tail of the frame. Nothing else in the frame carries a player, item or price.
     /// </summary>
     public static bool TryReadAuctionSearch(ReadOnlySpan<byte> packet, out AuctionSearchRequest request)
     {
@@ -175,7 +175,7 @@ public static class GameAuctionPackets
     /// <summary>
     /// Reads a fixed ASCII zone: the client's copy is a bounded <c>strncpy</c> of 31 bytes that is not
     /// guaranteed to leave a terminator when the keyword reaches the zone's size, so the NUL ends the
-    /// string when present and is not required to be (spec §3.2, §12.5).
+    /// string when present and is not required to be.
     /// </summary>
     private static string ReadFixedAscii(ReadOnlySpan<byte> span)
     {
@@ -186,7 +186,7 @@ public static class GameAuctionPackets
     /// <summary>
     /// <c>TM_SC_AUCTION_SEARCH</c> (1301), 5139 bytes. <paramref name="pageNum"/> is echoed back from
     /// the request; <paramref name="totalPageCount"/> comes from the caller, its rule is not
-    /// established (§8.6).
+    /// established.
     /// </summary>
     public static byte[] BuildAuctionSearch(int pageNum, int totalPageCount,
         IReadOnlyList<SearchedAuctionInfo> entries = null)
@@ -253,20 +253,20 @@ public static class GameAuctionPackets
 
     /// <summary>
     /// Total size of <c>TM_CS_AUCTION_SELLING_LIST</c> (1302): 7 header + 4, the literal <c>0xb</c> the
-    /// 7.3 client writes in its constructor-and-sender (spec §3.1). No padding, no other field.
+    /// 7.3 client writes in its constructor-and-sender. No padding, no other field.
     /// </summary>
     public const int SellingListRequestSize = SellingListRequestPageNumOffset + 4;
 
     /// <summary>
     /// Reads <c>TM_CS_AUCTION_SELLING_LIST</c> (1302), the eleven-byte page request. A shorter frame is
     /// refused rather than partially read, and only <c>page_num</c> is read: the frame carries no
-    /// character, category or filter — the server knows whose list it is from the session (spec §3.2).
-    /// The page is one-based and the value is echoed back as it arrived: what an out-of-range page
-    /// should answer is not established (spec §7.3, §8 q3).
-    /// Its constants and reader sit after the three builders — and not with the size constants above —
-    /// so that the sibling branch <c>hermes/packet-1300-auction-search</c> (MR #65), which appends the
-    /// 1300 request constants right after <c>SellerNameSize</c>, merges into this file without touching
-    /// its lines: <c>git merge-tree --write-tree</c> against that branch exits 0, no conflicted path.
+    /// character, category or filter — the server knows whose list it is from the session. The page is
+    /// one-based and the value is echoed back as it arrived: what an out-of-range page should answer is
+    /// not established. Its constants and reader sit after the three builders — and not with the size
+    /// constants above — so that the sibling branch <c>hermes/packet-1300-auction-search</c> (MR #65),
+    /// which appends the 1300 request constants right after <c>SellerNameSize</c>, merges into this
+    /// file without touching its lines: <c>git merge-tree --write-tree</c> against that branch exits 0,
+    /// no conflicted path.
     /// </summary>
     public static bool TryReadAuctionSellingList(ReadOnlySpan<byte> packet, out int pageNum)
     {
@@ -347,18 +347,18 @@ public static class GameAuctionPackets
     // record writer, and nowhere else: the four open sibling branches of this file each insert in another
     // stretch (1300 right after SellerNameSize, 1302 right after the three builders, 1304 at the very end
     // of the class, 1306 right after TableOffset), so this block is the one a merge of the five lots
-    // leaves untouched (measured with git merge-tree, sheet 1308 §14.6).
+    // leaves untouched (measured with git merge-tree).
 
     /// <summary>
     /// Absolute offset of <c>auction_uid</c> in the <c>TM_CS_AUCTION_INSTANT_PURCHASE</c> (1308) request:
-    /// the header is seven bytes, so the payload starts at 7 (spec §3.1).
+    /// the header is seven bytes, so the payload starts at 7.
     /// </summary>
     public const int InstantPurchaseRequestAuctionUidOffset = HeaderSize;
 
     /// <summary>
     /// Total size of <c>TM_CS_AUCTION_INSTANT_PURCHASE</c> (1308): 7 header + 4, the literal <c>0xb</c>
-    /// the 7.3 client writes in its construction routine (spec §3.1). No padding, no other field — the
-    /// client moves one <c>dword</c> read from <c>message+0x13</c> and nothing else.
+    /// the 7.3 client writes in its construction routine. No padding, no other field — the client moves
+    /// one <c>dword</c> read from <c>message+0x13</c> and nothing else.
     /// </summary>
     public const int InstantPurchaseRequestSize = InstantPurchaseRequestAuctionUidOffset + 4;
 
@@ -366,9 +366,9 @@ public static class GameAuctionPackets
     /// Reads <c>TM_CS_AUCTION_INSTANT_PURCHASE</c> (1308), the eleven-byte buy-now request. A shorter
     /// frame is refused rather than partially read, like the 1300 and 1306 readers: the layout is fixed,
     /// so a partial read would only misalign its single field. <c>auction_uid</c> is read **unsigned** —
-    /// the collection's own decision (socle-encheres.md §3.5, spec §4), taken where rzu writes an
-    /// <c>int32_t</c> for this frame and a <c>uint32_t</c> for its twin 1310: no auction identifier is
-    /// negative, and the sign is invisible on the wire.
+    /// the collection's own decision, taken where rzu writes an <c>int32_t</c> for this frame and a
+    /// <c>uint32_t</c> for its twin 1310: no auction identifier is negative, and the sign is invisible
+    /// on the wire.
     /// </summary>
     public static bool TryReadAuctionInstantPurchase(ReadOnlySpan<byte> packet, out uint auctionUid)
     {
@@ -407,31 +407,31 @@ public static class GameAuctionPackets
 
     // The TM_CS_AUCTION_CANCEL (1310) request lives here, between the fixed-ascii writer and the frame
     // factory, and nowhere else: the six sibling branches of this file each insert in another stretch
-    // (1300 after SellerNameSize, 1302 after the three builders, 1304 at the very end of the class,
-    // 1306 after TableOffset, 1308 between the page-header writer and the record writer, 1309 before
+    // (1300 after SellerNameSize, 1302 after the three builders, 1304 at the very end of the class, 1306
+    // after TableOffset, 1308 between the page-header writer and the record writer, 1309 before
     // WriteChecksum), so this block is the one a merge of the seven lots leaves untouched. Measured with
-    // `git merge-tree --write-tree --name-only <sibling> HEAD`; sheet 1310 §14.6.
+    // `git merge-tree --write-tree --name-only <sibling> HEAD`;
 
     /// <summary>
     /// Absolute offset of <c>auction_uid</c> in the <c>TM_CS_AUCTION_CANCEL</c> (1310) request: the
-    /// header is seven bytes, so the payload starts at 7 (spec §3.1).
+    /// header is seven bytes, so the payload starts at 7.
     /// </summary>
     public const int AuctionCancelRequestAuctionUidOffset = HeaderSize;
 
     /// <summary>
     /// Total size of <c>TM_CS_AUCTION_CANCEL</c> (1310): 7 header + 4, the literal <c>0xb</c> the 7.3
-    /// client writes in its construction routine (spec §3.1). No padding, no other field — the client
-    /// moves one <c>dword</c> read from <c>message+0x13</c> to <c>frame+7</c> and nothing else, which
-    /// makes this frame identical to 1308's but for the identifier.
+    /// client writes in its construction routine. No padding, no other field — the client moves one
+    /// <c>dword</c> read from <c>message+0x13</c> to <c>frame+7</c> and nothing else, which makes
+    /// this frame identical to 1308's but for the identifier.
     /// </summary>
     public const int AuctionCancelRequestSize = AuctionCancelRequestAuctionUidOffset + 4;
 
     /// <summary>
     /// Reads <c>TM_CS_AUCTION_CANCEL</c> (1310), the eleven-byte dismissal request. The frame's layout is
-    /// fixed, so the exact eleven-byte form is the only one accepted (spec §5.2): a short or padded frame
-    /// is refused rather than partially read, like <see cref="GameActionPackets.TryReadSummonCardSkillList"/>.
-    /// <c>auction_uid</c> is read <b>unsigned</b>: this is the one frame of the family where rzu and
-    /// NGemity both declare <c>uint32_t</c> (spec §4.3), and no auction identifier is negative.
+    /// fixed, so the exact eleven-byte form is the only one accepted: a short or padded frame is refused
+    /// rather than partially read, like <see cref="GameActionPackets.TryReadSummonCardSkillList"/>.
+    /// <c>auction_uid</c> is read <b>unsigned</b>: this is the one frame of the family where rzu and NGemity
+    /// both declare <c>uint32_t</c>, and no auction identifier is negative.
     /// </summary>
     public static bool TryReadAuctionCancel(ReadOnlySpan<byte> packet, out uint auctionUid)
     {
@@ -458,11 +458,11 @@ public static class GameAuctionPackets
     // the five open sibling branches of this file each insert in another stretch (1300 right after
     // SellerNameSize, 1302 right after the three builders, 1304 at the very end of the class, 1306 right
     // after TableOffset, 1308 between the page-header writer and the record writer), so this block is the
-    // one a merge of the six lots leaves untouched (measured with git merge-tree, sheet 1309 §14.6).
+    // one a merge of the six lots leaves untouched (measured with git merge-tree).
 
     /// <summary>
     /// Absolute offset of <c>item_handle</c> in the <c>TM_CS_AUCTION_REGISTER</c> (1309) request: the
-    /// header is seven bytes, so the payload starts at 7 (sheet §3.1).
+    /// header is seven bytes, so the payload starts at 7.
     /// </summary>
     public const int AuctionRegisterRequestItemHandleOffset = HeaderSize;
 
@@ -485,10 +485,10 @@ public static class GameAuctionPackets
 
     /// <summary>
     /// Total size of <c>TM_CS_AUCTION_REGISTER</c> (1309): 7 header + 25, the literal <c>0x20</c> the 7.3
-    /// client writes in its construction routine (sheet §3.1). It is the widest frame of the family, and
-    /// the only one carrying two 64-bit prices. The client's internal message reserves four extra bytes
-    /// between <c>item_count</c> and <c>start_price</c> and its sender skips them, so the wire frame is
-    /// contiguous: do not add a field in that gap (sheet §3.2).
+    /// client writes in its construction routine. It is the widest frame of the family, and the only one
+    /// carrying two 64-bit prices. The client's internal message reserves four extra bytes between
+    /// <c>item_count</c> and <c>start_price</c> and its sender skips them, so the wire frame is
+    /// contiguous: do not add a field in that gap.
     /// </summary>
     public const int AuctionRegisterRequestSize = AuctionRegisterRequestDurationTypeOffset + 1;
 
@@ -496,12 +496,12 @@ public static class GameAuctionPackets
     /// Reads <c>TM_CS_AUCTION_REGISTER</c> (1309), the thirty-two byte request that registers an
     /// announcement in the auction house. Any length other than the exact one is refused — short or
     /// completed — like <see cref="Game.GameActionPackets.TryReadSummonCardSkillList"/>: the layout is
-    /// fixed and a padded frame is a frame the 7.3 client cannot build (sheet §5.2).
+    /// fixed and a padded frame is a frame the 7.3 client cannot build.
     /// <para>
-    /// The values are handed over as the client typed them, never judged here: the sheet measures two
-    /// 64-bit prices parsed straight from the two edit controls with no visible bound (§7b), an
-    /// <c>item_count</c> taken from the selected row without a domain check (§7c) and a
-    /// <c>duration_type</c> whose <c>0</c> is never emitted but whose fate is an open decision (§7a).
+    /// The values are handed over as the client typed them, never judged here: the client sends two
+    /// 64-bit prices parsed straight from the two edit controls with no visible bound, an
+    /// <c>item_count</c> taken from the selected row without a domain check and a
+    /// <c>duration_type</c> whose <c>0</c> is never emitted but whose fate is an open decision.
     /// Refusing any of those in the reader would invent a rule, so the reader only bounds the frame.
     /// </para>
     /// </summary>
@@ -549,7 +549,7 @@ public static class GameAuctionPackets
 
     /// <summary>
     /// Total size of <c>TM_CS_AUCTION_BIDDED_LIST</c> (1304): 7 header + 4, the literal <c>0xb</c> the
-    /// 7.3 client writes in its constructor-and-sender (spec §3.1). No padding, no other field.
+    /// 7.3 client writes in its constructor-and-sender. No padding, no other field.
     /// </summary>
     public const int BiddedListRequestSize = BiddedListRequestPageNumOffset + 4;
 
@@ -557,15 +557,14 @@ public static class GameAuctionPackets
     /// Reads <c>TM_CS_AUCTION_BIDDED_LIST</c> (1304), the eleven-byte page request. A shorter frame is
     /// refused rather than partially read, and only <c>page_num</c> is read: the frame carries no
     /// character, no category and no filter — the list is the requester's own by construction, its entry
-    /// carrying neither a seller nor a bidder name (spec §5.5). The page is one-based and the value is
-    /// echoed back as it arrived: what an out-of-range page should answer is not established
-    /// (spec §7.6, §8 q7).
-    /// Its constants and reader sit at the end of the class, after the shared private helpers, and not
-    /// with the size constants above or after the three builders: the sibling branches
+    /// carrying neither a seller nor a bidder name. The page is one-based and the value is echoed back
+    /// as it arrived: what an out-of-range page should answer is not established. Its constants and
+    /// reader sit at the end of the class, after the shared private helpers, and not with the size
+    /// constants above or after the three builders: the sibling branches
     /// <c>hermes/packet-1300-auction-search</c> (MR #65, right after <c>SellerNameSize</c>) and
     /// <c>hermes/packet-1302-auction-selling-list</c> (MR #66, right after the builders) each insert in
     /// the upper half of this file, so an insertion point they do not touch keeps the three-way merge of
-    /// the three lots free of conflicts (measured, sheet §14.6).
+    /// the three lots free of conflicts (measured).
     /// </summary>
     public static bool TryReadAuctionBiddedList(ReadOnlySpan<byte> packet, out int pageNum)
     {

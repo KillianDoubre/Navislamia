@@ -12,7 +12,7 @@ namespace Navislamia.Game.Services;
 /// Saves every character in the world once <c>GameRules:AutoSaveSeconds</c> have passed since its last save, the
 /// official <c>StructPlayer::onProcess</c> rule (<c>m_nLastSaveTime + 30000 &lt; t</c> → <c>Save()</c>). Without it a
 /// crash loses everything since the world entry. The clock of a character starts when the loop first sees it, so the
-/// saves spread over the interval like the official ones, which start at each login (docs/database-maintenance.md).
+/// saves spread over the interval like the official ones, which start at each login.
 /// </summary>
 public sealed class PeriodicSaveService
 {

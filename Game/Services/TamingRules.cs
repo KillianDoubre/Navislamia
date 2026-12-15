@@ -13,15 +13,14 @@ namespace Navislamia.Game.Services;
 /// <para>
 /// Nothing here touches the database, the world or the wire: the caller supplies what it observed. That is
 /// why the class has no caller yet — the monster's tamer and the player's taming target are étape 1 of the
-/// socle (<c>docs/packet-specs/socle-apprivoisement-invocation.md</c> §11), and the repository cannot yet
-/// look a card up by code (its storage repository loads an item by handle or by character only, §5.4).
+/// socle, and the repository cannot yet look a card up by code (its storage repository loads an item by
+/// handle or by character only).
 /// </para>
 /// <para>
 /// The refusals are the ones the reference answers <c>TS_RESULT_NOT_ACTABLE</c> with, except for the health
-/// check; <see cref="ResultCodeOf"/> is the precise code table the socle decided
-/// (fiche §6). <b>étape 0 does not emit those codes</b>: whether the 7.3 client renders 90-93 at all is
-/// <c>NON ÉTABLI</c> (fiche §7 point 3), and the cast path still answers <c>NOT_ACTABLE</c> (5), exactly
-/// like the reference does for those four cases.
+/// check; <see cref="ResultCodeOf"/> is the precise code table the socle decided. <b>étape 0 does not emit
+/// those codes</b>: whether the 7.3 client renders 90-93 at all is <c>NON ÉTABLI</c>, and the cast path
+/// still answers <c>NOT_ACTABLE</c> (5), exactly like the reference does for those four cases.
 /// </para>
 /// </remarks>
 public static class TamingRules
@@ -118,7 +117,7 @@ public static class TamingRules
     }
 
     /// <summary>
-    /// The <see cref="ResultCode"/> each refusal was decided to carry (fiche §6). The codes exist in
+    /// The <see cref="ResultCode"/> each refusal was decided to carry. The codes exist in
     /// <c>ResultCode.cs:104-113</c> and this table is what joins them to a decision; it is deliberately
     /// not what the cast path sends yet (see the class remarks).
     /// </summary>
@@ -140,7 +139,7 @@ public static class TamingRules
 /// <summary>
 /// Why a taming attempt was refused. The names follow the reference's own checks
 /// (<c>Skill::PrepareTaming</c>) rather than the result codes, because four of them share
-/// <c>TS_RESULT_NOT_ACTABLE</c> in NGemity while the socle gave each its own code (fiche §6).
+/// <c>TS_RESULT_NOT_ACTABLE</c> in NGemity while the socle gave each its own code.
 /// </summary>
 public enum TamingRefusal
 {

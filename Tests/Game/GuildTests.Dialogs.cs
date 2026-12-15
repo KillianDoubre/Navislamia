@@ -12,8 +12,8 @@ using NUnit.Framework;
 namespace Tests.Game;
 
 /// <summary>
-/// The guild officers' and siege managers' official Lua (docs/packet-specs/socle-dialogues-guilde-siege.md):
-/// NPC_CreateGuild.lua and NPC_QuestClient.lua of Epic 7 Part 4, with their engine functions.
+/// The guild officers' and siege managers' official Lua: NPC_CreateGuild.lua and NPC_QuestClient.lua of Epic
+/// 7 Part 4, with their engine functions.
 /// </summary>
 public partial class GuildTests
 {

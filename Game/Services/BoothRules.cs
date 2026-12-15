@@ -7,12 +7,11 @@ using Navislamia.Game.Network.Packets.Game;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The game rules of the player booth socle (docs/packet-specs/socle-booths.md §5.3). The 7.3 client
-/// states them itself in <c>db_string.rdb</c>: <c>smsg_booth_cant_setup</c> ("must be Lv 10 or higher"),
-/// <c>smsg_booth_cant_setup_item</c> ("at least 1 item for sale"), <c>smsg_booth_name_short</c> /
+/// The game rules of the player booth socle. The 7.3 client states them itself in <c>db_string.rdb</c>:
+/// <c>smsg_booth_cant_setup</c>, <c>smsg_booth_cant_setup_item</c>, <c>smsg_booth_name_short</c> /
 /// <c>smsg_booth_name_long</c> ("at least 6" / "no more than 40 characters"). The refusal code is the
-/// one both sides already declare, <see cref="ResultCode.NotActableWhileUsingBooth"/> (55): it is
-/// reused rather than invented, and the texts prove the rule, never a code.
+/// one both sides already declare, <see cref="ResultCode.NotActableWhileUsingBooth"/> (55): it is reused
+/// rather than invented, and the texts prove the rule, never a code.
 /// </summary>
 public static class BoothRules
 {
@@ -24,11 +23,11 @@ public static class BoothRules
     /// The actions the client itself announces as refused while its booth is open —
     /// <c>smsg_booth_not_use_item</c>, <c>smsg_booth_not_use_skill</c>, <c>smsg_booth_not_action</c>.
     /// The list is bounded to the actions the receive loop already handles.
-    /// <c>smsg_booth_not_use_store</c> ("another store") found its object with the visibility socle:
+    /// <c>smsg_booth_not_use_store</c> found its object with the visibility socle:
     /// <c>TM_CS_WATCH_BOOTH</c> (702) is now handled and is guarded here. <c>TM_CS_STOP_WATCH_BOOTH</c>
-    /// (704) stays out, exactly like <c>TM_CS_STOP_BOOTH</c> (701): closing is the way out of the lock
-    /// (docs/packet-specs/socle-booths-visibilite.md §5.2 point 9). The equipment set (281) is the same
-    /// gesture as 200 over several items, and the merchant's buy and sell (251/252) are "another store".
+    /// (704) stays out, exactly like <c>TM_CS_STOP_BOOTH</c> (701): closing is the way out of the lock.
+    /// The equipment set (281) is the same gesture as 200 over several items, and the merchant's buy and
+    /// sell (251/252) are "another store".
     /// </summary>
     private static readonly HashSet<ushort> GuardedActionIds = new()
     {
@@ -72,8 +71,8 @@ public static class BoothRules
     /// <summary>
     /// Judges a received <c>TM_CS_START_BOOTH</c>: the wire reader first, then the rules that need a
     /// value or the character. Answers the code the client must receive, so the handler stays a
-    /// one-line send. A frame of zero item is refused here even though the client can build it
-    /// (docs/packet-specs/socle-booths.md §3.2): the rule is "at least one item", not a wire limit.
+    /// one-line send. A frame of zero item is refused here even though the client can build it: the
+    /// rule is "at least one item", not a wire limit.
     /// </summary>
     public static bool TryAcceptStartBooth(ReadOnlySpan<byte> packet, int characterLevel,
         out StartBoothRequest request, out ResultCode result)
@@ -88,10 +87,10 @@ public static class BoothRules
     }
 
     /// <summary>
-    /// The field and level rules of docs/packet-specs/socle-booths.md §5.3 point 2. The name is counted
-    /// in bytes, the way the client copied them: no encoding is interpreted (fiche §7.9). The client
-    /// proves the <c>type</c> domain itself (<c>setne al</c> / <c>inc al</c> gives 1 or 2 and nothing
-    /// else) — which of the two means "selling" stays open (fiche §7.2), so both are kept as they are.
+    /// The field and level rules of a booth request. The name is counted
+    /// in bytes, the way the client copied them: no encoding is interpreted. The client proves the
+    /// <c>type</c> domain itself (<c>setne al</c> / <c>inc al</c> gives 1 or 2 and nothing else) —
+    /// which of the two means "selling" stays open, so both are kept as they are.
     /// </summary>
     public static ResultCode ValidateStartBooth(StartBoothRequest request, int characterLevel)
     {

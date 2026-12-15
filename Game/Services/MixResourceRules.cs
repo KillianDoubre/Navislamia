@@ -23,7 +23,6 @@ public readonly record struct MixMaterialInfo(IReadOnlyList<int> Types, IReadOnl
 /// exception; the remaining groups are zero in types <em>and</em> values). NGemity silently ignores a
 /// row whose count does not match the request, so an inconsistent row cannot be spotted at runtime —
 /// this class is where the import can.
-/// See docs/packet-specs/socle-artisanat-ressources.md §5.1 and §8 (L1a).
 /// </summary>
 public static class MixResourceRules
 {

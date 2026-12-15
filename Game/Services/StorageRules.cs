@@ -8,14 +8,13 @@ using Navislamia.Game.Network.Packets;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The decisions the storage path takes before anything moves, ported from
-/// <c>WorldSession::onStorage</c> in NGemity (Chihiro/src/Network/GameNetwork/WorldSession.cpp:1590-1676)
-/// and from the account-scoped container both references query
-/// (rzgame/src/Database/DB_StorageItem.cpp:7 ; Chihiro/src/Database/Implementation/CharacterDatabase.cpp:93-97).
-/// The four divergences assumed here are listed in docs/packet-specs/211-212-storage.md §6: an unknown
-/// mode is refused instead of silently dropped, an insufficient balance is refused instead of silently
-/// ignored, an over-large count is clamped instead of dropped, and the storage is commanded by the
-/// account rather than the character.
+/// The decisions the storage path takes before anything moves, ported from <c>WorldSession::onStorage</c> in
+/// NGemity (Chihiro/src/Network/GameNetwork/WorldSession.cpp:1590-1676) and from the account-scoped container
+/// both references query (rzgame/src/Database/DB_StorageItem.cpp:7;
+/// Chihiro/src/Database/Implementation/CharacterDatabase.cpp:93-97). The four divergences assumed here:
+/// an unknown mode is refused instead of silently dropped, an
+/// insufficient balance is refused instead of silently ignored, an over-large count is clamped instead of
+/// dropped, and the storage is commanded by the account rather than the character.
 /// </summary>
 public static class StorageRules
 {
@@ -35,8 +34,8 @@ public static class StorageRules
     public const byte CloseMode = 4;
 
     /// <summary>
-    /// The stacks a storage holds: the official server's <c>game.max_storage_item_count</c> default
-    /// (docs/packet-specs/socle-entrepot-or.md §1).
+    /// The stacks a storage holds: the official server's <c>game.max_storage_item_count</c>
+    /// default.
     /// </summary>
     public const int Capacity = 1000;
 
@@ -62,7 +61,7 @@ public static class StorageRules
     /// <summary>
     /// rzu types the field <c>int8_t</c> and NGemity switches on it with no bound check
     /// (WorldSession.cpp:1600), so 5..255 fall into its silent <c>default: break</c>
-    /// (WorldSession.cpp:1673-1675). Navislamia refuses them instead (§6).
+    /// (WorldSession.cpp:1673-1675). Navislamia refuses them instead.
     /// </summary>
     public static bool IsKnownMode(byte mode) => mode <= CloseMode;
 
@@ -78,18 +77,17 @@ public static class StorageRules
     /// <summary>
     /// The units actually moved. NGemity drops the request when <c>count</c> exceeds the stack
     /// (<c>Player::MoveStorageToInventory</c>, Player.cpp:2983-2987, returns <c>false</c> without an
-    /// answer), the repository clamps everywhere instead — the fiche keeps the clamp (§5.3, §6) because
-    /// the item frames then report the real quantity. A non-positive request or an empty stack moves
-    /// nothing.
+    /// answer), the repository clamps everywhere instead — the clamp is kept because the item
+    /// frames then report the real quantity. A non-positive request or an empty stack moves nothing.
     /// </summary>
     public static long MoveCount(long requested, long available)
         => requested <= 0 || available <= 0 ? 0 : Math.Min(requested, available);
 
     /// <summary>
     /// The slot index the moved stack takes in its destination list. NGemity hands the destination
-    /// inventory a fresh index (<c>IssueNewIndex()</c>, Player.cpp:2985 and :3025); with no server-side
-    /// capacity in 7.3 (§7.2) the lowest index not already used is that free slot, accounted for
-    /// separately per list.
+    /// inventory a fresh index (<c>IssueNewIndex()</c>, Player.cpp:2985 and:3025); with no server-side
+    /// capacity in 7.3 the lowest index not already used is that free slot, accounted for separately
+    /// per list.
     /// </summary>
     public static int NextFreeIndex(IEnumerable<int> usedIndices)
     {

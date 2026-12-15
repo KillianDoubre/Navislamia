@@ -10,7 +10,7 @@ namespace Tests.Game;
 /// then 24 positional item handles, with no position and no target field. The client builds a 119 byte
 /// frame (<c>length = 0x77</c>, 28 dwords copied, SFrame.exe VA 0x48c816 and 0x48d800) while rzu and
 /// NGemity only describe the first 24: the reader takes those and ignores the trailing four dwords
-/// rather than refuse them (sheet §3 and §7.1).
+/// rather than refuse them.
 /// </summary>
 [TestFixture]
 public class PutonItemSetPacketsTests

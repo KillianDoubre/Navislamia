@@ -20,8 +20,7 @@ using Navislamia.Game.Services.Stats;
 namespace Tests.Game;
 
 /// <summary>
-/// Monster movement around obstacles, real monster speeds, the death penalty and the state icons
-/// (docs/packet-specs/socle-deplacement-monstres.md, socle-perte-experience.md).
+/// Monster movement around obstacles, real monster speeds, the death penalty and the state icons.
 /// </summary>
 [TestFixture]
 public class MovementAndDeathTests

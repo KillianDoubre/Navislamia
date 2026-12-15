@@ -18,8 +18,7 @@ using Navislamia.Game.Services.Stats;
 namespace Tests.Game;
 
 /// <summary>
-/// What the other players see (docs/packet-specs/socle-diffusion-combat.md and
-/// socle-diffusion-compagnons.md): fights under each observer's own monster handle, and companions that
+/// What the other players see: fights under each observer's own monster handle, and companions that
 /// come and go with their master.
 /// </summary>
 [TestFixture]

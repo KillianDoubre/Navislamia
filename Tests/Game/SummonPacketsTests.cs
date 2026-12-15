@@ -11,13 +11,12 @@ namespace Tests.Game;
 
 /// <summary>
 /// TM_CS_SUMMON (304) is 12 bytes on the wire — the 7-byte header, an <c>int8_t is_summon</c> at offset 7
-/// and an <c>ar_handle_t card_handle</c> at offsets 8-11 — and has no server to client answer. No capture
-/// of this frame exists and none can exist: the 7.3 client never builds it, summoning goes through the
-/// summon creature skill (TM_CS_SKILL = 400), and NGemity has no handler for it either. These tests
-/// therefore assert the declared shape and the dispatch, never an observed frame.
-/// The dispatch is exercised against the real receive loop on purpose: a member of <see cref="GamePackets"/>
-/// that no branch claims reaches the final switch and throws "Unknown Packet Type" inside that loop.
-/// See docs/packet-specs/304-summon.md §10.
+/// and an <c>ar_handle_t card_handle</c> at offsets 8-11 — and has no server to client answer. No capture of
+/// this frame exists and none can exist: the 7.3 client never builds it, summoning goes through the summon
+/// creature skill (TM_CS_SKILL = 400), and NGemity has no handler for it either. These tests therefore
+/// assert the declared shape and the dispatch, never an observed frame. The dispatch is exercised against
+/// the real receive loop on purpose: a member of <see cref="GamePackets"/> that no branch claims reaches the
+/// final switch and throws "Unknown Packet Type" inside that loop.
 /// </summary>
 [TestFixture]
 public class SummonPacketsTests
@@ -95,7 +94,7 @@ public class SummonPacketsTests
         GameActionPackets.SummonCardHandleOffset.Should().Be(8);
         GameActionPackets.SummonCardHandleOffset.Should().Be(GameActionPackets.SummonFlagOffset + 1);
 
-        // Seen from the payload (fiche §3.1, socle-invocations.md §4): is_summon at 0, card_handle at 1.
+        // Seen from the payload: is_summon at 0, card_handle at 1.
         (GameActionPackets.SummonFlagOffset - Marshal.SizeOf<Header>()).Should().Be(0);
         (GameActionPackets.SummonCardHandleOffset - Marshal.SizeOf<Header>()).Should().Be(1);
     }
@@ -157,7 +156,7 @@ public class SummonPacketsTests
     {
         // rzu declares int8_t, not uint8_t: the byte 0xFF is -1 and not 255, which is the whole reason the
         // flag type is worth asserting. The value itself is NOT interpreted — rzu and NGemity name it
-        // without defining its domain (fiche §3.2, §7).
+        // without defining its domain.
         var frame = ClientFrame(0, 0u);
         frame[7] = 0xFF;
 
@@ -189,8 +188,8 @@ public class SummonPacketsTests
     [Test]
     public void TryReadSummon_ReadsALongerFrameFromItsFirstTwelveBytes()
     {
-        // No refusal rule is established for this packet (fiche §5.3.4): a longer frame is read rather than
-        // refused, on the first twelve bytes, and the caller keeps its own disposition for the extra bytes.
+        // No refusal rule is established for this packet: a longer frame is read rather than refused, on
+        // the first twelve bytes, and the caller keeps its own disposition for the extra bytes.
         var frame = ClientFrame(1, CardHandle, PacketLength + 1);
 
         GameActionPackets.TryReadSummon(frame, out var isSummon, out var cardHandle).Should().BeTrue();
@@ -214,9 +213,9 @@ public class SummonPacketsTests
     [Test]
     public void OnDataReceived_AnswersNothing()
     {
-        // Neither rzu, NGemity, op_codes.md nor the 7.3 client's incoming dispatcher holds an answer to 304
-        // (fiche §5.4): sending one back would be invented. The summon path of the repository is the skill,
-        // not this frame.
+        // Neither rzu, NGemity, the community opcode list nor the 7.3 client's incoming dispatcher holds an answer to
+        // 304: sending one back would be invented. The summon path of the repository is the skill, not this
+        // frame.
         var connection = new StorageTestHarness.FrameConnection(ClientFrame(1, CardHandle));
         var client = StorageTestHarness.NewGameClient(connection);
 

@@ -15,7 +15,6 @@ namespace Tests.Game;
 /// 1302, so the frame is strictly client to server. The answer is a TM_SC_AUCTION_SELLING_LIST (1303)
 /// empty page — no code in this repository ever writes the auction table — echoing the request's
 /// page_num.
-/// See docs/packet-specs/1302-auction-selling-list.md.
 /// </summary>
 [TestFixture]
 public class AuctionSellingListPacketsTests
@@ -139,8 +138,8 @@ public class AuctionSellingListPacketsTests
     [Test]
     public void TryReadAuctionSellingList_ReadsTheFirstPageTheClientWrites()
     {
-        // Two of the client's three emission sites write page_num = 1 in hard (spec §2): the opening of
-        // the tab. The page is therefore one-based, and 1 is echoed as 1, never as 0.
+        // Two of the client's three emission sites write page_num = 1 in hard: the opening of the tab.
+        // The page is therefore one-based, and 1 is echoed as 1, never as 0.
         GameAuctionPackets.TryReadAuctionSellingList(ClientSellingListFrame(pageNum: 1), out var pageNum)
             .Should().BeTrue();
 
@@ -152,7 +151,7 @@ public class AuctionSellingListPacketsTests
     {
         // The field is an int32 in rzu (TS_CS_AUCTION_SELLING_LIST.h:8): a negative page must come back
         // negative instead of being widened into a huge unsigned value. What the server should answer
-        // then is not established (spec §7.3), so only the reading is asserted here.
+        // then is not established, so only the reading is asserted here.
         GameAuctionPackets.TryReadAuctionSellingList(ClientSellingListFrame(pageNum: -1), out var pageNum)
             .Should().BeTrue();
 
@@ -175,8 +174,8 @@ public class AuctionSellingListPacketsTests
     public void TryReadAuctionSellingList_ReadsAPaddedFrameAndLeavesThePaddingAlone()
     {
         // The reader is a size gate, not an equality gate: the receive loop has already bounded the
-        // frame, and only the four known bytes are read. The fiche leaves "refuse Length > 11 or only
-        // < 11" to Killian (spec §7.7), so the arm accepts the longer frame like 1300 does.
+        // frame, and only the four known bytes are read. "refuse Length > 11 or only
+        // < 11" is left Killian, so the arm accepts the longer frame like 1300 does.
         var frame = ClientSellingListFrame(pageNum: 4).Concat(new byte[] { 0xAA, 0xBB }).ToArray();
 
         GameAuctionPackets.TryReadAuctionSellingList(frame, out var pageNum).Should().BeTrue();
@@ -217,7 +216,7 @@ public class AuctionSellingListPacketsTests
 
         BinaryPrimitives.ReadInt32LittleEndian(answer.AsSpan(PageNumOffset, 4)).Should().Be(5, "page_num is echoed");
         BinaryPrimitives.ReadInt32LittleEndian(answer.AsSpan(11, 4)).Should().Be(0,
-            "total_page_count has no established rule, so the arm writes 0 (spec §7.2, §8 q2)");
+            "total_page_count has no established rule, so the arm writes 0");
         BinaryPrimitives.ReadInt32LittleEndian(answer.AsSpan(15, 4)).Should().Be(0, "no announcement is served");
 
         // The table is fully written: its last slot ends exactly at the end of the frame, and nothing
@@ -270,7 +269,7 @@ public class AuctionSellingListPacketsTests
         // 10 bytes is a frame the client cannot build. The refusal is a TS_SC_RESULT carrying the
         // request id — never a TM_SC_AUCTION_* error frame, which exists in no reference and in no
         // client — and it is the family's own InvalidArgument, the code the socle uses for a request the
-        // client could not have sent (spec §5.2).
+        // client could not have sent.
         var frame = new byte[RequestLength - 1];
         Array.Copy(ClientSellingListFrame(), frame, frame.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(0, 4), (uint)frame.Length);

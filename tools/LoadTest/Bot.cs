@@ -39,7 +39,7 @@ public sealed class Bot
     private int _chatSequence;
 
     // Parties (--parties): the first bot of each group of PartySize creates the party and invites the others, who
-    // join on the INVITE line, through the chat commands the party window sends (docs/packet-specs/socle-groupe.md).
+    // join on the INVITE line, through the chat commands the party window sends.
     private readonly bool _partyLeader;
     private readonly HashSet<string> _partyJoined = new(StringComparer.OrdinalIgnoreCase);
     private string _partyName;
@@ -568,6 +568,6 @@ public sealed class Bot
 
     private static long Seconds(double seconds) => (long)(seconds * Stopwatch.Frequency);
 
-    /// <summary>The client's own ar_time: a 10 ms tick (CLAUDE.md, Client clock).</summary>
+    /// <summary>The client's own ar_time: a 10 ms tick (Client clock).</summary>
     private static uint ClientTick() => unchecked((uint)(Environment.TickCount64 / 10));
 }

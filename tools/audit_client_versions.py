@@ -3,7 +3,7 @@
 The client's db_string.rdb is a late rebuild: a marker dates the text, not always the content. For each resource
 whose client text is marked later than 7.3, this reports whether a player can reach it on this server, from the
 catalogues the server loads (skill trees, creature trees, item use, markets, drops, item shop, spawns, quests) and the
-Epic 7 tables (data/epic7). docs/plan-contenu-73.md, lot 6; decisions in docs/packet-specs/filtre-ressources-73.md.
+Epic 7 tables (data/epic7).
 
     python tools/audit_client_versions.py <extracted db_*.rdb folder> [report.md]
 """

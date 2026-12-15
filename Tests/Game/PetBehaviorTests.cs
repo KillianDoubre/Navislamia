@@ -9,8 +9,8 @@ using Navislamia.Game.Services.Pets;
 namespace Tests.Game;
 
 /// <summary>
-/// What a pet does once out (socle-familier-pet.md §17): it follows its master's destination, goes for its
-/// master's loot within its collect range, and is brought back when it falls out of the client view.
+/// What a pet does once out: it follows its master's destination, goes for its master's loot within its
+/// collect range, and is brought back when it falls out of the client view.
 /// </summary>
 [TestFixture]
 public class PetBehaviorTests

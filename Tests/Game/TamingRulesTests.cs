@@ -17,8 +17,7 @@ namespace Tests.Game;
 /// <c>Chihiro/src/Skills/Skill.cpp:1611-1638</c>), so none of them needs a database, a world or a session.
 /// <para>
 /// The refusal codes of the last fixture are <em>decisions</em>, not observations: étape 0 does not emit
-/// 90-93 because whether the 7.3 client renders them is <c>NON ÉTABLI</c>
-/// (docs/packet-specs/socle-apprivoisement-invocation.md §6, §7 point 3).
+/// 90-93 because whether the 7.3 client renders them is <c>NON ÉTABLI</c>.
 /// </para>
 /// </summary>
 [TestFixture]
@@ -193,7 +192,7 @@ public class TamingRulesTests
     public void ResultCodeOf_CarriesTheDecidedCodes()
     {
         // ResultCode.cs:104-113 already holds all five: the socle only had to decide which check answers
-        // which one (fiche §6). étape 0 emits none of them (class remarks).
+        // which one. étape 0 emits none of them (class remarks).
         TamingRules.ResultCodeOf(TamingRefusal.None).Should().Be(ResultCode.Success);
         TamingRules.ResultCodeOf(TamingRefusal.NotActable).Should().Be(ResultCode.NotActable);
         TamingRules.ResultCodeOf(TamingRefusal.AlreadyTaming).Should().Be(ResultCode.AlreadyTaming);
@@ -285,7 +284,7 @@ public class TamingClassificationTests
     public void Classify_KeepsTheKeyBoundedToTheDecidedIds()
     {
         // Our key is the effect type, which is wider than the reference's per-skill entry: 603 alone would
-        // also cover 4004, a second taming skill the 7.3 client does not carry (fiche §6). The id bounds it.
+        // also cover 4004, a second taming skill the 7.3 client does not carry. The id bounds it.
         var catalog = Create(Row(4004, BuffCatalog.Taming));
 
         catalog.Count.Should().Be(0);

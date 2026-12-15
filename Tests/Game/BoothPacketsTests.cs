@@ -11,12 +11,11 @@ namespace Tests.Game;
 
 /// <summary>
 /// Offset tests for <c>TM_CS_START_BOOTH</c> (700), <c>TM_CS_STOP_BOOTH</c> (701) and
-/// <c>TM_CS_CHECK_BOOTH_STARTABLE</c> (711) of the player booth family (docs/packet-specs/socle-booths.md
-/// §3.2 and §3.3, docs/packet-specs/711-check-booth-startable.md §3). Every size is measured in the
-/// Epic 7.3 client, not deduced: its frame builder <c>VA 0x48CBD0</c> writes 59 in the length, adds
-/// <c>16 × N</c> with a stride of <c>0x10</c>, <c>VA 0x48CC20</c> builds 701 as the bare 7 byte header
-/// and <c>VA 0x48CFD0</c> builds 711 the same way. 700 is therefore 59 + 16×N bytes — name[49] at 7,
-/// type at 56, count (uint16) at 57, items at 59 — and 701 and 711 have no field at all.
+/// <c>TM_CS_CHECK_BOOTH_STARTABLE</c> (711) of the player booth family. Every size is measured in the
+/// Epic 7.3 client, not deduced: its frame builder <c>VA 0x48CBD0</c> writes 59 in the length, adds <c>16
+/// × N</c> with a stride of <c>0x10</c>, <c>VA 0x48CC20</c> builds 701 as the bare 7 byte header and
+/// <c>VA 0x48CFD0</c> builds 711 the same way. 700 is therefore 59 + 16×N bytes — name[49] at 7, type at
+/// 56, count (uint16) at 57, items at 59 — and 701 and 711 have no field at all.
 /// </summary>
 [TestFixture]
 public class BoothPacketsTests
@@ -38,7 +37,7 @@ public class BoothPacketsTests
         BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(57, 2)).Should().Be(0, "count sits at 57");
 
         // The client can build this frame (the empty constructor writes 59), so the wire reader
-        // accepts it: "at least one item" is a game rule, not a length rule (fiche §3.2).
+        // accepts it: "at least one item" is a game rule, not a length rule.
         BoothPackets.TryReadStartBooth(packet, out var request, out var result).Should().BeTrue();
         result.Should().Be(ResultCode.Success);
         request.Type.Should().Be(1);
@@ -124,8 +123,8 @@ public class BoothPacketsTests
 
         BoothPackets.TryReadStartBooth(packet, out var request, out _).Should().BeTrue();
 
-        // The client strncpy's the name without any conversion; nothing is decoded or replaced here
-        // (fiche §7.9), so the six bytes come back unchanged.
+        // The client strncpy's the name without any conversion; nothing is decoded or replaced
+        // here, so the six bytes come back unchanged.
         request.Name.Should().Equal(raw);
     }
 
@@ -208,9 +207,9 @@ public class BoothPacketsTests
     {
         var packet = ClientCheckBoothStartableFrame();
 
-        // Epic 7.3 layout (fiche §3): the 7 byte header and nothing else. The client writes the id
-        // 0x2C7 at offset 4 (0x48CFF2), the length 7 as a literal (0x48CFD8) and the checksum over the
-        // six first bytes (0x48D010).
+        // Epic 7.3 layout: the 7 byte header and nothing else. The client writes the id 0x2C7 at
+        // offset 4 (0x48CFF2), the length 7 as a literal (0x48CFD8) and the checksum over the six
+        // first bytes (0x48D010).
         packet.Should().HaveCount(7, "the total size is the header: no field follows offset 7");
         BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(0, 4)).Should().Be(7, "length at offset 0");
         BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(4, 2)).Should().Be(711, "id at offset 4");
@@ -281,7 +280,7 @@ public class BoothPacketsTests
     public void BoothPackets_PinEveryOffsetOfTheLayout()
     {
         // One place that says the layout, so a silent drift of an offset breaks a test rather than a
-        // client. Every value comes from the 7.3 frame builders (fiche §3.2 and §3.3).
+        // client. Every value comes from the 7.3 frame builders.
         BoothPackets.HeaderSize.Should().Be(7);
         BoothPackets.NameOffset.Should().Be(7);
         BoothPackets.BoothNameFieldLength.Should().Be(49, "char[49]: 48 characters then a nul");
@@ -308,8 +307,7 @@ public class BoothPacketsTests
         // 702 to 704 are pinned in BoothVisibilityPacketsTests, 705 to 710 in BoothTradePacketsTests.
         // 711 is declared here since the 7.3 client does build and send that frame (SFrame.exe builder
         // VA 0x48CFD0, single call site 0x49A176): what stops at 710 is its incoming dispatcher, not its
-        // emission (fiche §2.2, §2.3 and §5.2). 1711 is the 9.6.3 remap of the same id and must not be
-        // declared for a 7.3 server.
+        // emission. 1711 is the 9.6.3 remap of the same id and must not be declared for a 7.3 server.
         Enum.IsDefined(typeof(GamePackets), (ushort)711).Should().BeTrue();
         Enum.IsDefined(typeof(GamePackets), (ushort)1711).Should().BeFalse();
     }

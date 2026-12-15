@@ -7,8 +7,7 @@ namespace Navislamia.Game.Services.Creatures;
 /// <summary>
 /// What a deposition's stacks must be, read from the item resource table: the class that tells a ticket (403
 /// <c>CLASS_FARM_PASS</c>) from a cracker (402 <c>CLASS_CREATURE_FOOD</c>), and — for a ticket — the duration
-/// of the farm row it buys and whether it is premium. The values come from the item, never from the frame
-/// (docs/packet-specs/6002-foster-creature.md §5.2 points 3-5, §5.4).
+/// of the farm row it buys and whether it is premium. The values come from the item, never from the frame.
 /// </summary>
 public interface ICreatureFarmItemCatalog
 {
@@ -80,8 +79,7 @@ public sealed class CreatureFarmItemCatalog : ICreatureFarmItemCatalog
 
         // Read verbatim, as seconds: the depot's opt_var1_0 holds the logical value the reference's duration
         // takes (5 days -> 432000), the ×10000 fixed point being the C++ ItemBase's own storage. The unit the
-        // client's item dump uses is still open (docs/packet-specs/6002-foster-creature.md §7.1) and no
-        // division could repair a wrong one.
+        // client's item dump uses is still open and no division could repair a wrong one.
         durationSeconds = (int)field.OptVar1[0];
         isCash = field.OptVar2[0] == 1m;
         return true;

@@ -1,7 +1,7 @@
 """Typed resource references, starting from the server's advertised Lua entry points.
 
 Unlike a bag of all integers, a packet id, coordinate, comment or effect type never
-protects a resource of another family. See filtre-ressources-73.md and its 134-row audit.
+protects a resource of another family. The audit holds 134 rows (tools/tests/data/audit-litteraux-73.json).
 """
 import json
 import re

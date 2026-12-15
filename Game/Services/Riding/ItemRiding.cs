@@ -9,7 +9,7 @@ public sealed record ItemRide(int StateId, RidingStateValues Values, uint ItemHa
 
 /// <summary>
 /// Riding by item (<c>ITEM_EFFECT_INSTANT::TOGGLE_STATE</c> on a ride item, <c>EF_RIDING</c> state), the official
-/// <c>HasRidingState</c> next to <c>IsRiding</c> for a summon (docs/packet-specs/socle-monture-objet.md).
+/// <c>HasRidingState</c> next to <c>IsRiding</c> for a summon.
 /// </summary>
 public static class ItemRiding
 {

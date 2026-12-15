@@ -19,7 +19,6 @@ namespace Navislamia.Game.Services;
 /// Reads crafting frames and resolves their owned inventory handles. Mix recipes 101, 102, 103, 311
 /// and 501 execute through CraftingEngine and the atomic inventory commit; unsupported recipes and
 /// the remaining repair/ethereal frames retain the structural socle's refusal.
-/// See docs/packet-specs/socle-artisanat-ressources.md and socle-artisanat-cartes-competences.md.
 /// </summary>
 public class CraftingSocleService : ICraftingSocleService
 {
@@ -121,10 +120,9 @@ public class CraftingSocleService : ICraftingSocleService
 
             case (ushort)GamePackets.TM_CS_TRANSMIT_ETHEREAL_DURABILITY_TO_EQUIPMENT:
                 // The 7.3 frame carries a float rate and no handle at all: nothing can be resolved. The rate
-                // is a share of the restitution asked for, and the client can only write (0,1]
-                // (docs/packet-specs/264-transmit-ethereal-durability-to-equipment.md §2.3), so the frame is
-                // bounded by that domain before the socle's usual refusal. A rate outside it is not a frame
-                // Epic 7.3 can produce: it is refused, never clamped or interpreted.
+                // is a share of the restitution asked for, and the client can only write (0,1], so the frame
+                // is bounded by that domain before the socle's usual refusal. A rate outside it is not a
+                // frame Epic 7.3 can produce: it is refused, never clamped or interpreted.
                 if (!GameActionPackets.TryReadTransmitEtherealDurabilityToEquipment(packet, out var restoration))
                 {
                     RefuseMalformed(client, packetId, packet.Length);
@@ -157,9 +155,8 @@ public class CraftingSocleService : ICraftingSocleService
 
         // 263 is the one frame of the family whose handle is judged rather than merely resolved: it names
         // the object the player offers as the sacrifice, and the client emits the frame even for an object
-        // it could not qualify ("Place any equipment in Materials Slots"; spec §2.2). A frame that names no
-        // object at all (handle 0, dropped by the sentinel rule) resolves nothing and keeps the generic
-        // refusal below.
+        // it could not qualify. A frame that names no object at all (handle 0, dropped by the sentinel
+        // rule) resolves nothing and keeps the generic refusal below.
         if (packetId == (ushort)GamePackets.TM_CS_TRANSMIT_ETHEREAL_DURABILITY && resolved.Length == 1)
         {
             RefuseEtherealSacrifice(client, packetId, etherealHandle, resolved[0]);
@@ -209,7 +206,6 @@ public class CraftingSocleService : ICraftingSocleService
             // Debug, not Warning: a frame no rule accepts is a routine event of a player experimenting in
             // the combination window, and the answer is the refusal the socle already sends. Only the rule
             // that was resolved — the one fact the next lobe will need — is worth a Warning.
-            // See docs/packet-specs/socle-artisanat-ressources.md §8 (L1b).
             _logger.Debug(
                 "Crafting packet {id} from {clientTag} is not accepted by any of the {rules} mix rules ({target} target, {materials} materials): refused with InvalidArgument",
                 packetId, client.ClientTag, rules.Count, target is null ? "no" : "a named", materials.Count);
@@ -536,8 +532,7 @@ public class CraftingSocleService : ICraftingSocleService
     /// The conduct of <c>TM_CS_TRANSMIT_ETHEREAL_DURABILITY</c> (263) once its handle resolves. An object
     /// that is not an equipment of the character, or whose ethereal durability is spent, is refused with
     /// the code the repository already answers a refused object with; a sound object is still refused with
-    /// the socle's <c>InvalidArgument</c>, because the charge it asks for is not established
-    /// (docs/packet-specs/263-transmit-ethereal-durability.md §5.4, §7.1, §7.6).
+    /// the socle's <c>InvalidArgument</c>, because the charge it asks for is not established.
     /// </summary>
     private void RefuseEtherealSacrifice(GameClient client, ushort packetId, uint handle, ItemEntity item)
     {

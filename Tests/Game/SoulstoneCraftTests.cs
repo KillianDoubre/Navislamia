@@ -20,7 +20,7 @@ namespace Tests.Game;
 /// <summary>
 /// <c>TM_CS_SOULSTONE_CRAFT</c> (260): the rules the engine applies (what a socketing costs, how many
 /// identical stones an item takes), the catalog it reads them from, and the whole chain from the 27-byte
-/// frame to the frames it answers with. See docs/packet-specs/260-soulstone-craft.md §5.
+/// frame to the frames it answers with.
 /// </summary>
 [TestFixture]
 public class SoulstoneCraftTests
@@ -280,7 +280,7 @@ public class SoulstoneCraftTests
     public async Task Handle_ReplacesWhateverTheChassisAlreadyHeld()
     {
         // NGemity writes the code of the provided stone into the socket, whatever was there: the stone that
-        // occupied it is not given back (WorldSession.cpp:1568). See the fiche §5.5.
+        // occupied it is not given back (WorldSession.cpp:1568).
         var harness = Build(characterGold: 1000);
         var craft = harness.Item(CraftHandle, CraftCode, sockets: new long[] { BlueStone, 0, 0, 0 });
         harness.Item(0x80000030u, RedStone, amount: 1);

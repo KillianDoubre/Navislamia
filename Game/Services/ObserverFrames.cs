@@ -5,10 +5,10 @@ using Navislamia.Game.Services.Interfaces;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// Frames about a fight, for the players who watch it (docs/packet-specs/socle-diffusion-combat.md). A
-/// monster's handle differs per client (one handle per client, from <c>0x40000000</c>) and so does the
-/// clock offset, so such a frame cannot be sent as is: it is rebuilt for each observer with that
-/// observer's handle for the monster. An observer that does not see the monster gets nothing.
+/// Frames about a fight, for the players who watch it. A monster's handle differs per client (one
+/// handle per client, from <c>0x40000000</c>) and so does the clock offset, so such a frame cannot be
+/// sent as is: it is rebuilt for each observer with that observer's handle for the monster. An
+/// observer that does not see the monster gets nothing.
 /// </summary>
 public static class ObserverFrames
 {

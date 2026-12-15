@@ -7,36 +7,35 @@ namespace Navislamia.Game.Services;
 
 /// <summary>
 /// Every decision the commercial storage (item shop container) has to take, without a database — the
-/// only seam this repository can test, since the test suite builds no <c>TelecasterContext</c>
-/// (docs/packet-specs/socle-stockage-commercial-conteneur.md §5.3).
+/// only seam this repository can test, since the test suite builds no <c>TelecasterContext</c>.
 /// <para>
 /// The container is the table <c>PaidItems</c> (<see cref="PaidItemEntity"/>), read from the official
 /// dump and not from any implementation: neither rzu nor NGemity models it, so nothing here is a ported
-/// rule — each decision is derived and written down in the fiche (§5.1, §5.2, §5.3).
+/// rule — each decision is derived from the dump.
 /// </para>
 /// </summary>
 public static class CommercialStorageRules
 {
     /// <summary>
     /// The largest number of lines the container can announce: <c>count</c> of
-    /// <c>TM_SC_COMMERCIAL_STORAGE_LIST</c> is a <c>uint16</c> (10004, §3.2). Beyond it the first
-    /// <see cref="MaxEntries"/> rows by id are emitted, the rest is logged and left out — the frame
+    /// <c>TM_SC_COMMERCIAL_STORAGE_LIST</c> is a <c>uint16</c> (10004). Beyond it the first <see
+    /// cref="MaxEntries"/> rows by id are emitted, the rest is logged and left out — the frame
     /// builder raises past this bound, and an exception in the world entry sequence is worse than a
-    /// bounded list (§5.3).
+    /// bounded list.
     /// </summary>
     public const int MaxEntries = ushort.MaxValue;
 
     /// <summary>
     /// The largest quantity one line can carry or one takeout can ask for: <c>rest_item_count</c> travels
-    /// as the <c>uint16 count</c> of a 10004 line (§3.2) and the requested quantity as the <c>uint16
-    /// count</c> of a 10005 (§3.3).
+    /// as the <c>uint16 count</c> of a 10004 line and the requested quantity as the <c>uint16 count</c>
+    /// of a 10005.
     /// </summary>
     public const int MaxCount = ushort.MaxValue;
 
     /// <summary>
-    /// Whether a row belongs in the list of the given character (§5.2.3): not cancelled, still holding
-    /// something to take, bought by the account of the reader and either aimed at that character or at no
-    /// character at all. Never the uid alone — that is what makes a forged or foreign uid harmless.
+    /// Whether a row belongs in the list of the given character: not cancelled, still holding something
+    /// to take, bought by the account of the reader and either aimed at that character or at no character
+    /// at all. Never the uid alone — that is what makes a forged or foreign uid harmless.
     /// <para>
     /// The repository applies the same four conditions in SQL (<c>PaidItemRepository.VisibleRows</c>): a
     /// query cannot call this method, the two have to be read together.
@@ -50,15 +49,15 @@ public static class CommercialStorageRules
            && (row.CharacterId is null || row.CharacterId == characterId);
 
     /// <summary>
-    /// Whether the row can be named on the wire at all: <c>commercial_item_uid</c> is a <c>uint32</c>
-    /// (§3.2), so a row whose identity key does not fit is <b>left out</b> instead of truncated — a
-    /// truncation would produce a uid that may name another row (§5.2.1).
+    /// Whether the row can be named on the wire at all: <c>commercial_item_uid</c> is a
+    /// <c>uint32</c>, so a row whose identity key does not fit is <b>left out</b> instead of
+    /// truncated — a truncation would produce a uid that may name another row.
     /// </summary>
     public static bool IsAddressable(PaidItemEntity row) => row is not null && row.Id >= 0 && row.Id <= uint.MaxValue;
 
     /// <summary>
     /// Whether the row can be rendered: <c>code</c> is read as an item code by the client and against the
-    /// item catalogue by the server, so a non-positive code would persist nothing readable (§5.3).
+    /// item catalogue by the server, so a non-positive code would persist nothing readable.
     /// </summary>
     public static bool IsRenderable(PaidItemEntity row) => row is not null && row.ItemCode > 0;
 
@@ -77,9 +76,9 @@ public static class CommercialStorageRules
 
     /// <summary>
     /// The rows this emission actually carries, in the order the frame writes them — ascending on the line
-    /// id, so two emissions of the same content are byte-identical, and capped at <see cref="MaxEntries"/>
-    /// (§3.2, §5.3). The counters and the line list are both computed from this single selection: that is
-    /// what keeps <c>total_item_count</c> equal to the <c>count</c> of the 10004 sent with it.
+    /// id, so two emissions of the same content are byte-identical, and capped at <see
+    /// cref="MaxEntries"/>. The counters and the line list are both computed from this single selection:
+    /// that is what keeps <c>total_item_count</c> equal to the <c>count</c> of the 10004 sent with it.
     /// </summary>
     public static PaidItemEntity[] EmittedRows(IEnumerable<PaidItemEntity> rows)
         => (rows ?? Enumerable.Empty<PaidItemEntity>())
@@ -89,7 +88,7 @@ public static class CommercialStorageRules
             .ToArray();
 
     /// <summary>
-    /// The lines of <c>TM_SC_COMMERCIAL_STORAGE_LIST</c>, one per emitted row, in the same order (§5.3).
+    /// The lines of <c>TM_SC_COMMERCIAL_STORAGE_LIST</c>, one per emitted row, in the same order.
     /// </summary>
     public static (uint Uid, int Code, ushort Count)[] BuildEntries(IEnumerable<PaidItemEntity> rows)
     {
@@ -108,7 +107,7 @@ public static class CommercialStorageRules
     /// <summary>
     /// The two counters of <c>TM_SC_COMMERCIAL_STORAGE_INFO</c> (10003) for the rows about to be listed:
     /// <c>total_item_count</c> is the number of emitted rows, <c>new_item_count</c> the number of those
-    /// whose <c>Confirmed</c> is zero. The second one is an hypothesis of the fiche (§7b): it reads a real
+    /// whose <c>Confirmed</c> is zero. The second one is an hypothesis: it reads a real
     /// column of the dump, and nothing in this repository ever writes it.
     /// </summary>
     public static (ushort Total, ushort New) BuildCounters(IReadOnlyList<PaidItemEntity> visibleRows)
@@ -132,10 +131,9 @@ public static class CommercialStorageRules
     }
 
     /// <summary>
-    /// Whether a takeout of <paramref name="count"/> units can be served from
-    /// <paramref name="row"/>, and how many units the line could serve. A quantity of zero is refused, and
-    /// so is anything above <paramref name="takeable"/> — the count of a 10005 carries no bound of its own
-    /// (§3.3, §5.3).
+    /// Whether a takeout of <paramref name="count"/> units can be served from <paramref name="row"/>, and
+    /// how many units the line could serve. A quantity of zero is refused, and so is anything above
+    /// <paramref name="takeable"/> — the count of a 10005 carries no bound of its own.
     /// </summary>
     public static bool TryTakeable(PaidItemEntity row, ushort count, out ushort takeable)
     {
@@ -159,7 +157,7 @@ public static class CommercialStorageRules
         for (var unit = 0; unit < count; unit++) yield return 1;
     }
 
-    /// <summary>The units a line announces: <c>min(rest_item_count, 65535)</c> (§5.3).</summary>
+    /// <summary>The units a line announces: <c>min(rest_item_count, 65535)</c>.</summary>
     private static ushort ClampCount(int restItemCount)
         => (ushort)Math.Clamp(restItemCount, 0, MaxCount);
 }

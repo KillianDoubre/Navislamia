@@ -9,9 +9,7 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// <summary>
 /// The Epic 7.3 summon packets whose wire layout is fully determined by its references: the part of the
 /// summon socle the server emits (S→C) — 301, 302, 305, 306, 307, 310, 320, 321 — plus the pet rename
-/// request it receives (C→S), 354. Every size, field order and version decision comes from
-/// <c>docs/packet-specs/socle-invocations.md</c>, <c>docs/packet-specs/354-set-pet-name.md</c> and
-/// <c>docs/packet-specs/socle-apprivoisement-invocation.md</c> — read them before changing anything here.
+/// request it receives (C→S), 354.
 /// </summary>
 /// <remarks>
 /// Nothing in this class decides <em>when</em> a packet leaves the server: a summon existing in the
@@ -38,8 +36,8 @@ public static class GameSummonPackets
     /// no version gate but the id and the string width (<c>TS_SC_ADD_SUMMON_INFO.h:7-19</c>).
     /// </summary>
     /// <param name="code">
-    /// Caller-supplied on purpose: the source of this field is not established
-    /// (fiche <c>NON ÉTABLI</c> 4). Do not substitute a guess.
+    /// Caller-supplied on purpose: the source of this field is not established. Do not substitute a
+    /// guess.
     /// </param>
     public static byte[] BuildAddSummonInfo(uint cardHandle, uint summonHandle, string name, int code,
         int level, int sp)
@@ -64,12 +62,11 @@ public static class GameSummonPackets
     /// <c>level</c> ← <see cref="SummonEntity.Lv"/>, <c>sp</c> ← <see cref="SummonEntity.Sp"/>.
     /// </summary>
     /// <param name="summonHandle">
-    /// Caller-supplied: a handle identifies a summon inside the world, and no summon enters the world yet
-    /// (fiche <c>NON ÉTABLI</c> 8).
+    /// Caller-supplied: a handle identifies a summon inside the world, and no summon enters the world
+    /// yet.
     /// </param>
     /// <param name="code">
-    /// Caller-supplied: the source of this field is not established
-    /// (fiche <c>NON ÉTABLI</c> 4). Do not substitute a guess.
+    /// Caller-supplied: the source of this field is not established. Do not substitute a guess.
     /// </param>
     public static byte[] BuildAddSummonInfo(SummonEntity summon, uint summonHandle, int code)
     {
@@ -181,18 +178,18 @@ public static class GameSummonPackets
     /// both <c>ar_handle_t</c> — 32-bit, no version gate (<c>TS_SC_TAMING_INFO.h:5-8</c>). The id is
     /// 310 in Epic 7.3; rzu names 1310 from <c>EPIC_9_6_3</c> on (<c>TS_SC_TAMING_INFO.h:10-12</c>).
     /// <para>
-    /// The frame is <b>broadcast to the region of the monster</b>, not sent to the tamer alone
-    /// (NGemity <c>Messages.cpp:809-810</c>); nothing in this repository can do that yet, and no caller
-    /// emits it either — when an attempt starts, when it is abandoned and the draw at the monster's
-    /// death are étape 1 of the socle (docs/packet-specs/socle-apprivoisement-invocation.md §11), whose
-    /// tamer state and card lookup do not exist here. This builder only encodes what it is given.
+    /// The frame is <b>broadcast to the region of the monster</b>, not sent to the tamer alone (NGemity
+    /// <c>Messages.cpp:809-810</c>); nothing in this repository can do that yet, and no caller emits it
+    /// either — when an attempt starts, when it is abandoned and the draw at the monster's death are
+    /// étape 1 of the socle, whose tamer state and card lookup do not exist here. This builder only
+    /// encodes what it is given.
     /// </para>
     /// </summary>
     /// <param name="mode">
-    /// One of <see cref="TamingModeStart"/>, <see cref="TamingModeAbandon"/>,
-    /// <see cref="TamingModeSuccess"/>, <see cref="TamingModeFailed"/>. The three other modes make the
-    /// client show its <c>TAMING_START</c> / <c>TAMING_SUCCESS</c> / <c>TAMING_FAILED</c> system message;
-    /// which of them follows which frame is not established (fiche <c>NON ÉTABLI</c> 4).
+    /// One of <see cref="TamingModeStart"/>, <see cref="TamingModeAbandon"/>, <see
+    /// cref="TamingModeSuccess"/>, <see cref="TamingModeFailed"/>. The three other modes make the client
+    /// show its <c>TAMING_START</c> / <c>TAMING_SUCCESS</c> / <c>TAMING_FAILED</c> system message; which
+    /// of them follows which frame is not established.
     /// </param>
     public static byte[] BuildTamingInfo(sbyte mode, uint tamerHandle, uint targetHandle)
     {
@@ -266,10 +263,10 @@ public static class GameSummonPackets
     public const int SetPetNameNameOffset = SetPetNameHandleOffset + 4;
 
     /// <summary>
-    /// Usable characters of the <c>name</c> field when the client terminates it: 18, i.e.
-    /// <see cref="NameSize"/> minus the NUL. This is the width the protocol reserves, <b>not</b> a rule
-    /// the server enforces: no minimum length, no allowed character set and no uniqueness is established
-    /// for a pet name (fiche §7.4), so nothing here rejects, truncates or normalises a name.
+    /// Usable characters of the <c>name</c> field when the client terminates it: 18, i.e. <see
+    /// cref="NameSize"/> minus the NUL. This is the width the protocol reserves, <b>not</b> a rule the
+    /// server enforces: no minimum length, no allowed character set and no uniqueness is established for
+    /// a pet name, so nothing here rejects, truncates or normalises a name.
     /// </summary>
     public const int SetPetNameMaxLength = NameSize - 1;
 
@@ -280,8 +277,8 @@ public static class GameSummonPackets
     /// The <c>handle</c> is an <b>echo</b>: the server chose it when it sent
     /// <c>TM_SC_SHOW_SET_PET_NAME</c> (353), the client copied it into its box request and the frame
     /// carries it straight back (<c>SFrame.exe</c> 0x66f751 → 0x63c4c7 → 0x48e184). It is returned as it
-    /// stands: which object it designates, and therefore how to resolve it, is not established (fiche
-    /// §7.2), so no lookup happens here.
+    /// stands: which object it designates, and therefore how to resolve it, is not established, so no
+    /// lookup happens here.
     /// </para>
     /// <para>
     /// Only the exact 30-byte form is accepted. The <c>name</c> is read <b>bounded to its field</b>: the
@@ -295,7 +292,7 @@ public static class GameSummonPackets
     /// <para>
     /// The value crosses the server <strong>unapplied</strong>: this reader decides nothing about which
     /// pet is renamed, what a name may contain, whether it is unique, where it is persisted or what it
-    /// costs (fiche §5.2, §7.3-4). See docs/packet-specs/354-set-pet-name.md.
+    /// costs.
     /// </para>
     /// </summary>
     public static bool TryReadSetPetName(ReadOnlySpan<byte> packet, out uint handle, out string name)

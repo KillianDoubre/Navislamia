@@ -7,7 +7,7 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// <summary>
 /// <c>TS_SC_OPEN_STORAGE</c> (211), the frame that opens the character storage window. Nothing else is
 /// sent on opening: the contents travel in the inventory frame (207) and the stored gold in the
-/// <c>storage_gold</c> property. See docs/packet-specs/211-212-storage.md §3.2 and §5.3.
+/// <c>storage_gold</c> property.
 /// </summary>
 /// <remarks>
 /// The builder lives in its own file rather than next to the inventory builders of

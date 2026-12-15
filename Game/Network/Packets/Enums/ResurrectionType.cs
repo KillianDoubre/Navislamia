@@ -9,7 +9,6 @@ namespace Navislamia.Game.Network.Packets.Enums;
 /// The mapping between the client's three death-window buttons and these values is deduced from the
 /// control names (<c>button_resurrect_buff</c>, <c>button_resurrect_item</c>,
 /// <c>button_resurrect_town</c>) and the client texts, not read from the code that builds the frame:
-/// see docs/packet-specs/socle-mort-respawn.md §5.2 and its open point §15.1.
 /// </remarks>
 public enum ResurrectionType : sbyte
 {

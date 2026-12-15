@@ -18,14 +18,12 @@ namespace Tests.Game;
 /// TM_SC_SHOW_SET_PET_NAME (353), whose payload it echoes back as the handle.
 /// <para>
 /// The repository applies nothing yet: which pet the handle designates, what a pet name may contain,
-/// whether it must be unique, where it is persisted and what it costs are all unsettled (fiche §7.2-4),
-/// and no reference holds a result frame for a rename (fiche §5.2-6). The dispatch tests therefore assert
-/// that the frame is consumed and journalised <strong>without any answer and without any rename</strong> —
-/// not a working rename.
+/// whether it must be unique, where it is persisted and what it costs are all unsettled, and no reference
+/// holds a result frame for a rename. The dispatch tests therefore assert that the frame is consumed and
+/// journalised <strong>without any answer and without any rename</strong> — not a working rename.
 /// </para>
 /// The dispatch is exercised against the real receive loop on purpose: a member of <see cref="GamePackets"/>
 /// that no branch claims reaches the final switch and throws "Unknown Packet Type" inside that loop.
-/// See docs/packet-specs/354-set-pet-name.md.
 /// </summary>
 [TestFixture]
 public class SetPetNamePacketsTests
@@ -103,8 +101,8 @@ public class SetPetNamePacketsTests
     {
         // 353 TM_SC_SHOW_SET_PET_NAME is the only S→C frame of the pair (one handle, 11 bytes) and it
         // *precedes* the 354: it opens the client's name box. The 354 lot left it undeclared because nothing
-        // sent it; the pet companion lot (socle-familier-pet.md §17) sends it on a pet's first call and on a
-        // rename item, so it is declared — with a log-and-drop arm, being server to client only.
+        // sent it; the pet companion lot sends it on a pet's first call and on a rename item, so it is
+        // declared — with a log-and-drop arm, being server to client only.
         ((ushort)GamePackets.TM_SC_SHOW_SET_PET_NAME).Should().Be(353);
         GamePetPackets.BuildShowSetPetName(0x40000001).Should().HaveCount(11);
     }
@@ -121,7 +119,7 @@ public class SetPetNamePacketsTests
         GameSummonPackets.SetPetNameMaxLength.Should().Be(UsableNameLength,
             "the 19th byte of the field is the NUL the client leaves when the name is shorter");
 
-        // Seen from the payload (fiche §3.1): the handle sits at offset 0, the name at offset 4.
+        // Seen from the payload: the handle sits at offset 0, the name at offset 4.
         (GameSummonPackets.SetPetNameHandleOffset - Marshal.SizeOf<Header>()).Should().Be(0);
         (GameSummonPackets.SetPetNameNameOffset - Marshal.SizeOf<Header>()).Should().Be(4);
         (GameSummonPackets.SetPetNameNameOffset + GameSummonPackets.NameSize).Should().Be(PacketLength,
@@ -173,9 +171,8 @@ public class SetPetNamePacketsTests
     {
         // Unlike 323, whose builder zeroes the field and forces a NUL into its last byte, the 354 sender is
         // a raw memcpy of 19 bytes out of a std::string: a name longer than the field arrives with no NUL at
-        // all (fiche §5.2-2), and the box's own input limit is not established (fiche §2.3). Refusing the
-        // frame would refuse a name the client really typed, so the reader stays inside the field and reads
-        // the 19 bytes it holds.
+        // all, and the box's own input limit is not established. Refusing the frame would refuse a name the
+        // client really typed, so the reader stays inside the field and reads the 19 bytes it holds.
         var frame = new byte[PacketLength];
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(0, 4), (uint)PacketLength);
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4, 2), (ushort)GamePackets.TM_CS_SET_PET_NAME);
@@ -199,8 +196,8 @@ public class SetPetNamePacketsTests
     {
         // An empty field is a read value, not a malformed frame: the NUL at offset 11 is what the client
         // sends for an empty input. No minimum length is enforced here — the accepted minimum is not
-        // established (fiche §7.4) — so the caller receives the empty value as it stands and decides what a
-        // journal line says about it.
+        // established — so the caller receives the empty value as it stands and decides what a journal line
+        // says about it.
         GameSummonPackets.TryReadSetPetName(ClientFrame(string.Empty), out var handle, out var name)
             .Should().BeTrue();
 
@@ -216,8 +213,8 @@ public class SetPetNamePacketsTests
     public void TryReadSetPetName_RejectsALengthOtherThanThirty(int length)
     {
         // The client writes the length 0x1e in hard from its only frame builder: another length is a
-        // malformed frame, not a shorter or padded variant (fiche §5.2-1). A longer frame is refused too:
-        // the name field would no longer be the last field of the frame.
+        // malformed frame, not a shorter or padded variant. A longer frame is refused too: the name field
+        // would no longer be the last field of the frame.
         var frame = ClientFrame(Name, length: length);
 
         GameSummonPackets.TryReadSetPetName(frame, out var handle, out var name).Should().BeFalse();
@@ -242,9 +239,9 @@ public class SetPetNamePacketsTests
     public void OnDataReceived_AnswersNothing()
     {
         // No reference establishes a reply to 354: NGemity has no handler, rzu documents the shape only, and
-        // the 7.3 client exposes no incoming result for a pet rename (fiche §5.1, §5.2-6). Sending anything
-        // back — a TM_SC_RESULT, a 301 re-publication, a 353 — would be invented, and a 353 would even
-        // reopen the client's name box (fiche §5.3).
+        // the 7.3 client exposes no incoming result for a pet rename. Sending anything back — a
+        // TM_SC_RESULT, a 301 re-publication, a 353 — would be invented, and a 353 would even reopen the
+        // client's name box.
         var connection = new StorageTestHarness.FrameConnection(ClientFrame(Name));
         var client = StorageTestHarness.NewGameClient(connection);
 
@@ -256,8 +253,8 @@ public class SetPetNamePacketsTests
     [Test]
     public void OnDataReceived_AnswersNothingForAnEmptyNameEither()
     {
-        // The specification counts an empty name among the failures it answers by a journal line only
-        // (fiche §5.2-6): no refusal rule exists, so nothing may be sent.
+        // The specification counts an empty name among the failures it answers by a journal line
+        // only: no refusal rule exists, so nothing may be sent.
         var connection = new StorageTestHarness.FrameConnection(ClientFrame(string.Empty));
         var client = StorageTestHarness.NewGameClient(connection);
 
@@ -274,7 +271,7 @@ public class SetPetNamePacketsTests
     public void OnDataReceived_ConsumesANonConformingLengthWithoutThrowing(int length)
     {
         // A malformed frame is journalised and dropped: it is consumed entirely so the stream stays in step,
-        // and nothing is answered — no refusal rule is established for this packet (fiche §5.2-6).
+        // and nothing is answered — no refusal rule is established for this packet.
         var frame = ClientFrame(Name, length: length);
         var connection = new StorageTestHarness.FrameConnection(frame);
         var client = StorageTestHarness.NewGameClient(connection);
@@ -310,7 +307,7 @@ public class SetPetNamePacketsTests
     public void OnDataReceived_DropsTheTwin353Frame()
     {
         // 353 is not declared by this lot, so the guard at the top of the receive loop drops the frame as
-        // undefined and the loop stays alive: the S→C twin has its own sheet and its own lot.
+        // undefined and the loop stays alive: the S→C twin has its own lot.
         var frame = ShowSetPetNameFrame();
         var connection = new StorageTestHarness.FrameConnection(frame);
         var client = StorageTestHarness.NewGameClient(connection);

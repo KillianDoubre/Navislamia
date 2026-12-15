@@ -21,9 +21,9 @@ public static class CardSocketRules
     public readonly record struct CardTarget(ItemWearType Slot, uint CardHandle);
 
     /// <summary>
-    /// The single decision point of the chosen reading (fiche §7.1, R2): <c>position</c> is the wear
-    /// slot of the target equipment and <c>item_handle</c> is the card being moved into it, exactly as
-    /// the neighbouring couple 200/201 reads its own <c>position</c>. If a capture ever shows that
+    /// The single decision point of the chosen reading (R2): <c>position</c> is the wear slot of the
+    /// target equipment and <c>item_handle</c> is the card being moved into it, exactly as the
+    /// neighbouring couple 200/201 reads its own <c>position</c>. If a capture ever shows that
     /// <c>position</c> is a socket index or a bag index instead, this is the only place to change.
     /// </summary>
     public static CardTarget ResolveTarget(sbyte position, uint cardHandle)
@@ -135,7 +135,7 @@ public static class CardSocketRules
 
     /// <summary>
     /// Reads one socket of an item, tolerating the column being absent or shorter than the item's own
-    /// socket count: both happen in stored data (the inventory sheet guards the same way).
+    /// socket count: both happen in stored data (the inventory record guards the same way).
     /// </summary>
     public static long SocketAt(long[] sockets, int index)
     {

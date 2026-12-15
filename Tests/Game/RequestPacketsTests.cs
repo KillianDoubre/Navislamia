@@ -23,7 +23,6 @@ namespace Tests.Game;
 /// L = the number of command bytes before the terminator. <c>endstring</c> has no length prefix, which is
 /// the whole difficulty of the frame: the command ends at the end of the datagram, never at the first NUL
 /// and never at the end of the receive buffer.
-/// See docs/packet-specs/60-request.md.
 /// </summary>
 [TestFixture]
 public class RequestPacketsTests
@@ -114,7 +113,7 @@ public class RequestPacketsTests
 
         var packet = ClientFrame(0x75, command);
 
-        // Length = 7 (header) + 1 (t) + L (command) + 1 (terminator), the form of §3.3 of the sheet.
+        // Length = 7 (header) + 1 (t) + L (command) + 1 (terminator).
         packet.Length.Should().Be(9 + commandLength);
         BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(0, 4)).Should().Be((uint)(9 + commandLength));
         packet[8 + commandLength].Should().Be(0, "the terminator is counted in Length, so it is at 8 + L");
@@ -183,7 +182,7 @@ public class RequestPacketsTests
     public void TryReadRequest_RejectsAFrameWhoseLastByteIsNotTheTerminator()
     {
         // The frame is defined with hasNullTerminator = true, so a frame ending on something else is not
-        // the frame of the sheet. rzu would silently lose its last byte (MessageBuffer.cpp:131-132); it is
+        // the documented frame. rzu would silently lose its last byte (MessageBuffer.cpp:131-132); it is
         // refused here instead of being guessed at.
         var packet = SelectFrame("53454c454354");
         packet[^1].Should().Be(0);
@@ -259,7 +258,7 @@ public class RequestPacketsTests
     [Test]
     public void OnDataReceived_AnswersNothing()
     {
-        // No server to client frame 60 exists in op_codes.md, and the 7.3 client's incoming dispatcher has
+        // No server to client frame 60 exists in the community opcode list, and the 7.3 client's incoming dispatcher has
         // no case for 60 at all: answering would be invented, and would make the server a participant of a
         // command channel it deliberately only observes.
         var frame = SelectFrame("53454c454354");

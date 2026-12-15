@@ -10,8 +10,8 @@ using Serilog;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The location a player stands in and the weather of each location (docs/packet-specs/901-change-location.md):
-/// <c>StructPlayer::ChangeLocation</c> and <c>WorldLocationManager</c> of the official server.
+/// The location a player stands in and the weather of each location: <c>StructPlayer::ChangeLocation</c> and
+/// <c>WorldLocationManager</c> of the official server.
 /// </summary>
 public interface IPlayerLocationService
 {

@@ -15,7 +15,6 @@ namespace Tests.Game;
 /// dispatcher never routes 1300, so the frame is strictly client to server. The answer is a
 /// TM_SC_AUCTION_SEARCH (1301) empty page — no code in this repository ever writes the auction table —
 /// with the request's page_num echoed back.
-/// See docs/packet-specs/1300-auction-search.md.
 /// </summary>
 [TestFixture]
 public class AuctionSearchPacketsTests
@@ -198,7 +197,7 @@ public class AuctionSearchPacketsTests
     public void TryReadAuctionSearch_ReadsAFullZoneWithoutRequiringATerminator()
     {
         // The client's copy is a bounded strncpy of 31 bytes: a 31-character keyword leaves no NUL, and
-        // the reader must not demand one (spec §3.2, §12.5).
+        // the reader must not demand one.
         const string full = "0123456789012345678901234567890";
         full.Length.Should().Be(KeywordLength);
 

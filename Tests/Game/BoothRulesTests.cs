@@ -12,12 +12,12 @@ using Navislamia.Game.Services;
 namespace Tests.Game;
 
 /// <summary>
-/// The game rules of the player booth socle (docs/packet-specs/socle-booths.md §5.3): the refusals of
-/// <c>TM_CS_START_BOOTH</c> with their codes, the action lock a booth open puts in front of the
-/// receive chain, and the per connection state it leaves. The refusal code is the one the client and
-/// the reference already declare — 55, <c>RESULT_NOT_ACTABLE_WHILE_USING_BOOTH</c> — and the strings
-/// the client shows (<c>smsg_booth_cant_setup</c>, <c>_cant_setup_item</c>, <c>_name_short</c>,
-/// <c>_name_long</c>) state the rules, never a code.
+/// The game rules of the player booth socle: the refusals of <c>TM_CS_START_BOOTH</c> with their
+/// codes, the action lock a booth open puts in front of the receive chain, and the per connection
+/// state it leaves. The refusal code is the one the client and the reference already declare — 55,
+/// <c>RESULT_NOT_ACTABLE_WHILE_USING_BOOTH</c> — and the strings the client shows
+/// (<c>smsg_booth_cant_setup</c>, <c>_cant_setup_item</c>, <c>_name_short</c>, <c>_name_long</c>)
+/// state the rules, never a code.
 /// </summary>
 [TestFixture]
 public class BoothRulesTests
@@ -70,7 +70,7 @@ public class BoothRulesTests
     public void ValidateStartBooth_RefusesABoothWithoutAnyItem()
     {
         // A frame of zero item is valid on the wire, but the rule is "at least 1 item for sale"
-        // (smsg_booth_cant_setup_item, fiche §3.2).
+        // (smsg_booth_cant_setup_item).
         BoothRules.ValidateStartBooth(Request(items: 0), characterLevel: 10)
             .Should().Be(ResultCode.InvalidArgument);
 
@@ -111,7 +111,7 @@ public class BoothRulesTests
     public void ValidateStartBooth_JudgesTheFieldsBeforeTheLevel()
     {
         // A level 9 character sending a malformed frame is answered for the frame: the level is the
-        // last rule, so the client is told what is really wrong (fiche §5.3 point 2).
+        // last rule, so the client is told what is really wrong.
         BoothRules.ValidateStartBooth(Request(nameLength: 2), characterLevel: 1)
             .Should().Be(ResultCode.InvalidArgument);
     }
@@ -195,7 +195,7 @@ public class BoothRulesTests
         }
 
         // 704 is the way out of the observation, exactly like 701 is the way out of the booth: the lock
-        // never covers it (docs/packet-specs/socle-booths-visibilite.md §5.2 point 9).
+        // never covers it.
         BoothRules.GateAction(isBoothOpen: true, (ushort)GamePackets.TM_CS_STOP_WATCH_BOOTH)
             .Should().Be(ResultCode.Success);
     }

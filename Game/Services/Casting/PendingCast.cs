@@ -5,8 +5,7 @@ namespace Navislamia.Game.Services.Casting;
 
 /// <summary>
 /// A cast between its <c>ST_Casting</c> and its fire: the effect lands at <see cref="FireTick"/>, which a hit
-/// can push back, and the cast can be cancelled until then (docs/packet-specs/socle-lancer-competences.md §5).
-/// Guarded by <c>ConnectionInfo.CastLock</c>.
+/// can push back, and the cast can be cancelled until then. Guarded by <c>ConnectionInfo.CastLock</c>.
 /// </summary>
 public sealed class PendingCast
 {

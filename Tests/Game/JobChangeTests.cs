@@ -21,7 +21,7 @@ using Navislamia.Game.Services.Stats;
 
 namespace Tests.Game;
 
-/// <summary>The job change of the official Epic 7 Lua (docs/packet-specs/socle-changement-metier.md).</summary>
+/// <summary>The job change of the official Epic 7 Lua.</summary>
 [TestFixture]
 public class JobChangeTests
 {

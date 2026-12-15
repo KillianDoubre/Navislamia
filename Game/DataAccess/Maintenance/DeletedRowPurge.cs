@@ -11,8 +11,8 @@ namespace Navislamia.Game.DataAccess.Maintenance;
 
 /// <summary>
 /// Removes for good the rows a <see cref="Contexts.SoftDeletionContext"/> only marked deleted (<c>DeletedOn</c>) longer
-/// than the retention ago: dissolved parties, destroyed items, reset skills, deleted characters and what they own.
-/// Run at startup, before the network opens (docs/database-maintenance.md).
+/// than the retention ago: dissolved parties, destroyed items, reset skills, deleted characters and what they own. Run
+/// at startup, before the network opens.
 /// </summary>
 /// <remarks>
 /// The statements come from the EF model, so a new soft-deletable table is covered without touching this file. A row

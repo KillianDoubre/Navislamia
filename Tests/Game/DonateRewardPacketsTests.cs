@@ -21,11 +21,10 @@ namespace Tests.Game;
 
 /// <summary>
 /// TM_CS_DONATE_REWARD (259), the reward request of the donation window, is <c>8 + 3N</c> bytes on the
-/// wire: a 7-byte header, the signed record count at offset 7, then N three-byte records
-/// (reward_type at 8 + 3k, count at 9 + 3k). A 7.3 client only fills the four slots it declares, so
-/// N stays in 0..4 and the frame is 8, 11, 14, 17 or 20 bytes. The answer is the generic
-/// TM_SC_RESULT (0), 15 bytes, carrying 259 as its request id.
-/// See docs/packet-specs/259-donate-reward.md.
+/// wire: a 7-byte header, the signed record count at offset 7, then N three-byte records (reward_type
+/// at 8 + 3k, count at 9 + 3k). A 7.3 client only fills the four slots it declares, so N stays in 0..4
+/// and the frame is 8, 11, 14, 17 or 20 bytes. The answer is the generic TM_SC_RESULT (0), 15 bytes,
+/// carrying 259 as its request id.
 /// </summary>
 [TestFixture]
 public class DonateRewardPacketsTests

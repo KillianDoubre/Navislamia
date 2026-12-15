@@ -14,7 +14,7 @@ namespace Tests.Game;
 /// <summary>
 /// The official group aggro (<c>StructMonster::processFirstAttack</c>): a monster with
 /// <c>f_group_first_attack</c> that takes a player on sight gives it to the monsters of its
-/// <c>monster_group</c> within its range. See docs/packet-specs/socle-aggro-groupe.md.
+/// <c>monster_group</c> within its range.
 /// </summary>
 [TestFixture]
 public class GroupAggroTests

@@ -9,7 +9,6 @@ namespace Tests.Game;
 /// <summary>
 /// TM_CS_EMOTION (1202) is 11 bytes on the wire (7-byte header + one int32 emotion at offset 7) and
 /// the answer TM_SC_EMOTION (1201) is 15 bytes (handle at 7, the same emotion at 11).
-/// See docs/packet-specs/1202-emotion.md.
 /// </summary>
 [TestFixture]
 public class EmotionPacketsTests

@@ -7,7 +7,6 @@ namespace Navislamia.Game.DataAccess.Repositories.Interfaces;
 /// The 754-ish <c>MixResource</c> recipes of the crafting engine. The row is the rule: the resolution
 /// walks the rules in the order of the table and keeps the first one that matches, so the order of
 /// <see cref="GetAll"/> is part of the contract (NGemity <c>MixManager.cpp:244-246</c>).
-/// See docs/packet-specs/socle-artisanat-ressources.md §5.1 and §8 (L1a).
 /// </summary>
 public interface IMixResourceRepository
 {

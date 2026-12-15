@@ -9,11 +9,10 @@ namespace Tests.Game;
 
 /// <summary>
 /// TM_CS/SC_INSTANCE_GAME_* (4250-4253), the instance game socle. The 7.3 client builds the three client to
-/// server frames with hard coded lengths — 4250 = 11 bytes (7-byte header + one int32 at offset 7),
-/// 4251 = 7 bytes and 4252 = 7 bytes, no payload at all — and its score deserialiser reads four DWORD at
-/// offsets 7, 11, 15 and 19, so the answer 4253 is 7 + 16 = 23 bytes. The <c>battle_arena_*</c> fields of the
-/// 8.1 form (32 more bytes) must never be written for 7.3.
-/// See docs/packet-specs/socle-instances-jeu.md.
+/// server frames with hard coded lengths — 4250 = 11 bytes (7-byte header + one int32 at offset 7), 4251 = 7
+/// bytes and 4252 = 7 bytes, no payload at all — and its score deserialiser reads four DWORD at offsets 7,
+/// 11, 15 and 19, so the answer 4253 is 7 + 16 = 23 bytes. The <c>battle_arena_*</c> fields of the 8.1 form
+/// (32 more bytes) must never be written for 7.3.
 /// </summary>
 [TestFixture]
 public class InstanceGamePacketsTests

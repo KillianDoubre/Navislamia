@@ -20,7 +20,6 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// Only the reading half lives here. No server to client packet answers a 4000 in this lot: the client's
 /// lobby is fed by <c>TM_SC_HUNTAHOLIC_INSTANCE_LIST</c> (4001), whose content, pagination and
 /// <c>huntaholic_id</c> have no source in the repository, so no answer is invented and no catalogue is built.
-/// See docs/packet-specs/4000-huntaholic-instance-list.md §5.3, §7a, §7b.
 /// </summary>
 public static class GameHuntaholicPackets
 {
@@ -49,8 +48,8 @@ public static class GameHuntaholicPackets
     /// <c>page</c> is read <b>signed</b>, exactly as rzu declares it (<c>int32_t</c>): the value is journalled
     /// raw and is never validated against a range. The client only ever sends a 1-based page it believes valid
     /// (opening the lobby asks for 1, refreshing replays the page the 4001 answer clamped to), but what a
-    /// server should do with a zero, a negative or an out-of-range page is not established by any reference
-    /// (spec §7c), so nothing is clamped, refused or defaulted here.
+    /// server should do with a zero, a negative or an out-of-range page is not established by any reference,
+    /// so nothing is clamped, refused or defaulted here.
     /// </summary>
     public static bool TryReadHuntaholicInstanceList(ReadOnlySpan<byte> packet, out int page)
     {
@@ -77,7 +76,7 @@ public static class GameHuntaholicPackets
     /// form is accepted — a shorter frame is truncated, and a longer one carries bytes no field accounts for
     /// (an 11-byte frame is the <c>4009</c> shape and 6 bytes is a cut header), so the sender is not the 7.3
     /// client. The frame's checksum byte at offset 6 is not verified here, as in every other packet of the
-    /// family (an assumed gap, stated in the sheet §3 rather than papered over); the receive loop does check it
+    /// family (an assumed gap); the receive loop does check it
     /// before dispatching.
     /// </summary>
     public static bool IsBeginHunting(ReadOnlySpan<byte> packet)
@@ -97,7 +96,7 @@ public static class GameHuntaholicPackets
     /// carries no payload: there is nothing to read and no field to extract. Only the exact 7-byte form is
     /// accepted — a shorter frame is truncated, and a longer one carries bytes no field accounts for, so the
     /// sender is not the 7.3 client. The frame's checksum byte at offset 6 is not verified, here as in every
-    /// other packet of the family (an assumed gap, stated in the sheet §3 rather than papered over).
+    /// other packet of the family (an assumed gap).
     /// </summary>
     public static bool IsLeaveInstance(ReadOnlySpan<byte> packet)
     {

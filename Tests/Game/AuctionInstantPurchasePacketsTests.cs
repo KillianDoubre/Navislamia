@@ -12,12 +12,11 @@ namespace Tests.Game;
 /// TM_CS_AUCTION_INSTANT_PURCHASE (1308), the "buy this announcement at its fixed price" request of the
 /// auction house: 11 bytes, the repository's 7-byte header plus a single <c>auction_uid</c> at offset 7 —
 /// the shortest frame of the family, and one whose whole payload is a single field, so a wrong offset or a
-/// wrong width is a request aimed at the wrong announcement.
-/// The 7.3 client builds and sends it (SFrame.exe construction routine 0x48DEA0, whose single caller is
-/// the stub 0x49E3A1, reached by the internal key 1159 = 0x487) and never receives it: it has no dedicated
-/// answer frame in any reference, and the client reads a generic TM_SC_RESULT (id 0) whose
-/// <c>request_msg_id</c> is 1308 — the one id its result handler 0x66DB80 reserves a case for.
-/// See docs/packet-specs/1308-auction-instant-purchase.md.
+/// wrong width is a request aimed at the wrong announcement. The 7.3 client builds and sends it
+/// (SFrame.exe construction routine 0x48DEA0, whose single caller is the stub 0x49E3A1, reached by the
+/// internal key 1159 = 0x487) and never receives it: it has no dedicated answer frame in any reference,
+/// and the client reads a generic TM_SC_RESULT (id 0) whose <c>request_msg_id</c> is 1308 — the one id its
+/// result handler 0x66DB80 reserves a case for.
 /// </summary>
 [TestFixture]
 public class AuctionInstantPurchasePacketsTests
@@ -76,7 +75,7 @@ public class AuctionInstantPurchasePacketsTests
             "an id absent from GamePackets is dropped as \"Undefined packet ID\" before any dispatch, " +
             "and one present without a dispatch arm reaches the throwing switch");
 
-        // The dated trap of the sheet (§4): rzu gives TS_CS_AUCTION_INSTANT_PURCHASE the id 2308 from
+        // A dated trap: rzu gives TS_CS_AUCTION_INSTANT_PURCHASE the id 2308 from
         // EPIC_9_6_3 on; in 7.3 the buy-now request is 1308, and the later value must not be declared here
         // — 2308 would be a second member for one act, and the 7.3 client has a single construction site
         // for 0x51C.
@@ -103,7 +102,7 @@ public class AuctionInstantPurchasePacketsTests
         GameAuctionPackets.InstantPurchaseRequestAuctionUidOffset.Should().Be(AuctionUidOffset);
 
         // The header is the repository's own seven bytes and auction_uid the last four: no padding, no
-        // second field, and the uid ends exactly at the end of the frame (spec §3.1).
+        // second field, and the uid ends exactly at the end of the frame.
         GameAuctionPackets.InstantPurchaseRequestAuctionUidOffset.Should().Be(7);
         (GameAuctionPackets.InstantPurchaseRequestSize
             - GameAuctionPackets.InstantPurchaseRequestAuctionUidOffset).Should().Be(4);
@@ -148,8 +147,8 @@ public class AuctionInstantPurchasePacketsTests
     public void Request_CarriesTheUidInThirtyTwoBits()
     {
         // 3 000 000 000 does not fit in an int32: read through a signed field, or truncated to two bytes,
-        // the uid would come back as something else. The sheet measures one dword moved at frame+7 by the
-        // client (spec §3.1), so the whole 32-bit field is the identifier.
+        // the uid would come back as something else. Measured in the client: one dword moved at frame+7 by the
+        // client, so the whole 32-bit field is the identifier.
         const uint auctionUid = 3_000_000_000u;
         var frame = ClientInstantPurchaseFrame(auctionUid);
 
@@ -178,9 +177,9 @@ public class AuctionInstantPurchasePacketsTests
     [Test]
     public void TryReadAuctionInstantPurchase_ReadsTheUidUnsigned()
     {
-        // The collection's own decision (socle-encheres.md §3.5, spec §4): the identifier is a uint32 where
-        // rzu writes an int32_t for this frame and a uint32_t for its twin 1310. The width, not the sign, is
-        // what the client sends — 0xFFFFFFFF must come back as uint.MaxValue and never as -1 widened.
+        // The collection's own decision: the identifier is a uint32 where rzu writes an int32_t for this
+        // frame and a uint32_t for its twin 1310. The width, not the sign, is what the client sends —
+        // 0xFFFFFFFF must come back as uint.MaxValue and never as -1 widened.
         GameAuctionPackets.TryReadAuctionInstantPurchase(ClientInstantPurchaseFrame(auctionUid: uint.MaxValue),
             out var auctionUid).Should().BeTrue();
 
@@ -204,9 +203,9 @@ public class AuctionInstantPurchasePacketsTests
     public void TryReadAuctionInstantPurchase_ReadsAPaddedFrameAndLeavesThePaddingAlone()
     {
         // The reader is a size gate, not an equality gate: the receive loop has already bounded the frame,
-        // and only the four known payload bytes are read. The sheet prescribes refusing "any frame shorter
-        // than eleven bytes" and nothing about longer ones (spec §5.2), so the longer frame is accepted
-        // like the sibling readers do.
+        // and only the four known payload bytes are read. The rule is to refuse "any frame shorter
+        // than eleven bytes" and nothing about longer ones, so the longer frame is accepted like the
+        // sibling readers do.
         var frame = ClientInstantPurchaseFrame(auctionUid: 3).Concat(new byte[] { 0xAA, 0xBB }).ToArray();
 
         GameAuctionPackets.TryReadAuctionInstantPurchase(frame, out var auctionUid).Should().BeTrue();
@@ -229,11 +228,11 @@ public class AuctionInstantPurchasePacketsTests
     [Test]
     public void InstantPurchaseRequest_ExecutesNothingAndAnswersNothing()
     {
-        // The sheet is explicit: the purchase is neither executed nor answered in this lot. Nothing in the
+        // By design: the purchase is neither executed nor answered in this lot. Nothing in the
         // server knows the announcement auction_uid names, TM_CS_AUCTION_REGISTER (1309) is not even
-        // declared, and no ResultCode for a well-formed request is established (spec §5.5, §7.1):
-        // answering Success would claim a purchase that never happened, and answering a refusal would
-        // invent a code. The client therefore gets no frame back at all.
+        // declared, and no ResultCode for a well-formed request is established: answering Success would
+        // claim a purchase that never happened, and answering a refusal would invent a code. The client
+        // therefore gets no frame back at all.
         var connection = new StorageTestHarness.FrameConnection(ClientInstantPurchaseFrame(auctionUid: 77));
         var client = StorageTestHarness.NewGameClient(connection);
 
@@ -251,7 +250,7 @@ public class AuctionInstantPurchasePacketsTests
         // 10 bytes is a frame no client can build. The refusal is a TS_SC_RESULT carrying the request id —
         // never a TM_SC_AUCTION_* error frame, which exists in no reference and in no client — and it is
         // the family's own InvalidArgument, the code the sibling lots use for a request the client could
-        // not have sent (spec §5.3).
+        // not have sent.
         var frame = new byte[RequestLength - 1];
         Array.Copy(ClientInstantPurchaseFrame(), frame, frame.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(0, 4), (uint)frame.Length);

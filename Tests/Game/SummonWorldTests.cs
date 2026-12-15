@@ -15,10 +15,10 @@ namespace Tests.Game;
 
 /// <summary>
 /// The summon in the world — <c>TS_SC_ENTER</c> (3) for an invocation, the placement of its master, and
-/// the way it leaves again — see <c>docs/packet-specs/socle-invocation-monde.md</c>. The tram is fixed at
-/// <b>96 bytes</b>: the 26-byte creature prefix, the 38-byte shared creature block, <c>master_handle</c>
-/// @64, the 8-byte randomized <c>summon_code</c> @68, the 19-byte <c>name</c> @76 and <c>enhance</c> @95.
-/// Every field whose value the reference leaves open is asserted as the caller's, never as a default.
+/// the way it leaves again — The tram is fixed at <b>96 bytes</b>: the 26-byte creature prefix, the
+/// 38-byte shared creature block, <c>master_handle</c> @64, the 8-byte randomized <c>summon_code</c> @68,
+/// the 19-byte <c>name</c> @76 and <c>enhance</c> @95. Every field whose value the reference leaves open
+/// is asserted as the caller's, never as a default.
 /// </summary>
 [TestFixture]
 public class SummonWorldTests

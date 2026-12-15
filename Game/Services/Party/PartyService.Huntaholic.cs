@@ -6,9 +6,9 @@ using Navislamia.Game.Network.Clients;
 namespace Navislamia.Game.Services.Party;
 
 /// <summary>
-/// The HuntaHolic room's party (<c>PartyManager::TYPE_HUNTAHOLIC_PARTY</c>, socle-huntaholic.md §4): made, joined,
-/// left and destroyed by <c>HuntaholicManager</c>, never by a chat command — the official command handlers return
-/// early on this party type, and refuse to create, join or invite inside the HuntaHolic area.
+/// The HuntaHolic room's party (<c>PartyManager::TYPE_HUNTAHOLIC_PARTY</c>): made, joined, left and destroyed by
+/// <c>HuntaholicManager</c>, never by a chat command — the official command handlers return early on this party
+/// type, and refuse to create, join or invite inside the HuntaHolic area.
 /// </summary>
 public sealed partial class PartyService
 {

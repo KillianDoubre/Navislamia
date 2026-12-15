@@ -18,7 +18,7 @@ namespace Tests.Game;
 
 /// <summary>
 /// The Grace's state (314101, <c>EF_AMP_AND_INC_ITEM_CHANCE</c> 201) and what it feeds: the item chance of the drops, the
-/// in-game EXP bonus, the active creature's share and the 1004 that tells the client (docs/plan-contenu-73.md, lot 1).
+/// in-game EXP bonus, the active creature's share and the 1004 that tells the client.
 /// </summary>
 [TestFixture]
 public class GraceTests

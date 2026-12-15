@@ -25,7 +25,6 @@ namespace Tests.Game;
 /// and its answer is the very TM_EQUIP_SUMMON (303) of world entry: 32 bytes, an open_dialog byte at offset 7
 /// and the six formation handles at offsets 8, 12, 16, 20, 24 and 28. The open_dialog byte replays the
 /// show_dialog of the request; nothing else of the request is used.
-/// See docs/packet-specs/324-get-summon-setup-info.md.
 /// </summary>
 [TestFixture]
 public class SummonSetupInfoPacketsTests
@@ -69,7 +68,7 @@ public class SummonSetupInfoPacketsTests
     {
         // The 7.3 id is 324 in hard on the client side (0x144 at VA 0x48c662, Length = 8); rzu only remaps it
         // to 1324 from EPIC_9_6_3 on, and EPIC_7_3 = 0x070300 sits below 0x090603, so no 1324 variant may
-        // exist in this enum. See section 4 of the sheet.
+        // exist in this enum.
         ((ushort)GamePackets.TM_CS_GET_SUMMON_SETUP_INFO).Should().Be(324);
         ((ushort)GamePackets.TM_EQUIP_SUMMON).Should().Be(303);
         Enum.IsDefined(typeof(GamePackets), (ushort)1324).Should().BeFalse();

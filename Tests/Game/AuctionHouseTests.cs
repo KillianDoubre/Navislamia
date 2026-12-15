@@ -20,7 +20,7 @@ using Navislamia.Game.Services.Interfaces;
 
 namespace Tests.Game;
 
-/// <summary>The auction house mechanics (docs/packet-specs/socle-encheres-mecanique.md), on an in-memory store.</summary>
+/// <summary>The auction house mechanics, on an in-memory store.</summary>
 [TestFixture]
 public class AuctionHouseTests
 {
@@ -645,7 +645,7 @@ public class AuctionHouseTests
         root.Should().NotBeNull();
         using var json = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(root!.FullName, "DevConsole", "auction-catalog.73.json")));
         var options = System.Text.Json.JsonSerializer.Deserialize<AuctionCatalogOptions>(json.RootElement.GetProperty("AuctionCatalog").GetRawText())!;
-        // 39 rows in AutoAuctionResource; the 35 whose item db_item.rdb lacks are left out (filtre-ressources-73.md).
+        // 39 rows in AutoAuctionResource; the 35 whose item db_item.rdb lacks are left out.
         options.AutomaticAuctions.Select(r => r.Id).Should().Equal(1, 14, 15, 39);
         var catalog = new AuctionCatalog(Options.Create(options));
         catalog.AutomaticAuctions.Where(r => catalog.TryGetItem(r.ItemCode, out _)).Select(r => r.Id).Should().Equal(14, 15, 39);

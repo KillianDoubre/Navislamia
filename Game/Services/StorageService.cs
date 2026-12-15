@@ -12,9 +12,9 @@ using Serilog;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The character storage, commanded by the account (docs/packet-specs/211-212-storage.md §5). The window
-/// is opened by an NPC trigger, not by the packet: nothing else opens it, and no packet announces the
-/// opening to the player — the session only records it.
+/// The character storage, commanded by the account. The window is opened by an NPC trigger, not by the
+/// packet: nothing else opens it, and no packet announces the opening to the player — the session only
+/// records it.
 /// </summary>
 public class StorageService : IStorageService
 {
@@ -85,7 +85,7 @@ public class StorageService : IStorageService
                 client.Connection.Send(packet);
             }
 
-            // The stored gold of the account (AccountStorageGolds, socle-entrepot-or.md §3).
+            // The stored gold of the account (AccountStorageGolds).
             client.Connection.Send(
                 GameStatPackets.BuildProperty(info.CharacterHandle, StorageGoldProperty, gold));
 
@@ -197,7 +197,7 @@ public class StorageService : IStorageService
                     break;
 
                 case StorageMoveOutcome.StorageFull:
-                    // The official onStorage answers 11 once the storage holds its capacity (§1).
+                    // The official onStorage answers 11 once the storage holds its capacity.
                     client.SendResult(RequestId, (ushort)ResultCode.TooHeavy, target);
                     break;
 
@@ -230,7 +230,7 @@ public class StorageService : IStorageService
     /// Modes 2 and 3 of the official <c>onStorage</c>: the stored gold belongs to the account
     /// (<c>smp_update_storage_gold</c>), the carried gold to the character, and both balances are written in
     /// one save. A refusal is <c>NotEnoughMoney</c> (10) or <c>TooMuchMoney</c> (53); a success answers with
-    /// the gold update (1001) and the <c>storage_gold</c> property (socle-entrepot-or.md §2).
+    /// the gold update (1001) and the <c>storage_gold</c> property.
     /// </summary>
     private async Task MoveGoldAsync(GameClient client, bool toStorage, long amount, int target)
     {

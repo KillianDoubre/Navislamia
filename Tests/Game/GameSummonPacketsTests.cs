@@ -10,7 +10,7 @@ namespace Tests.Game;
 
 /// <summary>
 /// Offset tests for the Epic 7.3 summon socle packets (S→C). Every expected size comes from
-/// <c>docs/packet-specs/socle-invocations.md</c> §3, itself derived from the pinned rzu headers.
+/// the pinned rzu headers.
 /// </summary>
 [TestFixture]
 public class GameSummonPacketsTests
@@ -31,7 +31,7 @@ public class GameSummonPacketsTests
     public void GamePackets_HasNoDuplicateValue()
     {
         // GameClient's receive loop casts every id to ushort and switches on it: two names sharing one
-        // value would silently drop one of the arms, which is exactly the trap the socle sheet flags
+        // value would silently drop one of the arms, which is exactly the trap to avoid
         // for 303 (the same id is used in both directions).
         Enum.GetValues<GamePackets>().Select(value => (ushort)value).Should().OnlyHaveUniqueItems();
     }

@@ -12,7 +12,7 @@ namespace Navislamia.Game.Services;
 /// The PK mode switch of the official server (<c>onTurnOnPkMode</c>/<c>onTurnOffPkMode</c>,
 /// <c>StructPlayer::TurnOnPkMode</c>/<c>TurnOffPkMode</c> and the deadlines its <c>onProcess</c> applies): the
 /// mode goes on <see cref="OnDelayTicks"/> after a request made in a PK field and off <see cref="OffDelayTicks"/>
-/// after its request; asking again during the wait cancels it (docs/packet-specs/socle-pk-compte-a-rebours.md).
+/// after its request; asking again during the wait cancels it.
 /// </summary>
 public interface IPkModeService
 {

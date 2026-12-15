@@ -27,7 +27,6 @@ namespace Tests.Game;
 /// client writes the length in hard at 30, so a short or padded frame is an anomaly, refused before mode is
 /// read. Nothing is verified, stored or answered: no reference implements the answer, and the code is a
 /// reusable secret that must never reach a log.
-/// See docs/packet-specs/9005-security-no.md.
 /// </summary>
 [TestFixture]
 public class SecurityNoPacketsTests
@@ -67,7 +66,7 @@ public class SecurityNoPacketsTests
         ((ushort)GamePackets.TM_CS_SECURITY_NO).Should().Be(9005);
 
         // The cousin the client sends in the other direction: 9004 is the server's own prompt, so a handler
-        // for it would answer a packet only the server emits (spec §5.5, piège 1).
+        // for it would answer a packet only the server emits (piège 1).
         ((ushort)GamePackets.TM_CS_SECURITY_NO).Should().NotBe(9004);
 
         // rzu remaps the id to 8105 from EPIC_9_6_3 on (EPIC_7_3 = 0x070300 is below it); 7.3 stays on 9005
@@ -256,7 +255,7 @@ public class SecurityNoPacketsTests
     {
         // No reference implements an answer: rzu verifies the code on the authentication server (40001 ->
         // 40000) and Navislamia has neither that transport nor any storage for the code. The four candidate
-        // answers of §5.4 are open decisions, so sending one here would be invented.
+        // answers are open decisions, so sending one here would be invented.
         var connection = new FrameConnection(ClientFrame(1, "123456"));
         var client = NewGameClient(connection);
 
@@ -307,7 +306,7 @@ public class SecurityNoPacketsTests
     public void OnDataReceived_LogsTheModeAndTheLengthButNeverTheCode()
     {
         // The code is a reusable authentication secret: the same one guards character deletion and the
-        // warehouse, and a client can send it many times. The arm reports mode and length only (§5.5).
+        // warehouse, and a client can send it many times. The arm reports mode and length only.
         var sink = new CapturingSink();
         var previousLogger = Log.Logger;
         Log.Logger = new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();

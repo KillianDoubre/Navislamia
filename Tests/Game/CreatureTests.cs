@@ -26,7 +26,7 @@ using Navislamia.Game.Services.Stats;
 
 namespace Tests.Game;
 
-/// <summary>Taming, formation and summoning (docs/packet-specs/socle-apprivoisement-invocation.md §15).</summary>
+/// <summary>Taming, formation and summoning.</summary>
 [TestFixture]
 public partial class CreatureTests
 {
@@ -474,7 +474,7 @@ public partial class CreatureTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString(), o => o.EnableNullChecks(false)).Options;
         await using (var db = new TelecasterContext(options))
         {
-            // An auction lot is an item row without character or account (socle-encheres-mecanique.md).
+            // An auction lot is an item row without character or account.
             db.Items.Add(new ItemEntity { Id = 70, ItemResourceId = CardId, Amount = 1 });
             db.Items.Add(new ItemEntity { Id = 71, ItemResourceId = CardId, Amount = 1 });
             db.Items.Add(new ItemEntity { Id = 72, ItemResourceId = CardId, Amount = 0 });

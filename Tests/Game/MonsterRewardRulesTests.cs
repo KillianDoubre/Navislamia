@@ -6,8 +6,7 @@ namespace Tests.Game;
 
 /// <summary>
 /// The reward arithmetic of a monster's death, kept pure by <see cref="MonsterRewardRules"/> so it can be
-/// checked without a world, a client or a database
-/// (docs/packet-specs/socle-recompenses-monstres.md §7, §9.1).
+/// checked without a world, a client or a database.
 /// </summary>
 [TestFixture]
 public class MonsterRewardRulesTests

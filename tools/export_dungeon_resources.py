@@ -1,6 +1,6 @@
 """Build the runtime dungeon catalogue from the exported Arcadia tables.
 
-Besides the access tables it carries what the instance scenarios need (docs/packet-specs/socle-donjons-instances-secrets.md):
+Besides the access tables it carries what the instance scenarios need:
 each respawn row's respawn_group, the props an instance poses on its layer at creation
 (InstanceDungeonHealingPropResource — the exit gates of Vulcanus), the FieldPropResource rows of those props and of the
 floor gates the scenario poses (126024-126027), and Vulcanus' room rewards, read from vulcanus_clear_reward in the Epic 7
@@ -118,7 +118,7 @@ def main():
     parser.add_argument('--random-respawn-lua', default=DEFAULT_RANDOM_RESPAWN_LUA,
                         help="the official random_respawn.lua (the Epic 7 dump has none; the 2015 server's)")
     parser.add_argument('--client-monsters', help="the 7.3 client's db_monster.rdb: a respawn of a monster it does "
-                        "not know (it would be an invisible monster) is left out (docs/packet-specs/filtre-ressources-73.md)")
+                        "not know (it would be an invisible monster) is left out")
     args = parser.parse_args()
     data = {
         'Dungeons': select('DungeonResource', dict(Id='id', LocalFlag='local_flag', Kind='dungeon_type',
@@ -175,7 +175,7 @@ def main():
     # The instance dungeons are the Epic 7 InstanceDungeonResource's (20000 Vulcanus, 30000 Cubric): 40000-43001 and
     # 50000-70000 only exist in the 9.4 export, their monsters are 9.x ones (none of 50000-70000's is known to the 7.3
     # client, a quarter of 40000-43001's), the tile of 50000 is absent from the client and the Vanguards' menu labels
-    # leading there are not in its db_string.rdb (socle-donjons-instances-secrets.md, *Instances 40000-70000*).
+    # leading there are not in its db_string.rdb.
     epic7_instances = ROOT / 'data/epic7/InstanceDungeonResource.csv'
     if epic7_instances.exists():
         with epic7_instances.open(encoding='utf-8-sig', newline='') as source:

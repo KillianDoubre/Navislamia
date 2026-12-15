@@ -15,7 +15,7 @@ using NUnit.Framework;
 
 namespace Tests.Game;
 
-/// <summary>StructPlayer::ChangeLocation and WorldLocationManager (docs/packet-specs/901-change-location.md).</summary>
+/// <summary>StructPlayer::ChangeLocation and WorldLocationManager.</summary>
 [TestFixture]
 public class PlayerLocationTests
 {

@@ -60,8 +60,8 @@ public class WarpService : IWarpService
         => Warp(client, x, y, client.ConnectionInfo.Layer);
 
     /// <summary>
-    /// <c>PendWarp(x, y, layer)</c>: the same move onto another layer — a HuntaHolic lobby tier or a hunt room
-    /// (socle-huntaholic.md §5). The layer changes after the old place is left and before the new one is entered.
+    /// <c>PendWarp(x, y, layer)</c>: the same move onto another layer — a HuntaHolic lobby tier or a hunt room.
+    /// The layer changes after the old place is left and before the new one is entered.
     /// </summary>
     public void Warp(GameClient client, float x, float y, byte layer)
     {
@@ -96,8 +96,7 @@ public class WarpService : IWarpService
             _groundItems.Sync(client);
 
             // The new place registers itself in the presence index and the pairs exchange their ENTER:
-            // the players' side of the re-entry (docs/packet-specs/socle-visibilite-joueurs.md §5.3,
-            // trigger 4).
+            // the players' side of the re-entry (trigger 4).
             _playerVisibility.EnterWorld(client);
 
             // GameProc::onWarp ends with ChangeLocation: the new place and its weather.

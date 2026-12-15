@@ -30,12 +30,11 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// handed back to the caller, which only measures them.
 /// </para>
 /// <para>
-/// Nothing is answered either. There is no server to client packet of this id in <c>op_codes.md</c>, and
+/// Nothing is answered either. There is no server to client packet of this id in the community opcode list, and
 /// the 7.3 client has no arm for an incoming frame 60 (its dispatcher falls through to the
 /// "unprocessed message" case), so any answer would be invented.
 /// </para>
 /// <para>
-/// See <c>docs/packet-specs/60-request.md</c>.
 /// </para>
 /// </remarks>
 public static class GameRequestPackets

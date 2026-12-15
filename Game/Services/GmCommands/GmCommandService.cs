@@ -14,13 +14,12 @@ using Serilog;
 namespace Navislamia.Game.Services.GmCommands;
 
 /// <summary>
-/// Runs the GM commands typed in chat. Parsing, permissions and argument bounds live in
-/// <see cref="GmCommandParser"/>, <see cref="GmCommandCatalog"/> and <see cref="GmCommandRules"/>; this
-/// class only reuses what the server already does — <see cref="IWarpService"/> for a warp,
-/// <see cref="ICombatService"/> for a kill, <see cref="ILevelingService"/> for a level-up,
-/// <see cref="ICharacterService"/> for an item — so a command can never take a path the game itself does
-/// not take. Every answer is a system chat line from <c>@SYSTEM</c>, NGemity's convention.
-/// See docs/gm-commands.en.md.
+/// Runs the GM commands typed in chat. Parsing, permissions and argument bounds live in <see
+/// cref="GmCommandParser"/>, <see cref="GmCommandCatalog"/> and <see cref="GmCommandRules"/>; this class
+/// only reuses what the server already does — <see cref="IWarpService"/> for a warp, <see
+/// cref="ICombatService"/> for a kill, <see cref="ILevelingService"/> for a level-up, <see
+/// cref="ICharacterService"/> for an item — so a command can never take a path the game itself does not
+/// take. Every answer is a system chat line from <c>@SYSTEM</c>, NGemity's convention.
 /// </summary>
 public partial class GmCommandService : IGmCommandService
 {
@@ -346,7 +345,7 @@ public partial class GmCommandService : IGmCommandService
                 }
 
                 // Dead is HP 0 and nothing else in this version: the client learns it from the hp property,
-                // exactly as from a killing swing (docs/packet-specs/socle-mort-respawn.md).
+                // exactly as from a killing swing.
                 info.IsSitting = false;
                 info.CharacterHp = 0;
                 // A death stops the walk too: without it /die while walking left the client walking a dead body.
@@ -425,9 +424,9 @@ public partial class GmCommandService : IGmCommandService
                     break;
                 }
 
-                // PkMode reaches the client through the status mask only, and the session save persists it
-                // (docs/packet-specs/socle-mode-pk.md): the client's own packets 800/801 apply the same pair,
-                // through the same GameClient.SendActorStatus (docs/packet-specs/800-turn-on-pk-mode.md).
+                // PkMode reaches the client through the status mask only, and the session save persists it:
+                // the client's own packets 800/801 apply the same pair, through the same
+                // GameClient.SendActorStatus.
                 info.PkMode = pk;
                 client.SendActorStatus();
                 Reply(client, pk ? "PK mode on." : "PK mode off.");

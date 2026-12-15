@@ -23,7 +23,7 @@ namespace Navislamia.Game.Services;
 /// <c>weight_id</c>/<c>max_count</c> column pair, <c>:749-769</c>, and this depot carries neither column),
 /// the <c>flag</c> column that forces a count of one for non-stackable rows, and the int32 truncation
 /// guard on the total. The limits that can be judged from what 250 announced <i>are</i> kept, so a
-/// purchase cannot buy a line the client never saw. See docs/packet-specs/251-buy-item.md §6.
+/// purchase cannot buy a line the client never saw.
 /// </para>
 /// </summary>
 public class MarketTradeService : IMarketTradeService

@@ -3,10 +3,10 @@ using System;
 namespace Navislamia.Game.Services.Casting;
 
 /// <summary>
-/// The official cast checks, from <c>CaptainHerlockServer.exe</c> 2012-11 (see
-/// docs/packet-specs/socle-lancer-competences.md): the range of <c>StructCreature::CastSkill</c>
-/// (<c>0x140095080</c>), the landing roll of <c>STATE_SKILL_FUNCTOR::onCreature</c> (<c>0x14020b0a0</c>) and
-/// the casting pushback of <c>StructSkill::onDamage</c> (<c>0x140205ba0</c>). Every function is pure.
+/// The official cast checks, from <c>CaptainHerlockServer.exe</c> 2012-11: the range of
+/// <c>StructCreature::CastSkill</c> (<c>0x140095080</c>), the landing roll of
+/// <c>STATE_SKILL_FUNCTOR::onCreature</c> (<c>0x14020b0a0</c>) and the casting pushback of
+/// <c>StructSkill::onDamage</c> (<c>0x140205ba0</c>). Every function is pure.
 /// </summary>
 public static class CastRules
 {

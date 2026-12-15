@@ -22,8 +22,7 @@ namespace Tests.Game;
 /// The take window of a ground object end to end, driven by an injected <c>ar_time</c> clock so the 30 s
 /// deadline is reached without sleeping for it. A stranger is refused in <c>TS_RESULT_ACCESS_DENIED</c> (6)
 /// while the order's first slot does not name them and accepted once its deadline has passed — the loop of
-/// the official <c>onTakeItem</c>, and the correction of the 3/4/5 second figure
-/// (<c>docs/packet-specs/socle-partage-objets-sol.md</c> §5-§7.1).
+/// the official <c>onTakeItem</c>, and the correction of the 3/4/5 second figure.
 /// </summary>
 [TestFixture]
 public class GroundItemTakeWindowTests
@@ -244,7 +243,7 @@ public class GroundItemTakeWindowTests
     /// <summary>
     /// <c>drop_time</c> carries the instant the object fell, never the instant of the send: a re-send to a
     /// player who re-acquires the view must not restart the client's window, or a late arrival would see the
-    /// object locked 30 s longer than it is (§6.1 and §7.1 of the fiche).
+    /// object locked 30 s longer than it is.
     /// </summary>
     [Test]
     public void Enter_CarriesTheInstantOfTheFallAndKeepsItOnEveryReSend()

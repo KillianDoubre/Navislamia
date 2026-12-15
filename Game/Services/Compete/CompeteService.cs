@@ -85,9 +85,9 @@ public interface ICompeteService
 
 /// <summary>
 /// The duel of the official server (<c>CompeteManager</c>, <c>PlayerCompeteInfo</c>, 2012-11
-/// <c>0x140250770</c>…<c>0x14024e660</c>; docs/packet-specs/socle-competition-joueurs.md §10): an invitation the
-/// target answers within 60 s, a countdown of 10 s, a duel of at most 900 s within 500 units of where it began,
-/// ended by a death, a departure, the range, the clock or a third party.
+/// <c>0x140250770</c>…<c>0x14024e660</c>): an invitation the target answers within 60 s, a countdown of 10 s, a
+/// duel of at most 900 s within 500 units of where it began, ended by a death, a departure, the range, the clock
+/// or a third party.
 /// </summary>
 public sealed class CompeteService : ICompeteService
 {

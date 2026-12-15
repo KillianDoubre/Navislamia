@@ -100,7 +100,6 @@ public static class Geometry
 /// <summary>
 /// The blocking polygons of the world (<c>.nfa</c>, the attribute polygons of each map), indexed on a grid
 /// so a point or a segment is tested against the few polygons around it. Immutable once loaded.
-/// docs/packet-specs/socle-deplacement-monstres.md.
 /// </summary>
 public sealed class CollisionMap
 {

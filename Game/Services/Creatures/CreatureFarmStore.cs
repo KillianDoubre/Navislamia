@@ -13,9 +13,9 @@ namespace Navislamia.Game.Services.Creatures;
 
 /// <summary>
 /// A farm row as the <c>6001</c> needs it: the stored columns plus the card's own motif, its summon's
-/// experience and name (§3.2). <see cref="Name"/> and <see cref="Experience"/> come from the summon the
-/// card carries, <see cref="CardInfo"/> from the card item itself — the official fills the entry from
-/// <c>creatureCard->GetSummonStruct()</c> and <c>fillItemBaseInfo</c> (§3.2).
+/// experience and name. <see cref="Name"/> and <see cref="Experience"/> come from the summon the card
+/// carries, <see cref="CardInfo"/> from the card item itself — the official fills the entry from
+/// <c>creatureCard->GetSummonStruct()</c> and <c>fillItemBaseInfo</c>.
 /// </summary>
 public sealed record FarmedSummon(long Id, int Slot, long CardItemId, int MaxLevel, bool IsUsingCracker,
     bool IsCash, DateTime RegistrationTime, int Duration, DateTime? NursingTime, long Experience, string Name,
@@ -23,7 +23,7 @@ public sealed record FarmedSummon(long Id, int Slot, long CardItemId, int MaxLev
 
 /// <summary>
 /// What a deposition writes (<c>DB_InsertFarmInfo</c>, <c>DB_Commands.h:2566-2632</c>): the columns of
-/// §5.6 point 1 except the row id. The ticket's duration and the frozen <c>max_level</c> belong to the
+/// the farm row except its id. The ticket's duration and the frozen <c>max_level</c> belong to the
 /// depositing gesture, which owns the ticket table and the player's level, so the store derives neither.
 /// </summary>
 public sealed record FarmedSummonDeposit(string CharacterName, int Slot, long CardItemId, int MaxLevel,
@@ -38,10 +38,9 @@ public sealed record FarmedSummonDeposit(string CharacterName, int Slot, long Ca
 public sealed record FarmNursingTarget(long CardItemId, ItemFlag Flag, bool IsInFarm, DateTime? NursingTime);
 
 /// <summary>
-/// The creature farm's storage (docs/packet-specs/socle-ferme-creatures-officielle.md §5.6 point 1): the
-/// <c>CreatureFarms</c> table, plus the card's <c>ITEM_FLAG_FARMED_SUMMON</c> bit, which the official
-/// poses and clears in the same gestures as the row itself
-/// (<c>StructPlayer::FarmSummon</c> <c>orl $0x8000000</c>, <c>RegainSummon</c>).
+/// The creature farm's storage: the <c>CreatureFarms</c> table, plus the card's
+/// <c>ITEM_FLAG_FARMED_SUMMON</c> bit, which the official poses and clears in the same gestures as the
+/// row itself (<c>StructPlayer::FarmSummon</c> <c>orl $0x8000000</c>, <c>RegainSummon</c>).
 /// <para>
 /// Writes pose or clear the flag <b>and</b> touch the row in one <c>SaveChanges</c>; a store that only
 /// wrote the farm row would leave a deposited card looking free to every other item path.
@@ -74,9 +73,8 @@ public interface ICreatureFarmStore
 
     /// <summary>
     /// Removes a farm row and clears the card's <c>ITEM_FLAG_FARMED_SUMMON</c>. The retrieval's experience
-    /// is <b>not</b> applied here: <c>RegainSummon</c> grants it before the row disappears, and the
-    /// summon curve's source of truth is still open (A VERIFIER 6), so the retrieval lot calls this only
-    /// once it can grant it.
+    /// is <b>not</b> applied here: <c>RegainSummon</c> grants it before the row disappears, and the summon
+    /// curve's source of truth is still open, so the retrieval lot calls this only once it can grant it.
     /// </summary>
     Task<bool> RemoveAsync(string characterName, long cardItemId);
 }

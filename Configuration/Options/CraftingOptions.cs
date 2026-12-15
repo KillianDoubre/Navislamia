@@ -1,8 +1,7 @@
 namespace Navislamia.Configuration.Options;
 
 /// <summary>
-/// The <c>Crafting</c> section of the game server's settings (docs/packet-specs/socle-artisanat-ressources.md
-/// §14).
+/// The <c>Crafting</c> section of the game server's settings.
 /// </summary>
 public class CraftingOptions
 {

@@ -12,11 +12,10 @@ public readonly record struct ReturnPoint(int X, int Y);
 public readonly record struct ReturnPointBinding(int X, int Y, int Spread, string Message);
 
 /// <summary>
-/// The official return point (docs/packet-specs/socle-point-de-retour.md). The server keeps it as the two script
-/// flags <c>rx</c>/<c>ry</c> (<c>StructPlayer::GetLastTownPosition</c>: "the script's return coordinates are rx, ry"),
-/// and every coordinate here is the Epic 7 Lua's (<c>Epic 7 Part 4/branches/Live</c> and <c>trunk</c>):
-/// <c>on_first_login</c>, <c>on_login</c>, <c>on_player_level_up</c> and <c>NPC_TeleportTown</c>. A Lua
-/// <c>math.random(a, b)</c> includes both ends.
+/// The official return point. The server keeps it as the two script flags <c>rx</c>/<c>ry</c>
+/// (<c>StructPlayer::GetLastTownPosition</c>: "the script's return coordinates are rx, ry"), and every coordinate here
+/// is the Epic 7 Lua's (<c>Epic 7 Part 4/branches/Live</c> and <c>trunk</c>): <c>on_first_login</c>, <c>on_login</c>,
+/// <c>on_player_level_up</c> and <c>NPC_TeleportTown</c>. A Lua <c>math.random(a, b)</c> includes both ends.
 /// </summary>
 public static class ReturnPointRules
 {

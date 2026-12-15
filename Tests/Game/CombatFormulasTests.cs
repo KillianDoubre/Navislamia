@@ -18,8 +18,8 @@ using Navislamia.Game.Services.Stats;
 namespace Tests.Game;
 
 /// <summary>
-/// The official damage rules (docs/packet-specs/socle-combat-reel.md): <see cref="CombatFormulas"/>, the
-/// skill curve, the monster stats and the two flags on the wire.
+/// The official damage rules: <see cref="CombatFormulas"/>, the skill curve, the monster stats and the
+/// two flags on the wire.
 /// </summary>
 [TestFixture]
 public class CombatFormulasTests

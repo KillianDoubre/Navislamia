@@ -11,8 +11,8 @@ public readonly record struct HuntaholicInstanceInfo(int InstanceNo, string Name
     byte MaxMemberCount, bool RequirePassword);
 
 /// <summary>
-/// The server to client half of the HuntaHolic family, sized in docs/packet-specs/socle-instances-jeu.md §3.4
-/// (rzu, and the 7.3 client's deserialisers): 4001 = 23 + 38·N, 4002 = 45, 4006 = 48, 4007 = 15, 4009 = 11,
+/// The server to client half of the HuntaHolic family, sized
+/// from rzu and the 7.3 client's deserialisers: 4001 = 23 + 38·N, 4002 = 45, 4006 = 48, 4007 = 15, 4009 = 11,
 /// 4010 = 7, 4012 = 7. The password readers of 4003/4004 live here too: the request readers deliberately keep the
 /// password out of their records (it never reaches a log line), and the room only needs it to compare.
 /// </summary>

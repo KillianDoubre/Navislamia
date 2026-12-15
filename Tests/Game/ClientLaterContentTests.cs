@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace Tests.Game;
 
-/// <summary>The content the 7.3 client cannot play, read from its own tables (docs/plan-contenu-73.md, lot 2).</summary>
+/// <summary>The content the 7.3 client cannot play, read from its own tables.</summary>
 [TestFixture]
 public class ClientLaterContentTests
 {

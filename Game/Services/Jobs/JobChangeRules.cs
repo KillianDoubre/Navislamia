@@ -7,9 +7,9 @@ namespace Navislamia.Game.Services.Jobs;
 
 /// <summary>
 /// The job change of the official Epic 7 server, which lives in its Lua and not in its tables
-/// (<c>NPC_JobChange.lua</c> and <c>NPC_Tutorial.lua</c> of the Epic 7 Part 4 trunk, read 2026-10-02;
-/// docs/packet-specs/socle-changement-metier.md). Everything here is pure: the menus, the requirements, the
-/// transitions and the triggers the dialog advertises, so the service only shows pages and commits.
+/// (<c>NPC_JobChange.lua</c> and <c>NPC_Tutorial.lua</c> of the Epic 7 Part 4 trunk, read 2026-10-02).
+/// Everything here is pure: the menus, the requirements, the transitions and the triggers the dialog
+/// advertises, so the service only shows pages and commits.
 /// </summary>
 public static class JobChangeRules
 {

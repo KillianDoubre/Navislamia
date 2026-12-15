@@ -19,8 +19,7 @@ public interface IQuestService
 
     /// <summary>
     /// Recomputes the quest mark of every quest NPC for this player and sends a <c>TS_SC_STATUS_CHANGE</c> (500) for
-    /// each NPC in view whose mark changed (official <c>SendNPCStatusInVisibleRange</c>,
-    /// docs/packet-specs/socle-marqueurs-quete.md).
+    /// each NPC in view whose mark changed (official <c>SendNPCStatusInVisibleRange</c>).
     /// </summary>
     Task RefreshNpcMarksAsync(GameClient client) => Task.CompletedTask;
 

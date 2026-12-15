@@ -61,9 +61,9 @@ public class ArcadiaContext : SoftDeletionContext
     /// The two tables of the quest catalogue. Every <c>char</c> column of the schema is declared as a
     /// one-character column (<c>character varying(1)</c>, <c>HasMaxLength(1)</c>): the retail data holds a
     /// character there (<c>'0'</c>/<c>'1'</c>) and no reference proves the same domain for each flag, so none
-    /// of them is folded into a <c>bool</c> (docs/packet-specs/socle-cycle-quete.md §5.1).
-    /// <c>QuestLinkResource</c> declares no primary key, so the pair (npc_id, quest_id) is used as one — EF
-    /// requires a key and that is the pair the schema's data uses once per row.
+    /// of them is folded into a <c>bool</c>. <c>QuestLinkResource</c> declares no primary key, so the pair
+    /// (npc_id, quest_id) is used as one — EF requires a key and that is the pair the schema's data uses once
+    /// per row.
     /// </summary>
     private static void ConfigureQuestCatalogue(ModelBuilder modelBuilder)
     {

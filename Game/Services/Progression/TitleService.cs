@@ -84,7 +84,7 @@ public sealed class TitleService : ITitleService
         // tell (gold, skills, PK, immorality, PC bang, cards, the date windows): when none of it moved since the last
         // evaluation, the stored state is exactly what that evaluation produced, and running it again would open,
         // acquire and save nothing. That re-reading — four queries and a save under the character's gate, at every
-        // kill — was the hot spot of the 500-client combat test (docs/packet-specs/test-de-charge.md).
+        // kill — was the hot spot of the 500-client combat test.
         var counted = _catalog.KilledMonsterIds.Contains(monster.MonsterId)
                       || monster.TamingId > 0 && _catalog.KilledTamingIds.Contains(monster.TamingId);
         if (!counted && client.ConnectionInfo.TitleSignature is { } last && Signature(client.ConnectionInfo) is { } now

@@ -26,7 +26,6 @@ namespace Tests.Game;
 /// <summary>
 /// A summon's equipment (<c>StructSummon::TranslateWearPosition</c>, <c>onPutonItem</c>/<c>onPutoffItem</c> with a
 /// summon target): card-form items, the summon's level, its slots, and the master's items kept apart.
-/// docs/packet-specs/socle-equipement-invocation.md.
 /// </summary>
 [TestFixture]
 public class SummonEquipmentTests

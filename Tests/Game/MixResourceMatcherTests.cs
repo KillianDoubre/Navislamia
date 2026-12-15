@@ -13,14 +13,13 @@ namespace Tests.Game;
 /// `MixResource` rows. The port is judged against `MixManager.cpp:242-298` (the walk and the arrangement)
 /// and `:345-452` (the twenty condition codes).
 ///
-/// Two decisions this file makes visible, both documented in the matcher:
-/// the codes the reference leaves inert are refused rather than satisfied — 11, 12 and 15-18 in the
-/// pre-arrangement check, 20 in the post-arrangement where the reference puts it — and the
-/// frame quantity is consumed as 1 unless the group checked it with `CHECK_ITEM_COUNT` — NGemity's
-/// `bIsCountChecked` is never assigned, so its own answer is always 1 (`MixManager.cpp:449-450`).
-/// A third one is assumed rather than established: the materials are paired by permutation, which the
-/// executed reference loop does not do (spec §7, §9 point 5 and §10 point 7).
-/// See docs/packet-specs/socle-artisanat-ressources.md §6.1, §6.2 and §8 (L1b).
+/// Two decisions this file makes visible, both documented in the matcher: the codes the reference
+/// leaves inert are refused rather than satisfied — 11, 12 and 15-18 in the pre-arrangement check, 20
+/// in the post-arrangement where the reference puts it — and the frame quantity is consumed as 1
+/// unless the group checked it with `CHECK_ITEM_COUNT` — NGemity's `bIsCountChecked` is never
+/// assigned, so its own answer is always 1 (`MixManager.cpp:449-450`). A third one is assumed rather
+/// than established: the materials are paired by permutation, which the executed reference loop does
+/// not do.
 /// </summary>
 [TestFixture]
 public class MixResourceMatcherTests

@@ -10,9 +10,8 @@ namespace Navislamia.Game.Services;
 /// <summary>
 /// The caller the summon socle was missing: it turns one <see cref="SummonWorldEntry"/> into the frames
 /// that make an invocation <b>exist in the world, sit somewhere, and leave again</b> —
-/// <c>TS_SC_ADD_SUMMON_INFO</c> (301) then <c>TS_SC_ENTER</c> (3) to bring it in (<c>BuildEnterSummon</c>,
-/// see <c>docs/packet-specs/socle-invocation-monde.md</c> §3.1, §5.1 and §5.2), and
-/// <c>TS_SC_UNSUMMON</c> (305) then <c>TS_SC_LEAVE</c> (9) to take it out (§5.3).
+/// <c>TS_SC_ADD_SUMMON_INFO</c> (301) then <c>TS_SC_ENTER</c> (3) to bring it in
+/// (<c>BuildEnterSummon</c>), and <c>TS_SC_UNSUMMON</c> (305) then <c>TS_SC_LEAVE</c> (9) to take it out.
 /// <para>
 /// It decides nothing about the game: every value no reference settles — maximum health and mana, the
 /// <c>z</c>, the enhancement, the first-entry flag, the jitter palier — is carried by the entry, and the
@@ -27,14 +26,14 @@ public sealed class SummonWorldService
 {
     /// <summary>
     /// Jitter applied to the master's position when a summoning skill places the summon
-    /// (<c>Skill.cpp:640</c>, §5.2): ±35 game units.
+    /// (<c>Skill.cpp:640</c>): ±35 game units.
     /// </summary>
     public const int SummonNoiseRange = 70;
 
-    /// <summary>Jitter applied when a summon re-enters the world at login (<c>Player.cpp:820</c>, §5.2).</summary>
+    /// <summary>Jitter applied when a summon re-enters the world at login (<c>Player.cpp:820</c>).</summary>
     public const int LoginNoiseRange = 50;
 
-    /// <summary>Jitter applied when warp re-places a summon (<c>World.cpp:468</c>, §5.2).</summary>
+    /// <summary>Jitter applied when warp re-places a summon (<c>World.cpp:468</c>).</summary>
     public const int WarpNoiseRange = 35;
 
     private readonly ILogger _logger = Log.ForContext<SummonWorldService>();
@@ -42,8 +41,8 @@ public sealed class SummonWorldService
     private readonly Stats.IStateCatalog _states;
 
     /// <param name="players">
-    /// The players who see the master get the summon's <c>TS_SC_ENTER</c> and <c>TS_SC_LEAVE</c> through it
-    /// (docs/packet-specs/socle-diffusion-compagnons.md); without it, only the master does.
+    /// The players who see the master get the summon's <c>TS_SC_ENTER</c> and <c>TS_SC_LEAVE</c> through
+    /// it; without it, only the master does.
     /// </param>
     public SummonWorldService(IPlayerVisibilityService players = null, Stats.IStateCatalog states = null)
     {
@@ -142,14 +141,13 @@ public sealed class SummonWorldService
     }
 
     /// <summary>
-    /// Takes one summon out of the world: <c>TS_SC_UNSUMMON</c> (305) then <c>TS_SC_LEAVE</c> (9), both to
-    /// the master — the direct copy <c>Player::DoUnSummon</c> makes in addition to the regional broadcast
-    /// (<c>src/Entities/Player/Player.cpp:1604-1611</c>: the frame is built at :1605, broadcast at :1606-1607,
-    /// then sent to the master at :1610), which has no equivalent here (§5.3 étape 3). The reference only makes
-    /// that direct copy while the master is <b>not</b> in a visible region of the summon
-    /// (<c>Player.cpp:1608-1610</c>); nothing here resolves a position to a region, so it always goes out.
-    /// The <paramref name="session"/> only labels the log line.
-    /// Returns false, and sends nothing, on a missing connection or an empty handle.
+    /// Takes one summon out of the world: <c>TS_SC_UNSUMMON</c> (305) then <c>TS_SC_LEAVE</c> (9), both to the
+    /// master — the direct copy <c>Player::DoUnSummon</c> makes in addition to the regional broadcast
+    /// (<c>src/Entities/Player/Player.cpp:1604-1611</c>: the frame is built at:1605, broadcast at:1606-1607,
+    /// then sent to the master at:1610), which has no equivalent here. The reference only makes that direct
+    /// copy while the master is <b>not</b> in a visible region of the summon (<c>Player.cpp:1608-1610</c>);
+    /// nothing here resolves a position to a region, so it always goes out. The <paramref name="session"/> only
+    /// labels the log line. Returns false, and sends nothing, on a missing connection or an empty handle.
     /// </summary>
     public bool Leave(ConnectionInfo session, string clientTag, Connection connection, uint summonHandle,
         GameClient master = null)

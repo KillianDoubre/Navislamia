@@ -12,7 +12,7 @@ using NUnit.Framework;
 
 namespace Tests.Game;
 
-/// <summary>The master's summon passives (10031/10032) and the hunting expertise (10013), socle-passifs-combat-recharge-bouclier.md §3.</summary>
+/// <summary>The master's summon passives (10031/10032) and the hunting expertise (10013).</summary>
 public partial class CreatureTests
 {
     // Epic 7 SkillResource rows.

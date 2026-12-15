@@ -16,7 +16,6 @@ namespace Navislamia.Game.DataAccess.Entities.Telecaster;
 /// in a slot, while a paid item is neither owned nor instantiated before it is taken.
 /// </para>
 /// <para>
-/// See docs/packet-specs/socle-stockage-commercial-conteneur.md §5.1 and §5.2.
 /// </para>
 /// </summary>
 public class PaidItemEntity : Entity
@@ -26,7 +25,7 @@ public class PaidItemEntity : Entity
 
     /// <summary>
     /// The delivery target (<c>avatar_id</c>, <c>:422</c>). Left empty for an account-level purchase: such
-    /// a row is takeable by any character of <see cref="AccountId"/> (§5.2.3).
+    /// a row is takeable by any character of <see cref="AccountId"/>.
     /// </summary>
     public long? CharacterId { get; set; }
 
@@ -41,7 +40,7 @@ public class PaidItemEntity : Entity
 
     /// <summary>
     /// The quantity still to be taken (<c>rest_item_count</c>, <c>:426</c>): the <c>count</c> of a 10004
-    /// line and the ceiling of a takeout. A row at zero stays, it simply leaves the list (§7c).
+    /// line and the ceiling of a takeout. A row at zero stays, it simply leaves the list.
     /// </summary>
     public int RestItemCount { get; set; }
 
@@ -50,13 +49,13 @@ public class PaidItemEntity : Entity
 
     /// <summary>
     /// The validity limit (<c>valid_time</c>, <c>:428</c>): stored, <b>not applied</b> — no reference says
-    /// what the server does with it (§7d).
+    /// what the server does with it.
     /// </summary>
     public DateTime? ValidTime { get; set; }
 
     /// <summary>
     /// The destination server chosen outside the game (<c>server_name</c>, <c>:429</c>): stored, <b>not
-    /// filtered</b> (§7e).
+    /// filtered</b>.
     /// </summary>
     public string ServerName { get; set; }
 
@@ -77,8 +76,8 @@ public class PaidItemEntity : Entity
 
     /// <summary>
     /// The acknowledgement flag (<c>confirmed</c>, <c>:435>): read only, it feeds
-    /// <c>new_item_count</c>. Nothing in this repository writes it — its meaning is not established
-    /// (§7b). <c>confirmed_time</c> (<c>:436</c>) is neither read nor written.
+    /// <c>new_item_count</c>. Nothing in this repository writes it — its meaning is not
+    /// established. <c>confirmed_time</c> (<c>:436</c>) is neither read nor written.
     /// </summary>
     public int Confirmed { get; set; }
 
@@ -87,7 +86,7 @@ public class PaidItemEntity : Entity
 
     /// <summary>
     /// The cancelled purchase flag (<c>isCancel</c>, <c>:437</c>): a cancelled row is excluded from the
-    /// list, it must never be handed to the player (§5.3).
+    /// list, it must never be handed to the player.
     /// </summary>
     public bool IsCancel { get; set; }
 }

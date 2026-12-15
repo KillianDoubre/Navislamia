@@ -4,7 +4,7 @@ Usage: python tools/export_npc_runtime.py <official Resource/Script directory> [
 The generated resource is committed: the running server needs no external scripts.
 
 The Hidden Village teleporters, the "to Hidden Village" teleporters of the towns, the Flea Market (maricat) NPCs and
-the auctioneers run their official Lua too (docs/packet-specs/socle-pnj-pays-periodes.md): their menus depend on the
+the auctioneers run their official Lua too: their menus depend on the
 NPC id and on the Hidden Village pass. The teleporters come from the Epic 7 Lua (branches/Live, 2012), closer to the
 7.3 client than the 2015 copy; NPC_Auction.lua exists in the 2015 tree only.
 """
@@ -42,7 +42,7 @@ while True:
     if previous == selected:
         break
 
-# The field props' scripts (script_text, run by UseProp: docs/packet-specs/socle-props.md), from the files that define
+# The field props' scripts (script_text, run by UseProp), from the files that define
 # them. Read after the NPC files and without overriding them; no contact menu is pulled in for these roots, so a prop
 # script never takes an NPC's dialogue over.
 for filename in ('NPC_Dungeon.lua', 'ETC_dungeon_prop.lua', 'NPC_Adventure_Guide.lua', 'NPC_TeleportTown.lua',

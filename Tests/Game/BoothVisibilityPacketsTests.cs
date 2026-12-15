@@ -16,7 +16,7 @@ namespace Tests.Game;
 /// the Epic 7.3 client, not deduced: its emitter <c>VA 0x48CC70</c> writes 11 for 702 and 704 (a 7 byte
 /// header plus the booth handle at +7), and its 703 handler <c>VA 0x6732F0</c> reads <c>target</c> at
 /// +7, <c>type</c> at +11, <c>count</c> at +12 and copies 83 byte records from +14 with a stride of
-/// <c>0x53</c> (docs/packet-specs/socle-booths-visibilite.md §3.2 to §3.6).
+/// <c>0x53</c>.
 /// </summary>
 [TestFixture]
 public class BoothVisibilityPacketsTests
@@ -33,7 +33,7 @@ public class BoothVisibilityPacketsTests
         BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(4, 2))
             .Should().Be((ushort)GamePackets.TM_CS_WATCH_BOOTH);
 
-        BoothPackets.WatchBoothLength.Should().Be(11, "règle mesurée au §3.2");
+        BoothPackets.WatchBoothLength.Should().Be(11, "measured rule");
         BoothPackets.TryReadWatchBooth(packet, out var target).Should().BeTrue();
         target.Should().Be(Target, "the handle sits at +7 as a uint32");
     }
@@ -71,7 +71,7 @@ public class BoothVisibilityPacketsTests
             .Should().Be((ushort)GamePackets.TM_CS_STOP_WATCH_BOOTH);
 
         BoothPackets.TryReadStopWatchBooth(packet, out var target).Should().BeTrue();
-        target.Should().Be(Target, "704 is the same 11 byte frame as 702, id apart (§3.3)");
+        target.Should().Be(Target, "704 is the same 11 byte frame as 702, id apart");
 
         BoothPackets.TryReadStopWatchBooth(packet.AsSpan(0, 10), out _)
             .Should().BeFalse("a shorter frame cannot come from the client");
@@ -133,7 +133,7 @@ public class BoothVisibilityPacketsTests
         }
 
         packet.Should().HaveCount(14 + 83 * 8,
-            "the declared length must equal 14 + 83 × count: the client checks neither (§3.6)");
+            "the declared length must equal 14 + 83 × count: the client checks neither");
     }
 
     [Test]
@@ -161,7 +161,7 @@ public class BoothVisibilityPacketsTests
     public void BoothPackets_PinEveryOffsetOfTheVisibilityLayout()
     {
         // One place that says the layout, so a silent drift of an offset breaks a test rather than a
-        // client. Every value comes from the client's own measurements (fiche §3.2 to §3.6).
+        // client. Every value comes from the client's own measurements.
         BoothPackets.WatchBoothLength.Should().Be(11);
         BoothPackets.WatchBoothTargetOffset.Should().Be(7);
         BoothPackets.WatchBoothHeaderLength.Should().Be(14);
@@ -180,7 +180,7 @@ public class BoothVisibilityPacketsTests
         ((ushort)GamePackets.TM_CS_STOP_WATCH_BOOTH).Should().Be(704);
 
         // rzu gates the trio below EPIC_9_6_3: the 1702/1703/1704 forms belong to 9.6.3 and later and
-        // must not be declared here (fiche §4.1).
+        // must not be declared here.
         foreach (var id in new ushort[] { 1702, 1703, 1704 })
         {
             Enum.IsDefined(typeof(GamePackets), id).Should().BeFalse();

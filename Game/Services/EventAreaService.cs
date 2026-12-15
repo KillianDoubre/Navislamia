@@ -250,8 +250,8 @@ public class EventAreaService : IEventAreaService
     }
 
     /// <summary>
-    /// The areas carry neither map nor layer, so a position can only be tested against the loaded set
-    /// (see the packet spec, "NON ETABLI" 6). The first containing area wins: overlapping areas are
+    /// The areas carry neither map nor layer, so a position can only be tested against the loaded set.
+    /// The first containing area wins: overlapping areas are
     /// not described by any reference, so the session keeps the one it already has and only switches
     /// when that one is left.
     /// </summary>

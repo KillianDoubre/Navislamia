@@ -10,7 +10,6 @@ namespace Navislamia.Game.DataAccess.Entities.Telecaster;
 /// is the <c>int32_t</c> the client sends, and a negative one is refused rather than folded into a
 /// large unsigned code. The six <see cref="Status"/> slots are opaque — the 7.3 client copies them
 /// without a readable semantic, and only the first three exist in the NGemity model.
-/// See <c>docs/packet-specs/socle-quetes.md</c> §3.4, §4 and §5.6.
 /// </para>
 /// </summary>
 public class CharacterQuestEntity : Entity

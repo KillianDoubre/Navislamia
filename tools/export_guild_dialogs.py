@@ -1,4 +1,4 @@
-"""Export the official guild officer and dungeon siege manager dialogues (docs/packet-specs/socle-dialogues-guilde-siege.md).
+"""Export the official guild officer and dungeon siege manager dialogues.
 
 Usage: python tools/export_guild_dialogs.py "<Epic 7 Part 4>/trunk"
 The Epic 7 Part 4 scripts are the closest to the 7.3 client (NPC_CreateGuild.lua, NPC_QuestClient.lua). Every function

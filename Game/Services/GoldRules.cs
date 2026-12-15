@@ -1,11 +1,11 @@
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The two gold ceilings of the official server (<c>CaptainHerlockServer.exe</c> 2012-11, see
-/// docs/packet-specs/socle-entrepot-or.md §2). <c>StructPlayer::ChangeGold</c> refuses a carried balance
-/// above <see cref="MaxCarried"/> and <c>StructPlayer::ChangeStorageGold</c> a stored balance above
-/// <see cref="MaxStored"/>. NGemity's <c>MAX_GOLD_FOR_INVENTORY</c> (100 000 000 000) is the stored ceiling
-/// applied to the carried gold too: the official server keeps the bag ten times lower.
+/// The two gold ceilings of the official server (<c>CaptainHerlockServer.exe</c> 2012-11).
+/// <c>StructPlayer::ChangeGold</c> refuses a carried balance above <see cref="MaxCarried"/> and
+/// <c>StructPlayer::ChangeStorageGold</c> a stored balance above <see cref="MaxStored"/>. NGemity's
+/// <c>MAX_GOLD_FOR_INVENTORY</c> (100 000 000 000) is the stored ceiling applied to the carried gold too:
+/// the official server keeps the bag ten times lower.
 /// </summary>
 public static class GoldRules
 {

@@ -7,10 +7,9 @@ using Navislamia.Game.Services.Stats;
 namespace Navislamia.Game.Services.Creatures;
 
 /// <summary>
-/// The pure rules of taming and summoning, from the official server source
-/// (docs/packet-specs/socle-apprivoisement-invocation.md §15): <c>GameProc.cpp</c> (<c>SetTamer</c>,
-/// <c>ClearTamer</c>, <c>ProcTame</c>, <c>AllocNewSummon</c>), <c>StructPlayer::EquipSummon</c>,
-/// <c>StructSkill</c>'s taming checks, <c>GameRule.h</c>.
+/// The pure rules of taming and summoning, from the official server source: <c>GameProc.cpp</c>
+/// (<c>SetTamer</c>, <c>ClearTamer</c>, <c>ProcTame</c>, <c>AllocNewSummon</c>),
+/// <c>StructPlayer::EquipSummon</c>, <c>StructSkill</c>'s taming checks, <c>GameRule.h</c>.
 /// </summary>
 public static class CreatureRules
 {

@@ -7,8 +7,7 @@ using NUnit.Framework;
 namespace Tests.Game;
 
 /// <summary>
-/// The mutable presence grid of the player visibility socle
-/// (docs/packet-specs/socle-visibilite-joueurs.md §5.2 point 1): adds, moves, removals and the window
+/// The mutable presence grid of the player visibility socle: adds, moves, removals and the window
 /// query with its two filters — layer and euclidean distance.
 /// </summary>
 [TestFixture]

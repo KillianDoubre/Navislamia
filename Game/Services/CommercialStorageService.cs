@@ -15,12 +15,11 @@ namespace Navislamia.Game.Services;
 
 /// <summary>
 /// The commercial storage (item shop) container, derived from the dump because neither reference
-/// implements it (docs/packet-specs/socle-stockage-commercial-conteneur.md §6).
+/// implements it.
 /// <para>
-/// What it holds comes from the table <c>PaidItems</c>, which the item shop page writes
-/// (<see cref="ItemShop.ItemShopService"/>). A takeout delivers through the ordinary inventory packets and answers
-/// <c>TS_SC_RESULT(10005)</c> like the official <c>DB_TakeOutCommercialItem</c> (docs/packet-specs/10000-open-item-shop.md,
-/// *Boutique livrée*).
+/// What it holds comes from the table <c>PaidItems</c>, which the item shop page writes (<see
+/// cref="ItemShop.ItemShopService"/>). A takeout delivers through the ordinary inventory packets and answers
+/// <c>TS_SC_RESULT(10005)</c> like the official <c>DB_TakeOutCommercialItem</c>.
 /// </para>
 /// </summary>
 public class CommercialStorageService : ICommercialStorageService
@@ -36,7 +35,7 @@ public class CommercialStorageService : ICommercialStorageService
     /// of the takeout runs under it. It cannot span the whole sequence: <c>CharacterService.AddItemAsync</c>
     /// takes the very same stripe, and <see cref="CharacterGate"/> is a plain non-reentrant
     /// <c>SemaphoreSlim(1, 1)</c> — holding it across the delivery would deadlock the takeout forever
-    /// (fiche §11, reserve).
+    /// (reserve).
     /// </summary>
     private readonly CharacterGate _gate;
 
@@ -68,7 +67,7 @@ public class CommercialStorageService : ICommercialStorageService
 
         try
         {
-            // 10003 first, then 10004, at the position of the world entry sequence (§5.5, §5.7).
+            // 10003 first, then 10004, at the position of the world entry sequence.
             var visible = await _gate.RunAsync(characterName, () => _repository.GetVisibleAsync(characterName));
             var emitted = CommercialStorageRules.EmittedRows(visible);
             if (emitted.Length != visible.Length)
@@ -146,7 +145,7 @@ public class CommercialStorageService : ICommercialStorageService
             return;
         }
 
-        // 2. Resolution, read only and owner-scoped: the uid alone never resolves a row (§5.2.3).
+        // 2. Resolution, read only and owner-scoped: the uid alone never resolves a row.
         var row = await _gate.RunAsync(characterName, () => _repository.ResolveAsync(characterName, request.Uid));
         if (row is null)
         {
@@ -157,7 +156,7 @@ public class CommercialStorageService : ICommercialStorageService
             return;
         }
 
-        // 3. Bounds: the requested quantity carries no bound of its own (§3.3).
+        // 3. Bounds: the requested quantity carries no bound of its own.
         if (!CommercialStorageRules.TryTakeable(row, request.Count, out var takeable))
         {
             _logger.Debug("Refused a takeout of {count} from row {uid} of {characterName}: 1..{takeable} takeable",
@@ -167,7 +166,7 @@ public class CommercialStorageService : ICommercialStorageService
         }
 
         // 4. The same catalogue guard the /item command uses: an unknown code would persist an item the
-        // client cannot render and the stat catalogue cannot read (§5.6 point 4).
+        // client cannot render and the stat catalogue cannot read.
         if (!_itemCatalog.Contains(row.ItemCode))
         {
             _logger.Warning("Refused a takeout of unknown item code {code} for {characterName}", row.ItemCode,
@@ -211,7 +210,7 @@ public class CommercialStorageService : ICommercialStorageService
         if (consumed.Outcome != CommercialTakeoutOutcome.Consumed)
         {
             // The delivery (5) is not undone: the order keeps the loss on the server's side rather than on
-            // the player's, and it is the atomicity the fiche assumes (§5.6, reserve §7h).
+            // the player's, and it is the atomicity assumed here.
             _logger.Error("Item {code} x{count} was handed to {characterName} but its row {uid} could not be " +
                           "consumed ({outcome})", row.ItemCode, delivered, characterName, request.Uid,
                 consumed.Outcome);

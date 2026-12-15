@@ -12,7 +12,7 @@ using NUnit.Framework;
 
 namespace Tests.Game;
 
-/// <summary>Friends and the block list, the official server's rules (docs/packet-specs/socle-amis.md).</summary>
+/// <summary>Friends and the block list, the official server's rules.</summary>
 [TestFixture]
 public class FriendServiceTests
 {

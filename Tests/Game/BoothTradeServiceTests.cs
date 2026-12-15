@@ -16,8 +16,8 @@ using NUnit.Framework;
 namespace Tests.Game;
 
 /// <summary>
-/// The booth trade between two players who see each other (docs/packet-specs/705-buy-from-booth.md §5):
-/// the real visibility and watch services, the database faked at <see cref="ICharacterService"/>.
+/// The booth trade between two players who see each other: the real visibility and watch services, the
+/// database faked at <see cref="ICharacterService"/>.
 /// </summary>
 [TestFixture]
 public class BoothTradeServiceTests

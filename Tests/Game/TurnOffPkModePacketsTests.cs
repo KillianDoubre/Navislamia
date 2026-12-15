@@ -16,7 +16,6 @@ namespace Tests.Game;
 /// reaches the client through bit 11 of the status mask of TM_SC_STATUS_CHANGE (500) only, the same bit the
 /// client tests to choose between its two packets. rzu renames the id to 1801 from EPIC_9_6_3 on, so 1801
 /// must stay undeclared for this Epic.
-/// See docs/packet-specs/801-turn-off-pk-mode.md §3.1, §5.1-§5.5.
 /// </summary>
 [TestFixture]
 public class TurnOffPkModePacketsTests
@@ -114,7 +113,7 @@ public class TurnOffPkModePacketsTests
             "the checksum is the sum of the first six header bytes");
         frame[6].Should().Be(ClientChecksum, "the client's own sum for 07 00 00 00 21 03 is 43");
         frame.Should().Equal(new byte[] { 0x07, 0x00, 0x00, 0x00, 0x21, 0x03, 0x2B },
-            "the seven bytes the client puts on the wire, exactly as the fiche records them");
+            "the seven bytes the client puts on the wire, exactly as measured");
     }
 
     [Test]
@@ -263,10 +262,10 @@ public class TurnOffPkModePacketsTests
     [Test]
     public void Packet801AndTheGmCommandPublishTheSameFrame()
     {
-        // The fiche (§5.3, §5.6) requires the packet and the /pk command to publish the same mask, through one
-        // composition site. The command /pk off now reaches the same GameClient.SendActorStatus as this arm
-        // (once the twin 800 has merged and removed its private copy); this is the frame-level proof that the
-        // state left by the packet is exactly the state the command would publish.
+        // The packet and the /pk command must publish the same mask, through one composition
+        // site. The command /pk off now reaches the same GameClient.SendActorStatus as this arm (once the twin
+        // 800 has merged and removed its private copy); this is the frame-level proof that the state left by
+        // the packet is exactly the state the command would publish.
         var (client, connection, info) = NewClient(ClientFrame());
         info.PkMode = true;
 

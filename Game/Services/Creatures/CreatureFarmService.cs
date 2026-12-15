@@ -22,7 +22,7 @@ public interface ICreatureFarmService
     /// carries no character name, which is the state the client is in before the world entry completes.
     /// <para>
     /// An entry whose ticket has expired is retrieved <b>before</b> the answer and left out of the list
-    /// (<c>onRequestFarmInfo</c> → <c>RegainSummon</c>, §5.8).
+    /// (<c>onRequestFarmInfo</c> → <c>RegainSummon</c>).
     /// </para>
     /// </summary>
     Task<bool> SendFarmInfoAsync(GameClient client);
@@ -31,10 +31,8 @@ public interface ICreatureFarmService
     /// <c>StructPlayer::RegainSummon</c> (<c>StructPlayer.cpp:11332-11421</c>, 7.3 binary <c>0x1400d5e60</c>):
     /// takes the card named by <paramref name="creatureCardHandle"/> back out of the farm, grants the farmed
     /// experience it accumulated and removes its farm row. Returns false — and changes nothing — on any
-    /// refused exit: the card is not the character's, it does not carry
-    /// <c>ITEM_FLAG_FARMED_SUMMON</c>, no farm row names it, it carries no summon, or its summon's form is
-    /// neither the first nor the second one.
-    /// See docs/packet-specs/6004-retrieve-creature.md §5.5.
+    /// refused exit: the card is not the character's, it does not carry <c>ITEM_FLAG_FARMED_SUMMON</c>, no
+    /// farm row names it, it carries no summon, or its summon's form is neither the first nor the second one.
     /// </summary>
     Task<bool> RetrieveCreatureAsync(GameClient client, uint creatureCardHandle);
 
@@ -60,18 +58,17 @@ public interface ICreatureFarmService
 }
 
 /// <summary>
-/// The farm window's content (docs/packet-specs/socle-ferme-creatures-officielle.md §5.6 point 3):
-/// the farm table read on every <c>6000</c>, then one <c>SUMMON_INFO</c> per entry — never a projection
-/// of what the farm could produce, the experience shown is the summon's own (§3.2).
+/// The farm window's content: the farm table read on every <c>6000</c>, then one <c>SUMMON_INFO</c> per
+/// entry — never a projection of what the farm could produce, the experience shown is the summon's own.
 /// <para>
 /// The <c>6000</c> is sent on the window's opening and on each of its refreshes, so the read is
 /// deliberately stateless: no memory of a farm, one query per request.
 /// </para>
 /// <para>
-/// The retrieval (<c>6004</c> and the expired entries of a <c>6000</c>) is the same
-/// <c>RegainSummon</c> gesture: one private seam serves both callers, so a retrieval cannot grant
-/// different experience depending on which frame triggered it (§5.8). Every refused exit leaves the card
-/// and its row untouched — the reference's checks all precede its first write.
+/// The retrieval (<c>6004</c> and the expired entries of a <c>6000</c>) is the same <c>RegainSummon</c>
+/// gesture: one private seam serves both callers, so a retrieval cannot grant different experience
+/// depending on which frame triggered it. Every refused exit leaves the card and its row untouched — the
+/// reference's checks all precede its first write.
 /// </para>
 /// </summary>
 public sealed class CreatureFarmService : ICreatureFarmService
@@ -98,9 +95,9 @@ public sealed class CreatureFarmService : ICreatureFarmService
     /// and the cap its curve imposes.
     /// </param>
     /// <param name="scripts">
-    /// The interpreter the nursing gesture asks for its verdict, as the official server does
-    /// (<c>return NPC_Creature_Farm_nurse_handler()</c>). Null — or a function that is not loaded — reads as
-    /// "no script", which the verdict maps to <c>NO_REWARD</c> (A VERIFIER 1).
+    /// The interpreter the nursing gesture asks for its verdict, as the official server does (<c>return
+    /// NPC_Creature_Farm_nurse_handler()</c>). Null — or a function that is not loaded — reads as "no
+    /// script", which the verdict maps to <c>NO_REWARD</c>.
     /// </param>
     public CreatureFarmService(ICreatureFarmStore store, Func<DateTime> localNow = null,
         ICreatureService creatures = null, ICreatureCatalog catalog = null,
@@ -218,8 +215,8 @@ public sealed class CreatureFarmService : ICreatureFarmService
 
     /// <summary>
     /// There is one retrieval gesture for the two callers: the client's <c>6004</c> and the expired entry of a
-    /// <c>6000</c> (§5.8). Steps 1 to 4 are checks, step 5 and onward are the writes, so a refusal never leaves
-    /// a partial state (§5.2).
+    /// <c>6000</c>. Steps 1 to 4 are checks, step 5 and onward are the writes, so a refusal never leaves a
+    /// partial state.
     /// </summary>
     private async Task<bool> RegainAsync(GameClient client, string characterName, FarmedSummon row, DateTime now)
     {
@@ -280,14 +277,14 @@ public sealed class CreatureFarmService : ICreatureFarmService
 
         // Step 13: AddExp(nExp, 0, false, true) — the farmed gain is not capped by level² × 200, only by the
         // curve above, hence force: true. Nothing to re-push here: the repository keeps the card in the bag,
-        // ITEM_FLAG_FARMED_SUMMON being the only mark (§6.3).
+        // ITEM_FLAG_FARMED_SUMMON being the only mark.
         if (gain > 0)
         {
             _creatures.GainExperience(client, card, gain, force: true);
         }
 
         // Step 15: the row disappears, with the card's flag cleared in the same write. It happens even when no
-        // experience was granted — result = 1 means "the card is taken back", not "exp was gained" (§5.2).
+        // experience was granted — result = 1 means "the card is taken back", not "exp was gained".
         var removed = await _store.RemoveAsync(characterName, row.CardItemId);
         if (!removed)
         {
@@ -312,16 +309,15 @@ public sealed class CreatureFarmService : ICreatureFarmService
         CreatureFarmRules.ElapsedSeconds(row.RegistrationTime, now) > Math.Max(0, row.Duration);
 
     /// <summary>
-    /// The notice of a retrieval the player did not ask for: the reference sends the token
-    /// <c>"@1158"</c> on <c>CHAT_NOTICE</c> with the sender <c>@NOTICE</c>
-    /// (<c>PrintfChatMessage(false, CHAT_NOTICE, "@NOTICE", pClient, "@1158")</c>,
-    /// <c>GameMessage.cpp:11750</c>). The client resolves the token from its own string table; the server
-    /// has no such table (see §7 and A VERIFIER 8).
+    /// The notice of a retrieval the player did not ask for: the reference sends the token <c>"@1158"</c>
+    /// on <c>CHAT_NOTICE</c> with the sender <c>@NOTICE</c> (<c>PrintfChatMessage(false, CHAT_NOTICE,
+    /// pClient, "@1158")</c>, <c>GameMessage.cpp:11750</c>). The client resolves the token from its own
+    /// string table; the server has no such table.
     /// </summary>
     private const string NoticeFarmRegained = "@1158";
 
     /// <summary>
-    /// The nursing path of §5.1: decide with <see cref="CreatureFarmRules.CanNurse"/>, write the nursing
+    /// The nursing path: decide with <see cref="CreatureFarmRules.CanNurse"/>, write the nursing
     /// time (<c>DB_UpdateNursingTime</c>, and nothing else — no flag, no ticket), then let the farm's script
     /// name the verdict. Every step below corresponds to one line of the reference's <c>NurseSummon</c> plus
     /// its caller; nothing here decides the gift, which the script inserts itself.

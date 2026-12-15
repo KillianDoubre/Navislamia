@@ -9,7 +9,7 @@ using Navislamia.Game.Services.Props;
 namespace Navislamia.Game.Services.Dungeons;
 
 /// <summary>
-/// The secret dungeons' portals (docs/packet-specs/socle-donjons-instances-secrets.md §Portails secrets). A key monster
+/// The secret dungeons' portals. A key monster
 /// (the Carbuncle of each area, <c>random_respawn.lua</c> entries 1-8) is kept alive in one of its area's boxes and
 /// brought back <c>interval</c> after its death; its death runs its <c>script_on_dead</c>,
 /// <c>add_field_prop(portal, 600, …)</c>, which opens the portal where it fell for ten minutes

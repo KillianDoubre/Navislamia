@@ -27,10 +27,10 @@ namespace Tests.Game;
 /// reach — the zero-target sentinel is never resolved, an unknown handle is <c>NotExist</c>, a failed read is
 /// <c>DBError</c>, an item resource absent from the item table is <c>InvalidArgument</c> rather than judged on
 /// a zeroed row, and the two journal cases are distinct and at distinct levels: « no rule accepts this frame »
-/// at Debug and « resolves to mix rule N » at Warning (spec §8, L1b).
+/// at Debug and « resolves to mix rule N » at Warning.
 ///
 /// The frames are the ones of <c>Tests/Game/CraftingSoclePacketsTests.cs</c>, built the same way, so an
-/// offset change breaks both files. See docs/packet-specs/socle-artisanat-ressources.md §8 (L1b) and §13.
+/// offset change breaks both files.
 /// </summary>
 [TestFixture]
 public class CraftingSocleServiceTests
@@ -248,7 +248,7 @@ public class CraftingSocleServiceTests
     [Test]
     public async Task Mix_EnhanceRule_AppliesTheCraftAndReportsTheTargetIn257()
     {
-        // The fixture's rule becomes an enhancement whose cube is the fixture's material (§14, §15).
+        // The fixture's rule becomes an enhancement whose cube is the fixture's material.
         var rule = MaterialRule();
         rule.MixValue01 = 5007;
         rule.MixValue02 = 1;
@@ -371,9 +371,9 @@ public class CraftingSocleServiceTests
     [Test]
     public async Task Mix_LogsAFrameNoRuleAcceptsAtDebug()
     {
-        // Two distinct cases in the journal, at two distinct levels (spec §8, L1b): a frame no rule accepts is
-        // a routine event of a player experimenting in the combination window, so it must not raise a warning
-        // for every keystroke, while the resolved rule is the one worth a warning. Both get the same refusal.
+        // Two distinct cases in the journal, at two distinct levels: a frame no rule accepts is a routine
+        // event of a player experimenting in the combination window, so it must not raise a warning for every
+        // keystroke, while the resolved rule is the one worth a warning. Both get the same refusal.
         var rule = Rule(1154, 1);
         rule.MainType01 = MixResourceMatcher.CheckItemGroup;
         rule.MainValue01 = ItemGroupWanted;
@@ -522,8 +522,8 @@ public class CraftingSocleServiceTests
     [Test]
     public async Task SoulstoneCraft_IsNoLongerTheSoclesFrame()
     {
-        // 260 has its own engine (SoulstoneCraftService, docs/packet-specs/260-soulstone-craft.md): the receive
-        // loop never hands it to the socle, and the socle drops it rather than answering in its place.
+        // 260 has its own engine (SoulstoneCraftService): the receive loop never hands it to the socle, and the
+        // socle drops it rather than answering in its place.
         var harness = MixHarness(Array.Empty<MixResourceEntity>());
 
         await harness.Service.HandleAsync(harness.Client, (ushort)GamePackets.TM_CS_SOULSTONE_CRAFT,

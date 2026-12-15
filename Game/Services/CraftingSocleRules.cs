@@ -4,15 +4,14 @@ using Navislamia.Game.Network.Packets.Game;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// Which handles a crafting request actually names. Every request frame of the family carries fixed
-/// handle arrays whose empty slots are written as zero — zero is a sentinel, not an item: the
-/// reference server refuses a material slot only when its handle is not zero
-/// (NGemity <c>WorldSession.cpp:1521</c> <c>pRecvPct-&gt;soulstone_handle[i] != 0</c>) and tests the main
-/// slot the same way (<c>:1451</c> <c>main_item.handle != 0</c>). Resolving a zero handle would report
-/// <c>NotExist</c> for a slot the client left deliberately empty. <c>TM_CS_SOULSTONE_CRAFT</c> (260) reads
-/// its own four slots through <see cref="FilledSlots"/>, the same reading of the zero, bounded to the
-/// chassis of the item being socketed.
-/// See docs/packet-specs/socle-artisanat-objets.md §3.1, §3.3, §3.4, §6.1 and §9.2.
+/// Which handles a crafting request actually names. Every request frame of the family carries fixed handle
+/// arrays whose empty slots are written as zero — zero is a sentinel, not an item: the reference server
+/// refuses a material slot only when its handle is not zero (NGemity <c>WorldSession.cpp:1521</c>
+/// <c>pRecvPct-&gt;soulstone_handle[i] != 0</c>) and tests the main slot the same way (<c>:1451</c>
+/// <c>main_item.handle != 0</c>). Resolving a zero handle would report <c>NotExist</c> for a slot the
+/// client left deliberately empty. <c>TM_CS_SOULSTONE_CRAFT</c> (260) reads its own four slots through
+/// <see cref="FilledSlots"/>, the same reading of the zero, bounded to the chassis of the item being
+/// socketed.
 /// </summary>
 public static class CraftingSocleRules
 {
@@ -34,8 +33,8 @@ public static class CraftingSocleRules
     }
 
     /// <summary>
-    /// The six handles of the frame, in order. What they designate is not established (spec §7 NON
-    /// ÉTABLI 2): they are only resolved, never interpreted.
+    /// The six handles of the frame, in order. What they designate is not established: they are
+    /// only resolved, never interpreted.
     /// </summary>
     public static uint[] ReferencedHandles(in GameActionPackets.RepairSoulstoneRequest request)
     {
@@ -68,20 +67,19 @@ public static class CraftingSocleRules
     /// only reached when the request exceeds the charge (<c>0x5EAE57</c> <c>jg</c>) — when it covers it in
     /// part (<c>0x5EB570</c> <c>fdiv</c>). The admissible domain is therefore (0,1].
     ///
-    /// The conjunction rejects <c>NaN</c> (<c>NaN &gt; 0f</c> is false) and both infinities
-    /// (<c>±∞ &lt;= 1f</c> is false): a <c>NaN</c> that crossed this rule would enter every later item
+    /// The conjunction rejects <c>NaN</c> (<c>NaN &gt; 0f</c> is false) and both infinities (<c>±∞
+    /// &lt;= 1f</c> is false): a <c>NaN</c> that crossed this rule would enter every later item
     /// computation silently. The reader stays permissive and keeps the float as it is on the wire — the
     /// bound lives here, not in <c>GameActionPackets</c>.
-    /// See docs/packet-specs/264-transmit-ethereal-durability-to-equipment.md §2.3 and §5.5.
     /// </summary>
     public static bool IsRestorableRate(float rate) => rate > 0f && rate <= 1f;
 
     /// <summary>
     /// The slots of a soulstone craft frame that actually carry a stone, in slot order, limited to the
-    /// chassis the crafted item has. The reference walks only <c>0..socketCount-1</c>
-    /// (NGemity <c>WorldSession.cpp:1520</c>) while the frame always carries four handles
-    /// (rzu <c>TS_CS_SOULSTONE_CRAFT.h:7</c>): a slot past the item's chassis is ignored, never refused
-    /// (spec §6.2). Empty slots are written zero and are not stones.
+    /// chassis the crafted item has. The reference walks only <c>0..socketCount-1</c> (NGemity
+    /// <c>WorldSession.cpp:1520</c>) while the frame always carries four handles (rzu
+    /// <c>TS_CS_SOULSTONE_CRAFT.h:7</c>): a slot past the item's chassis is ignored, never refused.
+    /// Empty slots are written zero and are not stones.
     /// </summary>
     public static List<int> FilledSlots(uint[] handles, int socketCount)
     {

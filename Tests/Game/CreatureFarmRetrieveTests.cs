@@ -15,8 +15,7 @@ namespace Tests.Game;
 
 /// <summary>
 /// The retrieval of a farmed summon — <c>TM_CS_RETRIEVE_CREATURE</c> (6004) answered with
-/// <c>TM_SC_RESULT_RETRIEVE</c> (6005) — and the gesture behind it
-/// (<c>StructPlayer::RegainSummon</c>). See docs/packet-specs/6004-retrieve-creature.md §3.3, §5.2-§5.5.
+/// <c>TM_SC_RESULT_RETRIEVE</c> (6005) — and the gesture behind it (<c>StructPlayer::RegainSummon</c>).
 /// </summary>
 [TestFixture]
 public class CreatureFarmRetrieveTests
@@ -62,7 +61,7 @@ public class CreatureFarmRetrieveTests
             RegistrationTime: registration, Duration: duration, NursingTime: null, Experience: 0,
             Name: "Poulet", CardInfo: default);
 
-    // --- §3.3 / §3.4: the response frame and its offsets -----------------------------------------------
+    // --- The response frame and its offsets -----------------------------------------------
 
     [Test]
     public void ResultRetrieveFrame_IsEightBytesWithTheResultAtOffsetSeven()
@@ -96,7 +95,7 @@ public class CreatureFarmRetrieveTests
             "only the result byte and the checksum it feeds differ between the two answers");
     }
 
-    // --- §5.2-§5.3: the receive loop ---------------------------------------------------------------
+    // --- The receive loop ---------------------------------------------------------------
 
     [Test]
     public void RetrieveCreatureRequest_IsAnsweredWithTheAcceptedResult()
@@ -178,7 +177,7 @@ public class CreatureFarmRetrieveTests
         connection.Sent.Should().BeEmpty();
     }
 
-    // --- §5.5: RegainSummon, the gesture itself -----------------------------------------------------
+    // --- RegainSummon, the gesture itself -----------------------------------------------------
 
     [Test]
     public async Task RetrieveCreature_GrantsTheFarmedExperienceAndRemovesTheRow()
@@ -311,7 +310,7 @@ public class CreatureFarmRetrieveTests
             .MustNotHaveHappened();
     }
 
-    // --- §5.8: an entry whose ticket expired is taken back before the 6001 -------------------------------
+    // --- An entry whose ticket expired is taken back before the 6001 -------------------------------
 
     [Test]
     public async Task FarmInfo_RetrievesAnExpiredEntryAndLeavesItOutOfTheAnswer()

@@ -24,7 +24,7 @@ namespace Tests.Game;
 /// is judged — a wearable resource that carries ethereal durability, a copy that still has some — and the
 /// answer names the object at the offsets of <c>TM_SC_RESULT</c>. What the gesture would then do (the
 /// amount, the ceiling, the object consumed, the code each of the client's two clauses maps to) is not
-/// established and is not invented here. See docs/packet-specs/263-transmit-ethereal-durability.md §5.4.
+/// established and is not invented here.
 /// </summary>
 [TestFixture]
 public class EtherealDurabilityTests
@@ -348,7 +348,7 @@ public class EtherealDurabilityTests
         // A skill card (wear_type 100) declares a wear position without being an equipment. The nature
         // clause only turns on the resource's own non-wearable declaration, so the frame keeps the generic
         // refusal: the 7.3 client's exact boundary between "equipment" and those positions is not
-        // established (docs/packet-specs/263-transmit-ethereal-durability.md §7).
+        // established.
         var harness = Build(new[] { new ItemEtherealFields(ResourceId, ItemWearType.Skill, 300) });
         Resolves(harness, Item(etherealDurability: 300));
 

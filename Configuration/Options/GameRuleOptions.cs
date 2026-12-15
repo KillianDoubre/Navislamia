@@ -27,8 +27,8 @@ public class GameRuleOptions
     public int AutoSaveSeconds { get; set; } = 300;
 
     /// <summary>
-    /// <c>GameRule::bIsPKServer</c>: a death costs twice the experience and may drop an item
-    /// (docs/packet-specs/socle-mort-joueur.md §4). Off by default, like a regular server.
+    /// <c>GameRule::bIsPKServer</c>: a death costs twice the experience and may drop an item. Off
+    /// by default, like a regular server.
     /// </summary>
     public bool PkServer { get; set; }
 
@@ -66,7 +66,7 @@ public class GameRuleOptions
     /// <summary>
     /// <c>g_nCurrentLocalFlag</c> (<c>game.local_flag</c>): the server's country bit, 1 = Korea, the official default
     /// and the value the crafting, dungeon and HuntaHolic catalogues already use. An NPC whose <c>local_flag</c> has
-    /// this bit is not shown (docs/packet-specs/socle-pnj-pays-periodes.md).
+    /// this bit is not shown.
     /// </summary>
     public int LocalFlag { get; set; } = 1;
 
@@ -79,7 +79,7 @@ public class GameRuleOptions
     /// <summary>
     /// The seasonal events this server runs, each with its yearly window. The official Lua knows no date: an event's
     /// NPCs and menu entries were added to the scripts for the event and taken out after it. Here they stay hidden
-    /// until an entry opens their event (<c>NpcEvents</c>, docs/packet-specs/socle-pnj-evenements.md); none by default.
+    /// until an entry opens their event (<c>NpcEvents</c>); none by default.
     /// </summary>
     public List<GameEventWindow> Events { get; set; } = new();
 }

@@ -8,7 +8,6 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// for it with <c>TM_SC_REQUEST_SECURITY_NO</c> (9004). On the wire the frame is 30 bytes: the 7-byte
 /// header, a signed <c>int32 mode</c> at offset 7, then a fixed 19-byte container for the code at offset
 /// 11 — 18 usable characters at most, the 19th byte left at zero by the client.
-/// See docs/packet-specs/9005-security-no.md §3.
 /// </summary>
 public static class GameSecurityPackets
 {
@@ -83,8 +82,7 @@ public static class GameSecurityPackets
     /// (<c>MessageBuffer.cpp:104-109</c>) and the client copies 18 bytes, so the code ends at the first zero
     /// byte and is at most 18 characters. The six digits the client's own window asks for
     /// (<c>ui_text_6559</c>) are an interface constraint, not a protocol one, so no length in 0..18 — the
-    /// empty code of the Cancel path included — is refused here (docs/packet-specs/9005-security-no.md §3.2,
-    /// §6).
+    /// empty code of the Cancel path included — is refused here.
     /// </summary>
     private static ReadOnlySpan<byte> SecurityNoField(ReadOnlySpan<byte> field)
     {

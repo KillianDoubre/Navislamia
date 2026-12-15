@@ -582,9 +582,8 @@ public partial class SkillCastService : ISkillCastService
         { SendCastFailed(client, request, ResultCode.NotEnoughEnergy); return; }
         if (beforeEnergy != info.Energy.Count) EnergyCounter.Publish(client);
 
-        // The area and multi-hit families run their own fires once the cast delay is over
-        // (docs/packet-specs/socle-competences-zone-multi-coups.md): the delay, the cancel and the pushback
-        // above are the same as every other skill's.
+        // The area and multi-hit families run their own fires once the cast delay is over: the delay, the
+        // cancel and the pushback above are the same as every other skill's.
         if (IsDamageSequence(fields))
         {
             CastDamageSequence(client, request, fields, targetInstanceId, skillLevel, now, 0, cast.PlayerTarget,
@@ -1302,9 +1301,8 @@ public partial class SkillCastService : ISkillCastService
 
     /// <summary>
     /// The kinds whose target is a monster rather than the caster. Taming is one of them since étape 0 of
-    /// the socle (docs/packet-specs/socle-apprivoisement-invocation.md §11): the creature spell 4003 is
-    /// cast at a monster, so an unresolvable handle must answer <c>NotExist</c> rather than land on the
-    /// caster.
+    /// the socle: the creature spell 4003 is cast at a monster, so an unresolvable handle must answer
+    /// <c>NotExist</c> rather than land on the caster.
     /// </summary>
     private static bool TargetsAMonster(SkillCastKind kind)
     {
@@ -1949,8 +1947,8 @@ public partial class SkillCastService : ISkillCastService
 
     /// <summary>
     /// A frame about the player's own states (505) or auras (407), for the player and every player who sees
-    /// them (docs/packet-specs/socle-diffusion-combat.md, icons): NGemity broadcasts them to the region. Always
-    /// called outside <c>BuffLock</c>: the visibility takes an observer's lock and then that lock.
+    /// them (icons): NGemity broadcasts them to the region. Always called outside <c>BuffLock</c>: the
+    /// visibility takes an observer's lock and then that lock.
     /// </summary>
     private void SendToSelfAndWatchers(GameClient client, byte[] frame)
     {
@@ -1964,10 +1962,9 @@ public partial class SkillCastService : ISkillCastService
     }
 
     /// <summary>
-    /// One step of a cast, to the caster and to the players who see them
-    /// (docs/packet-specs/socle-diffusion-combat.md): a cast on the caster goes out as is, a cast on a monster
-    /// is rebuilt with each observer's handle for it, and a prop activation stays the caster's (a prop's
-    /// handle is per client too, and nothing tracks which observer streams which prop).
+    /// One step of a cast, to the caster and to the players who see them: a cast on the caster goes out as is,
+    /// a cast on a monster is rebuilt with each observer's handle for it, and a prop activation stays the
+    /// caster's (a prop's handle is per client too, and nothing tracks which observer streams which prop).
     /// </summary>
     private void SendSkill(GameClient client, GameActionPackets.SkillRequest request, SkillCastKind kind,
         long targetInstanceId, SkillPacketType type, int mpCost, uint castDelay, SkillHit? hit = null)

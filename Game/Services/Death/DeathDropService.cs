@@ -18,11 +18,11 @@ public interface IDeathDropService
 }
 
 /// <summary>
-/// The item part of <c>StructPlayer::procDecreaseEXPAndDropItem</c> (2012-11 <c>0x1400e35f0</c>,
-/// docs/packet-specs/socle-mort-joueur.md §4). Only a PK server drops anything (<c>GameRule::bIsPKServer</c>; on
-/// any other server the chance is zero): two separate rolls of 3 % — <c>XFastRandom() % 999 + 1 &lt; 30</c> — one for
-/// a worn item, one for a bag item, and none at all while the bag holds the protection item 920005. The worn item
-/// is taken off and dropped; the bag item is dropped whole, by the same path as <c>TM_CS_DROP_ITEM</c>.
+/// The item part of <c>StructPlayer::procDecreaseEXPAndDropItem</c> (2012-11 <c>0x1400e35f0</c>). Only a PK server
+/// drops anything (<c>GameRule::bIsPKServer</c>; on any other server the chance is zero): two separate rolls of 3 % —
+/// <c>XFastRandom() % 999 + 1 &lt; 30</c> — one for a worn item, one for a bag item, and none at all while the bag
+/// holds the protection item 920005. The worn item is taken off and dropped; the bag item is dropped whole, by the
+/// same path as <c>TM_CS_DROP_ITEM</c>.
 /// </summary>
 public sealed class DeathDropService : IDeathDropService
 {
@@ -57,9 +57,9 @@ public sealed class DeathDropService : IDeathDropService
 
     public async Task DropOnDeathAsync(GameClient client)
     {
-        // Decision of 2026-12-15 (docs/reste-a-faire.md §5): items are lost at death on a PK server only, as the
-        // official server does. Dropping items on a regular server as well is deliberately NOT implemented; do not
-        // add a rule or an option for it without a new decision.
+        // Decision of 2026-12-15: items are lost at death on a PK server only, as the official server does.
+        // Dropping items on a regular server as well is deliberately NOT implemented; do not add a rule or an
+        // option for it without a new decision.
         if (_rules?.CurrentValue?.PkServer != true)
         {
             return;

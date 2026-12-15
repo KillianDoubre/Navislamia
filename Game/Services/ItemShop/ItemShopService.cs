@@ -35,12 +35,12 @@ public interface IItemShopService
 }
 
 /// <summary>
-/// The item shop of the 7.3 client (docs/packet-specs/10000-open-item-shop.md, *Boutique livrée*). The official game
-/// server only handed the client its credentials (<c>onOpenItemShop</c>) and refreshed the Item Box when the auth server
-/// relayed a purchase (<c>onItemPurchased</c>/<c>onItemSupplied</c>); the shop itself was Gala Lab's web site. Here the
-/// page is served by this process (<c>DevConsole</c>'s <c>ItemShopWebHost</c>), sells the articles of
-/// <c>item-shop.73.json</c> for account points, and writes each purchase as an account-wide <c>PaidItems</c> line, which
-/// the Item Box (10003/10004/10005) already serves.
+/// The item shop of the 7.3 client. The official game server only handed the client its credentials
+/// (<c>onOpenItemShop</c>) and refreshed the Item Box when the auth server relayed a purchase
+/// (<c>onItemPurchased</c>/<c>onItemSupplied</c>); the shop itself was Gala Lab's web site. Here the page is served by
+/// this process (<c>DevConsole</c>'s <c>ItemShopWebHost</c>), sells the articles of <c>item-shop.73.json</c> for account
+/// points, and writes each purchase as an account-wide <c>PaidItems</c> line, which the Item Box (10003/10004/10005)
+/// already serves.
 /// </summary>
 public sealed class ItemShopService : IItemShopService
 {

@@ -19,11 +19,11 @@ namespace Tests.Game;
 /// The commercial storage (item shop) container on this repository's table: the pair pushed at world entry
 /// reads the rows of the character, the takeout hands the goods through the ordinary inventory frames and
 /// consumes the line, and every refusal writes nothing and answers nothing — the family has no result code
-/// and a 10005 is never emitted. See docs/packet-specs/socle-stockage-commercial-conteneur.md §5.5-§5.7.
+/// and a 10005 is never emitted.
 /// <para>
 /// The frames are measured on real values here, not on the builders alone: 10003 is 11 bytes with the two
 /// counters at 7 and 9, 10004 is 9 + 10 x n bytes with the lines from offset 9 (uid u32 @0, code i32 @4,
-/// count u16 @8), and the uid a line announces is the identity key of the row (§3.2, §5.9).
+/// count u16 @8), and the uid a line announces is the identity key of the row.
 /// </para>
 /// </summary>
 [TestFixture]
@@ -356,7 +356,7 @@ public class CommercialStorageContainerTests
     [Test]
     public async Task Takeout_KeepsTheWidestUidIntact()
     {
-        // The worst case of §5.2.2: a uid at the top of the field must reach the repository unchanged, or
+        // The worst case: a uid at the top of the field must reach the repository unchanged, or
         // it would name a different row.
         var harness = Build();
         A.CallTo(() => harness.Repository.ResolveAsync(Character, uint.MaxValue))
@@ -426,7 +426,7 @@ public class CommercialStorageContainerTests
     [Test]
     public async Task Takeout_KeepsTheGoodsAndTheRefreshWhenTheConsumptionFails()
     {
-        // The assumed order of §5.6 point 5-6: the delivery comes first, so a failure of the consumption
+        // The assumed order: the delivery comes first, so a failure of the consumption
         // cannot lose an item the player paid for. The log is the only trace, and the window still refreshes.
         var harness = Build();
         A.CallTo(() => harness.Repository.ResolveAsync(Character, Uid)).Returns(Task.FromResult(Row()));

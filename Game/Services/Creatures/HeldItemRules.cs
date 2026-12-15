@@ -10,7 +10,7 @@ namespace Navislamia.Game.Services.Creatures;
 /// session knows: an item the character's creatures or pet hold cannot leave the bag. Trade, sale, booth, auction,
 /// storage, drop, destruction and crafting all start from <c>IsErasable</c> (<c>IsTradable</c>, <c>IsSellable</c>,
 /// <c>IsDropable</c>, <c>IsMixable</c>, <c>MoveInventoryToStorage</c>, <c>EraseItem_</c>); the database part — worn,
-/// stored, someone else's — stays where each site already judges it. docs/packet-specs/socle-duree-invocations.md §6.
+/// stored, someone else's — stays where each site already judges it.
 /// </summary>
 public static class HeldItemRules
 {

@@ -10,8 +10,7 @@ using Navislamia.Game.Services;
 namespace Tests.Game;
 
 /// <summary>
-/// The bind of a skill card, TM_CS_BIND_SKILLCARD (284), as docs/packet-specs/284-bind-skillcard.md
-/// reads it out of NGemity's WorldSession::onBindSkillCard and Item::SetBindTarget.
+/// The bind of a skill card, TM_CS_BIND_SKILLCARD (284), as read out of NGemity's WorldSession::onBindSkillCard and Item::SetBindTarget.
 /// </summary>
 [TestFixture]
 public class SkillCardBindTests
@@ -84,7 +83,7 @@ public class SkillCardBindTests
         SkillCardBindRules.IsBound((long[])null).Should().BeFalse();
         SkillCardBindRules.IsBound(new long[4]).Should().BeFalse();
         SkillCardBindRules.IsBound(new long[] { CharacterId, 0, 0, 0 }).Should().BeTrue();
-        // Socket 1 is the summoned creature's slot (fiche §5.2 i): it never reads as a bound card.
+        // Socket 1 is the summoned creature's slot: it never reads as a bound card.
         SkillCardBindRules.IsBound(new long[] { 0, 7, 8, 9 }).Should().BeFalse();
     }
 

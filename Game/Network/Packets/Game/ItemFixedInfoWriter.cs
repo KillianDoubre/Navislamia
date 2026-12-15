@@ -9,8 +9,7 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// <c>TS_ITEM_BASE_INFO</c> by NGemity — the same layout under two names. It stops before the three
 /// position fields <c>TM_SC_INVENTORY</c> appends (<c>wear_position</c>, <c>own_summon_handle</c>,
 /// <c>index</c>), which is why the auction family carries 75 bytes per item and the inventory record
-/// is 85. rzu only emits those position fields from <c>EPIC_9_8_1</c> on. See
-/// docs/packet-specs/socle-encheres.md §3.7 and §4.6.
+/// is 85. rzu only emits those position fields from <c>EPIC_9_8_1</c> on.
 /// </summary>
 public readonly record struct ItemFixedInfo(
     uint Handle,
@@ -34,7 +33,7 @@ public readonly record struct ItemFixedInfo(
     /// Reads an inventory item into the wire motif. <c>elemental_effect.remain_time</c> (offset 59) stays
     /// zero. Offset 71 (<c>appearance_code</c> for rzu) is <see cref="ItemEntity.AppearanceCode"/>: on a
     /// bound creature card it is the creature's summon code, which the 7.3 client reads for every creature
-    /// portrait (SFrame.exe <c>0x4a69a0</c>; docs/packet-specs/324-get-summon-setup-info.md §16).
+    /// portrait (SFrame.exe <c>0x4a69a0</c>).
     /// </summary>
     public static ItemFixedInfo FromItem(ItemEntity item)
     {
@@ -62,7 +61,7 @@ public readonly record struct ItemFixedInfo(
 /// Serializes <see cref="ItemFixedInfo"/>: the single writer of the 75-byte motif, shared by
 /// <c>TM_SC_INVENTORY</c> (which appends its ten position bytes) and by the auction family
 /// (1301/1303/1305, which carry the motif alone). Both callers must go through here so the
-/// <c>appearance_code</c> decision of §4.6 cannot drift between them.
+/// <c>appearance_code</c> decision cannot drift between them.
 /// </summary>
 public static class ItemFixedInfoWriter
 {

@@ -18,8 +18,7 @@ namespace Tests.Game;
 /// <summary>
 /// The requirements <c>TM_CS_PUTON_ITEM</c> (200) and <c>TM_CS_PUTON_ITEM_SET</c> (281) judge before
 /// equipping — the level floor of the official Epic 7 Part 4 server
-/// (<c>StructCreature::TranslateWearPosition</c>, sheet
-/// <c>docs/packet-specs/socle-exigences-equipement.md</c> §5.2-5.3), including class, race and job depth.
+/// (<c>StructCreature::TranslateWearPosition</c>), including class, race and job depth.
 /// </summary>
 [TestFixture]
 public class EquipmentWearRequirementTests
@@ -114,7 +113,7 @@ public class EquipmentWearRequirementTests
     [Test]
     public void IsWearAllowed_RefusesAnItemThatDeclaresNoPort()
     {
-        // §5.2-1: wear_type -1 (ItemWearType.CantWear) is refused before anything else, whatever the
+        // Wear_type -1 (ItemWearType.CantWear) is refused before anything else, whatever the
         // level is: 3 967 rows of the Epic 7.3 data carry it.
         var fields = Wear(700001, ItemWearType.CantWear);
 
@@ -234,9 +233,9 @@ public class EquipmentWearRequirementTests
     [Test]
     public async Task EquipAsync_AnswersAPositionOutsideTheWearInfoBeforeReadingTheItem()
     {
-        // The established order of the depot, kept as it is (§7.4 of the sheet): the position is judged
-        // before the item is read, and the code is InvalidArgument, not the official's 5. 24..27 are the
-        // spare slots now, so the first position outside the wear info is 28.
+        // The established order of the depot, kept as it is: the position is judged before the item is
+        // read, and the code is InvalidArgument, not the official's 5. 24..27 are the spare slots now,
+        // so the first position outside the wear info is 28.
         var harness = Build(300, Items((HeadyHandle, HeadyResource)),
             Wear(HeadyResource, ItemWearType.Armor, rank: 0));
 
@@ -266,8 +265,8 @@ public class EquipmentWearRequirementTests
     [Test]
     public async Task EquipSetAsync_KeepsJudgingTheHandlesAfterARefusedOne()
     {
-        // A refused handle does not stop the following ones (§5.6-3): the expensive piece is refused,
-        // the cheap one is still handed to the equip path, and the answer reports the refusal.
+        // A refused handle does not stop the following ones: the expensive piece is refused, the
+        // cheap one is still handed to the equip path, and the answer reports the refusal.
         var harness = Build(5, Items((HeadyHandle, HeadyResource), (ArmorHandle, ArmorResource)),
             Wear(HeadyResource, ItemWearType.Armor, rank: 8), Wear(ArmorResource, ItemWearType.Armor, rank: 0));
 

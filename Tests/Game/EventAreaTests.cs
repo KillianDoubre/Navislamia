@@ -430,7 +430,7 @@ public class EventAreaContainmentTests
     [Test]
     public void Contains_IsVertexEqualityAndMustNotBeUsedAsAContainmentTest()
     {
-        // The packet spec cites PolygonF.Contains for the containment check; it is a comparison
+        // An earlier reading cited PolygonF.Contains for the containment check; it is a comparison
         // against the vertex list, which is why EventAreaService goes through IsIncluded.
         var area = new EventAreaInfo(1, Square);
 

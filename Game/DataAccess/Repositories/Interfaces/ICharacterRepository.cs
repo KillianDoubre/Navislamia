@@ -57,7 +57,7 @@ public interface ICharacterRepository : IDisposable
 
     void AddPet(PetEntity pet);
 
-    /// <summary>The summon rows of a character, tracked (docs/packet-specs/socle-apprivoisement-invocation.md §15).</summary>
+    /// <summary>The summon rows of a character, tracked.</summary>
     Task<List<SummonEntity>> GetSummonsAsync(long characterId);
 
     void AddSummon(SummonEntity summon);

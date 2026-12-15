@@ -15,7 +15,7 @@ public sealed record SkillReset(IReadOnlyDictionary<int, byte> Remaining, IReadO
 /// The skill reset and the race change of the official server (<c>StructCreature::ResetSkill</c>,
 /// <c>StructPlayer::ResetJob</c>, <c>StructPlayer::SetRace</c>, <c>onResetSkill</c>) and of the Epic 7 Lua
 /// (<c>gold_skill_reset_check</c>, <c>jp_skill_reset_check</c>, <c>NPC_JobChange_set_race</c>). Pure, like
-/// <see cref="JobChangeRules"/>; docs/packet-specs/socle-changement-metier.md §8.
+/// <see cref="JobChangeRules"/>;
 /// </summary>
 public static class SkillResetRules
 {

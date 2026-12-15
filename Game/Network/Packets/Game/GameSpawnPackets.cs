@@ -80,29 +80,28 @@ public static class GameSpawnPackets
     /// <c>TM_SC_ENTER</c> (3) for a summon — <b>96 bytes</b>: the 26-byte creature prefix, the 38-byte
     /// shared creature block, then <c>master_handle</c> @64, the 8-byte randomized <c>summon_code</c> @68,
     /// the 19-byte <c>name</c> @76 (18 usable characters, zero filled) and <c>enhance</c> @95.
-    /// <c>type</c> is <c>ET_NPC</c> (1) and <c>objType</c> is <c>EOT_Summon</c> (4); every size, offset
-    /// and version decision comes from <c>docs/packet-specs/socle-invocation-monde.md</c> §3.1 and §4.
+    /// <c>type</c> is <c>ET_NPC</c> (1) and <c>objType</c> is <c>EOT_Summon</c> (4).
     /// </summary>
     /// <param name="maxHp">
-    /// Caller-supplied: no reference settles a summon's maximum health (§7, <c>NON ÉTABLI</c> 5). Do not
-    /// substitute <paramref name="hp"/>.
+    /// Caller-supplied: no reference settles a summon's maximum health. Do not substitute <paramref
+    /// name="hp"/>.
     /// </param>
     /// <param name="maxMp">Caller-supplied for the same reason as <paramref name="maxHp"/>.</param>
     /// <param name="z">
-    /// Caller-supplied: NGemity sends the summon's own <c>z</c>, which its placement never sets (§5.2,
-    /// <c>NON ÉTABLI</c> 6). Do not assume the master's <c>z</c>.
+    /// Caller-supplied: NGemity sends the summon's own <c>z</c>, which its placement never sets. Do
+    /// not assume the master's <c>z</c>.
     /// </param>
     /// <param name="isFirstEnter">
-    /// 1 on the first entry into the world, 0 on a re-entry (§7, <c>NON ÉTABLI</c> 8).
+    /// 1 on the first entry into the world, 0 on a re-entry.
     /// </param>
     /// <param name="enhance">
-    /// Caller-supplied: the field exists in 7.3 (<c>&gt;= EPIC_7_1</c>) but nothing fills it yet
-    /// (§7, <c>NON ÉTABLI</c> 7). Pass 0 while no source exists.
+    /// Caller-supplied: the field exists in 7.3 (<c>&gt;= EPIC_7_1</c>) but nothing fills it yet.
+    /// Pass 0 while no source exists.
     /// </param>
     /// <param name="summonCode">
     /// <c>SummonEntity.SummonResourceId</c> per the reference — the same value as <c>code</c> in
-    /// <c>TS_SC_ADD_SUMMON_INFO</c> (§3.1, §6) — but the caller supplies it: no foreign key guarantees
-    /// the column holds a <c>SummonResource.id</c> (<c>NON ÉTABLI</c> 3).
+    /// <c>TS_SC_ADD_SUMMON_INFO</c> — but the caller supplies it: no foreign key guarantees the column
+    /// holds a <c>SummonResource.id</c>.
     /// </param>
     public static byte[] BuildEnterSummon(uint handle, float x, float y, float z, byte layer,
         int hp, int maxHp, int mp, int maxMp, int level, float faceDir, bool isFirstEnter,
@@ -126,31 +125,30 @@ public static class GameSpawnPackets
     /// 38-byte shared creature block, then <c>master_handle</c> @64, the 8-byte randomized <c>pet_code</c>
     /// @68 and the 19-byte <c>name</c> @76 (18 usable characters, zero filled). <c>type</c> is
     /// <c>ET_NPC</c> (1) and <c>objType</c> is <c>EOT_Pet</c> (7), the only entry tram the 7.3 client
-    /// executes for a pet (<c>docs/packet-specs/socle-familier-pet.md</c> §5, §5.1). It is the summon
-    /// tram <b>minus</b> the <c>enhance</c> byte @95: <c>TS_SC_ENTER__PET_INFO</c> does not declare it
-    /// (<c>TS_SC_ENTER.h:132-143</c>), so nothing is written at offset 95.
+    /// executes for a pet. It is the summon tram <b>minus</b> the <c>enhance</c> byte @95:
+    /// <c>TS_SC_ENTER__PET_INFO</c> does not declare it (<c>TS_SC_ENTER.h:132-143</c>), so nothing is
+    /// written at offset 95.
     /// </summary>
     /// <param name="race">
-    /// The <c>race</c> of the creature block. The pet tram declares the field in 7.3
-    /// (<c>&lt; EPIC_9_6_7</c>) and no server table carries a value for a pet: caller-supplied
-    /// (fiche §11.7).
+    /// The <c>race</c> of the creature block. The pet tram declares the field in 7.3 (<c>&lt;
+    /// EPIC_9_6_7</c>) and no server table carries a value for a pet: caller-supplied.
     /// </param>
     /// <param name="maxHp">
     /// Caller-supplied: neither <c>PetEntity</c> nor <c>PetResource</c> has a health column, so no
-    /// reference settles a pet's maximum (fiche §9.2, §11.3). Do not substitute <paramref name="hp"/>.
+    /// reference settles a pet's maximum. Do not substitute <paramref name="hp"/>.
     /// </param>
     /// <param name="maxMp">Caller-supplied for the same reason as <paramref name="maxHp"/>.</param>
     /// <param name="z">
     /// Caller-supplied: no reference places a pet in the world at all, so this one carries the whole
-    /// placement (fiche §11.7). Do not assume the master's <c>z</c>.
+    /// placement. Do not assume the master's <c>z</c>.
     /// </param>
     /// <param name="isFirstEnter">
-    /// 1 on the first entry into the world, 0 on a re-entry (fiche §11.7).
+    /// 1 on the first entry into the world, 0 on a re-entry.
     /// </param>
     /// <param name="petCode">
     /// <c>pet_code</c> — the reference's <c>SummonEntity.SummonResourceId</c> read is the only symmetry
-    /// this field has: <c>PetEntity.PetResourceId</c> is a rapprochement, not a proven key (fiche §11.1).
-    /// The caller supplies it.
+    /// this field has: <c>PetEntity.PetResourceId</c> is a rapprochement, not a proven key. The caller
+    /// supplies it.
     /// </param>
     public static byte[] BuildEnterPet(uint handle, float x, float y, float z, byte layer,
         int hp, int maxHp, int mp, int maxMp, int level, byte race, float faceDir, bool isFirstEnter,

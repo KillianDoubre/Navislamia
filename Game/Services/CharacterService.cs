@@ -402,7 +402,7 @@ public partial class CharacterService : ICharacterService
         {
             // The only eligibility condition is NGemity's own: the quest is in the character's list
             // (Player::DropQuest, Chihiro/src/Entities/Player/Player.cpp:3173-3187). No flag, no
-            // cool-down and no quest-type exclusion is invented here (fiche §8.1).
+            // cool-down and no quest-type exclusion is invented here.
             var quest = await repository.GetQuestAsync(characterName, code);
             if (quest is null)
             {
@@ -716,7 +716,7 @@ public partial class CharacterService : ICharacterService
 
     /// <summary>
     /// The four-socket array of an item, padded: stored rows can carry a null or shorter column, and the
-    /// inventory sheet serialises at most four sockets (<c>TelecasterContext.cs:55</c>).
+    /// inventory record serialises at most four sockets (<c>TelecasterContext.cs:55</c>).
     /// </summary>
     private static long[] NormalizeSockets(long[] sockets)
     {
@@ -1947,7 +1947,7 @@ public partial class CharacterService : ICharacterService
     /// modified (an in place write on the converted <c>SocketItemIds</c> can go unnoticed) while sockets
     /// 1 to 3 are carried over untouched. Socket 0 is the only state a skill card unbind changes: the
     /// enhance of the item is left alone by both references and the enhance of the skill has no model
-    /// here (spec §5.2 g).
+    /// here.
     /// </summary>
     private static void ClearBearerSocket(ItemEntity item)
     {

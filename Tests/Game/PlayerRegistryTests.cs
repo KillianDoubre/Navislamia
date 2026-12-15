@@ -7,8 +7,7 @@ using NUnit.Framework;
 namespace Tests.Game;
 
 /// <summary>
-/// The handle to session registry of the player visibility socle
-/// (docs/packet-specs/socle-visibilite-joueurs.md §5.2 point 2): filled at world entry, emptied at
+/// The handle to session registry of the player visibility socle: filled at world entry, emptied at
 /// world exit, and it never lets a leaving session unbind the session that took the handle over.
 /// </summary>
 [TestFixture]

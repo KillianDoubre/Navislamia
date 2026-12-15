@@ -25,9 +25,8 @@ namespace Navislamia.Game.Services;
 /// (<c>TM_SC_INVENTORY</c>, 207) and then <c>Success</c> (0).
 ///
 /// What the frame does not do: no endurance is written (the reference's durability loop reads a live
-/// client object, docs/packet-specs/260-soulstone-craft.md §6.3), no contact with an NPC artisan is
-/// required (§5.4) and no <c>TS_SC_ERR</c> (500) accompanies a refusal (§7.3). Those three await
-/// Killian's arbitration.
+/// client object), no contact with an NPC artisan is required and no <c>TS_SC_ERR</c> (500)
+/// accompanies a refusal. Those three await Killian's arbitration.
 /// </summary>
 public class SoulstoneCraftService : ISoulstoneCraftService
 {
@@ -154,7 +153,7 @@ public class SoulstoneCraftService : ISoulstoneCraftService
 
         // No stone at all: the reference's bIsValid stays false and the frame is answered INVALID_ARGUMENT
         // (WorldSession.cpp:1558-1561). A slot handle of zero names no stone, it is not a refusal of the frame
-        // (CraftingSocleRules and spec §3.3).
+        // (CraftingSocleRules).
         if (stones.Count == 0)
         {
             _logger.Debug("Soulstone craft from {clientTag} names no stone at all, refused with InvalidArgument",

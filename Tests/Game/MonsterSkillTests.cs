@@ -17,7 +17,7 @@ using Navislamia.Game.Services.Stats;
 
 namespace Tests.Game;
 
-/// <summary>Monster skills (docs/packet-specs/socle-competences-monstres.md).</summary>
+/// <summary>Monster skills.</summary>
 [TestFixture]
 public class MonsterSkillTests
 {

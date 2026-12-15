@@ -21,7 +21,7 @@ namespace Tests.Game;
 /// <summary>
 /// Secondary titles (<c>StructPlayer::SetSubTitle</c>, <c>applyStatByTitle</c>), the title events of the summons
 /// and of crafting (<c>StructTitleManager</c>), and the item creation mix that feeds the latter
-/// (<c>MixManager::CreateItem</c>). docs/packet-specs/socle-titres-secondaires-evenements.md.
+/// (<c>MixManager::CreateItem</c>).
 /// </summary>
 [TestFixture]
 public class SubTitleAndCraftEventTests

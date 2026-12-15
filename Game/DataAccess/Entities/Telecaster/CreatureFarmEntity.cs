@@ -4,8 +4,7 @@ namespace Navislamia.Game.DataAccess.Entities.Telecaster;
 
 /// <summary>
 /// One invocation deposited in the creature farm: the official farm table (<c>DB_Farm.cpp:16-29</c>,
-/// <c>DB_Login.cpp:1330-1360</c>) reduced to the columns the 7.3 server serves, as decided by
-/// docs/packet-specs/socle-ferme-creatures-officielle.md §5.6 point 1.
+/// <c>DB_Login.cpp:1330-1360</c>) reduced to the columns the 7.3 server serves.
 /// <para>
 /// The repositories already holding the items are Telecaster ones (<see cref="ItemEntity"/>): the row
 /// lives beside them, so the card it names and its farm row are read together. The shape is the
@@ -16,15 +15,15 @@ namespace Navislamia.Game.DataAccess.Entities.Telecaster;
 public class CreatureFarmEntity : Entity
 {
     /// <summary>
-    /// The farm slot, 0..2 (<c>FARM_MAX_COUNT</c>, measured 7.3 in §5.2). The official table stores it
+    /// The farm slot, 0..2 (<c>FARM_MAX_COUNT</c>, measured in the 7.3 client). The official table stores it
     /// 1-based and the read wears it back (<c>slot - 1</c>, <c>DB_Login.cpp:1333-1334</c>); this row keeps
-    /// the 0-based number the wire carries (<c>6001</c> <c>index</c>, §3.2).
+    /// the 0-based number the wire carries (<c>6001</c> <c>index</c>).
     /// </summary>
     public int Slot { get; set; }
 
     /// <summary>
     /// The owner of the farm. The card stays bound to the character while it is farmed, as the official
-    /// row does through <c>owner_id = SID of the player</c> (§5.6 point 1, §7.1).
+    /// row does through <c>owner_id = SID of the player</c>.
     /// </summary>
     public long CharacterId { get; set; }
     public virtual CharacterEntity Character { get; set; }
@@ -44,7 +43,7 @@ public class CreatureFarmEntity : Entity
     /// <summary>The ticket was premium (<c>is_cash</c>), read as <c>using_cash</c> by the <c>6001</c>.</summary>
     public bool IsCash { get; set; }
 
-    /// <summary>Deposition time; the <c>6001</c>'s <c>elasped_time</c> is now − this, in seconds (§3.2).</summary>
+    /// <summary>Deposition time; the <c>6001</c>'s <c>elasped_time</c> is now − this, in seconds.</summary>
     public DateTime RegistrationTime { get; set; }
 
     /// <summary>
@@ -55,7 +54,7 @@ public class CreatureFarmEntity : Entity
 
     /// <summary>
     /// The last nursing time (<c>nursing_time</c>), null when the entry was never nursed — the <c>6001</c>
-    /// then reads <c>refresh_time = 0</c> like an entry nursed after the last 06:00 (§3.2, §5.4).
+    /// then reads <c>refresh_time = 0</c> like an entry nursed after the last 06:00.
     /// </summary>
     public DateTime? NursingTime { get; set; }
 }

@@ -21,7 +21,6 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// The content of <c>pCheckBuffer</c> is <strong>not established</strong>: no reference says what the
 /// buffer holds. The reader below hands back the raw bytes without interpreting, comparing or
 /// validating them — nothing in rzu, NGemity or the 7.3 client authorises a rule about the content.
-/// See <c>docs/packet-specs/59-xtrap-check.md</c>.
 /// </para>
 /// </remarks>
 public static class GameXtrapPackets

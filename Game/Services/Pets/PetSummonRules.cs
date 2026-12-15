@@ -178,10 +178,9 @@ public static class PetSummonRules
 }
 
 /// <summary>
-/// The values of a pet that <b>no source settles</b> (docs/packet-specs/socle-familier-pet.md,
-/// <c>NON ÉTABLI</c> 2, §11.3, §11.7, §17). They are choices of this repository, gathered here so each one
-/// is a single line to change once a capture or a table says otherwise. A pet in Rappelz does not fight, so
-/// nothing reads its statistics server-side.
+/// The values of a pet that <b>no source settles</b>. They are choices of this repository, gathered here so
+/// each one is a single line to change once a capture or a table says otherwise. A pet in Rappelz does not
+/// fight, so nothing reads its statistics server-side.
 /// </summary>
 public static class PetSummonDefaults
 {
@@ -200,7 +199,7 @@ public static class PetSummonDefaults
 
     /// <summary>
     /// The 4th <c>int32</c> of <c>TM_SC_ADD_PET_INFO</c>, which both references call <c>code</c>: its source
-    /// is not established, and it is deliberately not unified with <c>pet_code</c> (fiche §14.4).
+    /// is not established, and it is deliberately not unified with <c>pet_code</c>.
     /// </summary>
     public const int Code = 0;
 
@@ -221,7 +220,7 @@ public static class PetSummonDefaults
 
     /// <summary>
     /// Beyond this distance the pet is taken out and brought back beside its master: the client view, since
-    /// a pet out of view is dropped by the client (CLAUDE.md, the 540-unit window).
+    /// a pet out of view is dropped by the client (the 540-unit window).
     /// </summary>
     public const float RecallDistance = 540f;
 }

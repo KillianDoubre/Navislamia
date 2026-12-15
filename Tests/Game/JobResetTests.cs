@@ -18,7 +18,7 @@ using Navislamia.Game.Services.Stats;
 
 namespace Tests.Game;
 
-/// <summary>Talent skills, the master class skill reset and the race change (socle-changement-metier.md §8).</summary>
+/// <summary>Talent skills, the master class skill reset and the race change.</summary>
 [TestFixture]
 public class JobResetTests
 {

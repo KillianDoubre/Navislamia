@@ -8,9 +8,8 @@ namespace Tests.Game;
 /// The order loop of the official <c>onTakeItem</c> (0x140134848-0x140134890) on its own: an empty slot or
 /// one naming the asker accepts at once, a slot naming somebody else refuses until that slot's deadline, and
 /// the asker is accepted once the three slots are exhausted. The pacing is the correction this branch
-/// brings: <c>203-drop-item.md</c> announced a 3/4/5 second lock, which was the tick count read as
-/// milliseconds — an <c>ar_time</c> tick is 10 ms, so the deadlines are 30/40/50 seconds
-/// (<c>docs/packet-specs/socle-partage-objets-sol.md</c> §5.1-5.3).
+/// brings: an earlier reading gave a 3/4/5 second lock, which was the tick count read as
+/// milliseconds — an <c>ar_time</c> tick is 10 ms, so the deadlines are 30/40/50 seconds.
 /// </summary>
 [TestFixture]
 public class GroundItemPickupRulesTests

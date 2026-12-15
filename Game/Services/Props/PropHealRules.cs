@@ -28,9 +28,9 @@ public readonly record struct AreaPropHeal(float HpRatio, float MpRatio, float R
     PropHealTargets Targets, uint DurationTicks);
 
 /// <summary>
-/// The two healing-prop skills of HuntaHolic, ported from the official server (2015 sources,
-/// docs/packet-specs/socle-huntaholic.md §8). <c>GetVar(i)</c> is <see cref="SkillAreaRules.Var"/>, a range is in
-/// metres (× <see cref="SkillAreaRules.UnitSize"/>) and a time in seconds (× 100 ticks).
+/// The two healing-prop skills of HuntaHolic, ported from the official server (2015 sources). <c>GetVar(i)</c> is
+/// <see cref="SkillAreaRules.Var"/>, a range is in metres (× <see cref="SkillAreaRules.UnitSize"/>) and a time in
+/// seconds (× 100 ticks).
 /// </summary>
 public static class PropHealRules
 {

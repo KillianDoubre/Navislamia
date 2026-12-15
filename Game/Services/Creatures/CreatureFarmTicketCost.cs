@@ -8,9 +8,9 @@ namespace Navislamia.Game.Services.Creatures;
 /// <c>GetRate()</c>, <c>GetTransformLevel()</c> then <c>GetEnhance()</c>, <c>GameMessage.cpp:11866</c>).
 /// <para>
 /// The table itself (72 rows, <c>db_creaturefarm.rdb</c>) is not loaded by this lot: its provenance is a data
-/// decision reserved to Killian (docs/packet-specs/6002-foster-creature.md §5.5, A VERIFIER 1). The seam exists
-/// so the deposit can be validated without it, and <b>0</b> is the value it owes for an absent key — the
-/// reference's own answer (<c>:2924</c>) — which refuses the deposition instead of accepting an unpriced frame.
+/// decision reserved to Killian. The seam exists so the deposit can be validated without it, and <b>0</b> is
+/// the value it owes for an absent key — the reference's own answer (<c>:2924</c>) — which refuses the
+/// deposition instead of accepting an unpriced frame.
 /// </para>
 /// </summary>
 public interface ICreatureFarmTicketCost
@@ -35,8 +35,7 @@ public sealed class CreatureFarmTicketCost : ICreatureFarmTicketCost
     private readonly Dictionary<(int Rate, int Form, int EnhanceLevel), int> _costs = new();
 
     /// <param name="rows">
-    /// The 72 decoded rows (docs/packet-specs/6002-foster-creature.md §5.5). Null and empty are equivalent: no
-    /// row matches, so every key answers 0.
+    /// The 72 decoded rows. Null and empty are equivalent: no row matches, so every key answers 0.
     /// </param>
     public CreatureFarmTicketCost(IReadOnlyList<CreatureFarmTicketCostRow> rows = null)
     {
@@ -46,7 +45,7 @@ public sealed class CreatureFarmTicketCost : ICreatureFarmTicketCost
         }
     }
 
-    /// <summary>The table the server loads at startup: <c>creature-farm-costs.73.json</c> (docs/packet-specs/socle-cout-tickets-ferme.md).</summary>
+    /// <summary>The table the server loads at startup: <c>creature-farm-costs.73.json</c>.</summary>
     public static CreatureFarmTicketCost FromOptions(Navislamia.Configuration.Options.CreatureFarmTicketCostOptions options)
     {
         var rows = new List<CreatureFarmTicketCostRow>();

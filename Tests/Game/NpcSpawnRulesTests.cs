@@ -11,7 +11,7 @@ using NUnit.Framework;
 
 namespace Tests.Game;
 
-/// <summary>Which NPCs a server shows: the official onNPCData and NPCRespawnObject (socle-pnj-pays-periodes.md).</summary>
+/// <summary>Which NPCs a server shows: the official onNPCData and NPCRespawnObject.</summary>
 [TestFixture]
 public class NpcSpawnRulesTests
 {

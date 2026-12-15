@@ -7,10 +7,10 @@ using Navislamia.Game.Network.Packets.Game;
 namespace Navislamia.Game.Services.Creatures;
 
 /// <summary>
-/// The creature farm's rules and 7.3 constants (docs/packet-specs/socle-ferme-creatures-officielle.md
-/// §5.2-§5.4 and §6.2). Every number below is measured on the 2012-11 server binary
-/// (<c>epic7part4/server/2012-11/CaptainHerlockServer.exe</c>) unless the comment says otherwise; the
-/// 2015 / Epic 9.x values are quoted beside them because they must <b>not</b> be ported (§6.2).
+/// The creature farm's rules and 7.3 constants. Every number below is measured on the 2012-11 server
+/// binary (<c>epic7part4/server/2012-11/CaptainHerlockServer.exe</c>) unless the comment says
+/// otherwise; the 2015 / Epic 9.x values are quoted beside them because they must <b>not</b> be
+/// ported.
 /// <para>
 /// The 06:00 nursing reset and the daily <c>refresh_time</c> are wall-clock, not
 /// <see cref="ServerClock"/> ticks: the reference builds them from the local server hour
@@ -34,7 +34,7 @@ public static class CreatureFarmRules
 
     /// <summary>
     /// <c>FARM_MAX_LEVEL</c> of the 7.3 era: <b>100</b> (<c>0x1404096c0</c>, and the retail texts
-    /// <c>smsg_creaturefarm*</c>). The 2015 source says 150 — do not port it (§6.2, A VERIFIER 2).
+    /// <c>smsg_creaturefarm*</c>). The 2015 source says 150 — do not port it.
     /// </summary>
     public const int MaxLevel = 100;
 
@@ -61,13 +61,13 @@ public static class CreatureFarmRules
 
     /// <summary>
     /// Farmed experience per whole hour for the first summon form: <b>137 700</b> (<c>0x1404f7e68</c>,
-    /// <c>nFarmNormalSummonEXP</c>). The 2015 source says 145 763 — do not port it (§6.2).
+    /// <c>nFarmNormalSummonEXP</c>). The 2015 source says 145 763 — do not port it.
     /// </summary>
     public const long NormalExpPerHour = 137_700;
 
     /// <summary>
     /// Farmed experience per whole hour for the second summon form: <b>347 264</b> (<c>0x1404f7e6c</c>,
-    /// <c>nFarmGrowthSummonEXP</c>). The 2015 source says 1 118 029 — do not port it (§6.2).
+    /// <c>nFarmGrowthSummonEXP</c>). The 2015 source says 1 118 029 — do not port it.
     /// </summary>
     public const long GrowthExpPerHour = 347_264;
 
@@ -162,7 +162,7 @@ public static class CreatureFarmRules
     /// <summary>
     /// The whole hours farmed, capped by the ticket's duration (<c>StructPlayer.cpp:11367</c>): the
     /// reference counts from the deposition and never past <c>registration_time + duration</c>. Neither the
-    /// <c>6001</c>'s <c>elasped_time</c> nor the nursing time takes part in the experience (§5.3).
+    /// <c>6001</c>'s <c>elasped_time</c> nor the nursing time takes part in the experience.
     /// </summary>
     public static long FarmedHours(DateTime registrationTime, int durationSeconds, DateTime now)
     {
@@ -185,11 +185,11 @@ public static class CreatureFarmRules
     private static DateTime Local(DateTime value) => value.Kind == DateTimeKind.Utc ? value.ToLocalTime() : value;
 
     /// <summary>
-    /// The farm experience the reference computes at retrieval
-    /// (<c>nExp = tHour x EXP_par_heure x dRate</c>, <c>:11373-11398</c>): whole hours, the form's hourly
-    /// rate supplied by the caller, and <see cref="CrackerRate"/> when a cracker was consumed. The caller
-    /// still has to cap it with the summon's own curve (<c>GetNeedSummonExp</c>) and the level limit —
-    /// that step needs the curve's source of truth, which is still open (A VERIFIER 6).
+    /// The farm experience the reference computes at retrieval (<c>nExp = tHour x EXP_par_heure x
+    /// dRate</c>, <c>:11373-11398</c>): whole hours, the form's hourly rate supplied by the caller, and
+    /// <see cref="CrackerRate"/> when a cracker was consumed. The caller still has to cap it with the
+    /// summon's own curve (<c>GetNeedSummonExp</c>) and the level limit — that step needs the curve's
+    /// source of truth, which is still open.
     /// </summary>
     public static long GainedExp(long farmedHours, long expPerHour, bool isUsingCracker) =>
         farmedHours <= 0 ? 0 : (long)(farmedHours * (double)expPerHour * (isUsingCracker ? CrackerRate : 1.0));
@@ -204,7 +204,7 @@ public static class CreatureFarmRules
     /// <summary>
     /// The <c>6001</c>'s <c>elasped_time</c> — the reference's own spelling: now − deposition, in seconds
     /// (<c>fillFarmedSummonTimeInfo</c>, <c>GameMessage.cpp:11683-11684</c>). Never negative, and no cap: the frame
-    /// carries the ticket's duration separately (§3.2).
+    /// carries the ticket's duration separately.
     /// </summary>
     public static int ElapsedSeconds(DateTime registrationTime, DateTime now)
     {
@@ -249,7 +249,7 @@ public static class CreatureFarmRules
     }
 
     /// <summary>
-    /// One <c>SUMMON_INFO</c> of the <c>6001</c> (§3.2): the slot as <c>index</c>, the summon's own
+    /// One <c>SUMMON_INFO</c> of the <c>6001</c>: the slot as <c>index</c>, the summon's own
     /// experience, its name, the ticket's duration, the elapsed and refresh seconds, the two deposit
     /// bytes, and the card's 75-byte motif. Nothing is defaulted here — every value comes from the farm
     /// row or the card it names.
@@ -265,7 +265,7 @@ public static class CreatureFarmRules
     /// The global Lua function the nursing gesture calls, and the only place the gift lives: the 7.3 server
     /// runs the chunk <c>return NPC_Creature_Farm_nurse_handler()</c> (string at <c>0x140412128</c>) and
     /// inserts the object from inside that script (officiel <c>NPC_Creature_farm.lua:52-59</c>). Its name is
-    /// 7.3; its body is not in this repository (A VERIFIER 1).
+    /// 7.3; its body is not in this repository.
     /// </summary>
     public const string NurseHandlerFunction = "NPC_Creature_Farm_nurse_handler";
 

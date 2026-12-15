@@ -14,9 +14,9 @@ using NUnit.Framework;
 namespace Tests.Game;
 
 /// <summary>
-/// <c>TM_CS_END_QUEST</c> (605), lot (b1) of the quest cycle (docs/packet-specs/605-end-quest.md): the
-/// 12-byte frame, its signed <c>nOptionalReward</c>, and refusals when no executable catalogue is supplied.
-/// The complete cycle is exercised separately by QuestLifecycleTests.
+/// <c>TM_CS_END_QUEST</c> (605), lot (b1) of the quest cycle: the 12-byte frame, its signed
+/// <c>nOptionalReward</c>, and refusals when no executable catalogue is supplied. The complete cycle is
+/// exercised separately by QuestLifecycleTests.
 /// </summary>
 [TestFixture]
 public class EndQuestTests

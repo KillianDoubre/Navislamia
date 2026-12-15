@@ -15,7 +15,6 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// The meaning of <c>nLength</c> is <strong>not established</strong> by rzu, NGemity/Chihiro or the
 /// Epic 7.3 client: the reader below exposes the raw value for observation only. Nothing compares,
 /// truncates or validates it, because doing so would encode one reading of an open question.
-/// See <c>docs/packet-specs/socle-anti-triche.md</c>.
 /// </para>
 /// </remarks>
 public static class GameAntiHackPackets

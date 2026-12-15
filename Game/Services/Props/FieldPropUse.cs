@@ -12,9 +12,9 @@ using Serilog;
 namespace Navislamia.Game.Services.Props;
 
 /// <summary>
-/// Using a world prop the official way (docs/packet-specs/socle-props.md): the conditions of
-/// <c>StructFieldProp::IsUsable</c> that need the character's items and quests, the cast that holds the prop, and
-/// <c>UseProp</c> — one use, the drops into the bag, the script.
+/// Using a world prop the official way: the conditions of <c>StructFieldProp::IsUsable</c> that need the
+/// character's items and quests, the cast that holds the prop, and <c>UseProp</c> — one use, the drops into the
+/// bag, the script.
 /// </summary>
 public interface IFieldPropUse
 {

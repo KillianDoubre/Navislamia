@@ -46,9 +46,8 @@ public static class GameMovePackets
     }
 
     /// <summary>
-    /// The same frame carrying the whole path the walker sent, up to
-    /// <see cref="ushort.MaxValue"/> waypoints. The visibility socle diffuses a walk to the clients
-    /// that see the walker (docs/packet-specs/socle-visibilite-joueurs.md §5.3 trigger 2), and those
+    /// The same frame carrying the whole path the walker sent, up to <see cref="ushort.MaxValue"/>
+    /// waypoints. The visibility socle diffuses a walk to the clients that see the walker, and those
     /// points are the received ones, verbatim: 8 bytes each, <c>x</c> then <c>y</c>.
     /// </summary>
     /// <exception cref="ArgumentException">An empty path, or a length that is not a whole number of

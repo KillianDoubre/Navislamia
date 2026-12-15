@@ -6,7 +6,7 @@ using Navislamia.Game.Services.Props;
 
 namespace Navislamia.Game.Services;
 
-/// <summary>The callbacks measured in SFrame; see socle-fenetres-script.md.</summary>
+/// <summary>The callbacks measured in SFrame;</summary>
 public sealed record ScriptWindow(string Window, string Argument, string Trigger, uint Character,
     uint Npc, long Revision, PropAction? DungeonAction = null)
 {

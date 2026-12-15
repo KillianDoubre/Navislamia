@@ -7,7 +7,6 @@ namespace Tests.Game;
 
 /// <summary>
 /// TM_CS_HIDE_EQUIP_INFO (221) is 11 bytes on the wire: the 7-byte header plus one raw uint32 mask.
-/// See docs/packet-specs/221-hide-equip-info.md.
 /// </summary>
 [TestFixture]
 public class HideEquipInfoTests

@@ -15,7 +15,7 @@ using Navislamia.Game.Services.Interfaces;
 
 namespace Tests.Game;
 
-/// <summary>The official duel (docs/packet-specs/socle-competition-joueurs.md §10) and player-versus-player enmity.</summary>
+/// <summary>The official duel and player-versus-player enmity.</summary>
 [TestFixture]
 public class CompeteTests
 {

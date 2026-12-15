@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Tests.Game;
 
-/// <summary>EF_ADD_ENERGY_ON_ATTACK / ON_BEING_ATTACKED (docs/packet-specs/socle-etats-periodiques-energie.md §5).</summary>
+/// <summary>EF_ADD_ENERGY_ON_ATTACK / ON_BEING_ATTACKED.</summary>
 [TestFixture]
 public class EnergyProcsTests
 {

@@ -21,7 +21,7 @@ namespace Tests.Game;
 /// <summary>
 /// The session part of the official <c>StructPlayer::IsErasable</c> (<c>StructPlayer.cpp:12498</c>): a formed card, a
 /// card whose summon is out, a belt slot and the cage of the pet out cannot leave the bag — by trade, storage or
-/// destruction alike. docs/packet-specs/socle-duree-invocations.md §6.
+/// destruction alike.
 /// </summary>
 [TestFixture]
 public class HeldItemRulesTests

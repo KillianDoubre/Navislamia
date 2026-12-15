@@ -3,9 +3,8 @@ using System;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// The rules the official 7.3 server applies to a monster's death rewards
-/// (docs/packet-specs/socle-recompenses-monstres.md §5, §7). Everything here is pure: the arithmetic of a
-/// kill is testable without a world, a client or a database.
+/// The rules the official 7.3 server applies to a monster's death rewards. Everything here is pure: the
+/// arithmetic of a kill is testable without a world, a client or a database.
 /// </summary>
 /// <remarks>
 /// Measured in <c>CaptainHerlockServer.exe</c> 2012-11 (PDB addresses):

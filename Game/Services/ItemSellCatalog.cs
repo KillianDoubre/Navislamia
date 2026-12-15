@@ -7,10 +7,9 @@ namespace Navislamia.Game.Services;
 
 /// <summary>
 /// The <c>(rank, price)</c> pair of every item resource, read once from the item resource table and kept as
-/// a frozen dictionary, like the other item catalogs (<see cref="ItemUseCatalog"/>,
-/// <see cref="ItemGroupCatalog"/>). <c>IItemResourceRepository</c> exposed no price projection before this
-/// packet; <c>GetSellPriceFields()</c> is that new, single-column read
-/// (docs/packet-specs/252-sell-item.md §10).
+/// a frozen dictionary, like the other item catalogs (<see cref="ItemUseCatalog"/>, <see
+/// cref="ItemGroupCatalog"/>). <c>IItemResourceRepository</c> exposed no price projection before this
+/// packet; <c>GetSellPriceFields()</c> is that new, single-column read.
 /// </summary>
 public class ItemSellCatalog : IItemSellCatalog
 {

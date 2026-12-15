@@ -4,8 +4,7 @@ namespace Navislamia.Configuration.Options;
 
 /// <summary>
 /// <c>DevConsole/creature-catalog.73.json</c> (<c>tools/export_creature_catalog.py</c>): every summon resource with
-/// its base stats inlined, the summon name parts, and the names of the tamable monsters
-/// (docs/packet-specs/socle-apprivoisement-invocation.md §15).
+/// its base stats inlined, the summon name parts, and the names of the tamable monsters.
 /// </summary>
 public class CreatureCatalogOptions
 {

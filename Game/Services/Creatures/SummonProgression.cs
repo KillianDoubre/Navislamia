@@ -16,9 +16,9 @@ public readonly record struct SummonLevelChange(int Level, int MaxReachedLevel, 
 }
 
 /// <summary>
-/// The pure rules of a summon's stats and growth, from the official server
-/// (docs/packet-specs/socle-invocations-progression.md): <c>StructSummon::AddExp</c>/<c>onExpChange</c>/
-/// <c>GetDeadEXPPenalty</c>, <c>StructSummon::onBeforeCalculateStat</c>/<c>applyJobLevelBonus</c>/
+/// The pure rules of a summon's stats and growth, from the official server:
+/// <c>StructSummon::AddExp</c>/<c>onExpChange</c>/ <c>GetDeadEXPPenalty</c>,
+/// <c>StructSummon::onBeforeCalculateStat</c>/<c>applyJobLevelBonus</c>/
 /// <c>onAfterApplyStat</c>/<c>calcAttribute</c>, <c>StructCreature::calcAttribute</c> and <c>GameRule.h</c>.
 /// </summary>
 public static class SummonProgression

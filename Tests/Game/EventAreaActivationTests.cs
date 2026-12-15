@@ -16,8 +16,8 @@ using NUnit.Framework;
 namespace Tests.Game;
 
 /// <summary>
-/// <c>EVENT_AREA_INFO::IsActivatable</c> (<c>GameContent.cpp:72-230</c>) condition by condition (Trello qnvX3BU6,
-/// socle-zones-evenement-lua.md).
+/// <c>EVENT_AREA_INFO::IsActivatable</c> (<c>GameContent.cpp:72-230</c>) condition by condition (Trello
+/// qnvX3BU6).
 /// </summary>
 [TestFixture]
 public class EventAreaActivationTests

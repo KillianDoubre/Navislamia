@@ -10,10 +10,9 @@ using Navislamia.Game.DataAccess.Entities.Telecaster;
 namespace Tests.DataAccess;
 
 /// <summary>
-/// The <c>PaidItems</c> mapping and its migration. The fiche asks for a container nobody had mapped
+/// The <c>PaidItems</c> mapping and its migration. The commercial storage needs a container nobody had mapped
 /// before, so the table does not exist in any migrated Telecaster database yet: the migration is part of
-/// the packet's delivery, and an unmigrated table makes every world entry fail on the read
-/// (docs/packet-specs/socle-stockage-commercial-conteneur.md §5.1).
+/// the packet's delivery, and an unmigrated table makes every world entry fail on the read.
 /// <para>
 /// These two tests are the offline proof that the model, the migration target model (the
 /// <c>.Designer.cs</c>) and <c>TelecasterContextModelSnapshot</c> describe the same table —

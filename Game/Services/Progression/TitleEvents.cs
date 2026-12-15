@@ -7,8 +7,7 @@ namespace Navislamia.Game.Services.Progression;
 /// <summary>
 /// The title condition updates of the official <c>StructTitleManager</c> that come from an event, as a function
 /// from a condition type to its increment (null: the event does not touch it). <c>UpdateRelatedTitleCondition</c>
-/// matches the three values exactly; a set type takes the increment as its value
-/// (docs/packet-specs/socle-titres-secondaires-evenements.md).
+/// matches the three values exactly; a set type takes the increment as its value.
 /// </summary>
 public static class TitleEvents
 {

@@ -58,10 +58,10 @@ public enum GmJobChange
 }
 
 /// <summary>
-/// The job change of the official Epic 7 server (docs/packet-specs/socle-changement-metier.md). The dialog pages
-/// are the Lua's own (<see cref="JobChangeRules"/>); the change sends what <c>set_value</c> and
-/// <c>StructPlayer::onChangeProperty</c> send: <c>job_N</c>, <c>jlv_N</c>, then <c>job</c> to the region and the
-/// job info, the stats, <c>job_level</c> and <c>job_depth</c>, and the system line of <c>message()</c>.
+/// The job change of the official Epic 7 server. The dialog pages are the Lua's own (<see
+/// cref="JobChangeRules"/>); the change sends what <c>set_value</c> and <c>StructPlayer::onChangeProperty</c>
+/// send: <c>job_N</c>, <c>jlv_N</c>, then <c>job</c> to the region and the job info, the stats, <c>job_level</c>
+/// and <c>job_depth</c>, and the system line of <c>message()</c>.
 /// </summary>
 public sealed partial class JobChangeService : IJobChangeService
 {

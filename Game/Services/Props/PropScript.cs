@@ -29,9 +29,9 @@ public enum PropActionKind
 
     /// <summary>
     /// <c>enter_other_indun(dungeon, current, next, current_count, next_count)</c>, a Vulcanus floor gate: the window
-    /// offering another room of the floor or the next floor. <see cref="PropAction.X"/> is the current floor,
-    /// <see cref="PropAction.Y"/> the next one, <see cref="PropAction.Type"/> and <see cref="PropAction.Cost"/> their key
-    /// counts (docs/packet-specs/socle-donjons-instances-secrets.md).
+    /// offering another room of the floor or the next floor. <see cref="PropAction.X"/> is the current floor, <see
+    /// cref="PropAction.Y"/> the next one, <see cref="PropAction.Type"/> and <see cref="PropAction.Cost"/> their key
+    /// counts.
     /// </summary>
     EnterOtherInstanceDungeon,
 

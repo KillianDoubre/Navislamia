@@ -8,7 +8,6 @@ namespace Navislamia.Game.Services.Party;
 /// <c>@PARTY</c>). Every format is the official server's own (<c>CaptainHerlockServer.exe</c> of the
 /// Epic 7 Part 4 dump, 2012-11 build, read with its PDB): the function that emits it is named on each
 /// builder. <c>|</c> separates fields and ends every one, which is why a party name may never hold one.
-/// See <c>docs/packet-specs/socle-groupe.md</c>.
 /// </summary>
 public static class PartyMessages
 {

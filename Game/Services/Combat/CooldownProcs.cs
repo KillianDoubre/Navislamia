@@ -15,7 +15,7 @@ public readonly record struct CooldownProc(int SkillId, bool AllSkills, int Inc,
 
 /// <summary>
 /// <c>EF_INC_SKILL_COOL_TIME_ON_*</c> (10063-10070), <c>CalculateStat.cpp:1096-1182</c>: the same <c>m_vProcBy*</c>
-/// lists as the state procs, with their own var layout (docs/packet-specs/socle-passifs-combat-recharge-bouclier.md).
+/// lists as the state procs, with their own var layout.
 /// </summary>
 public sealed class CooldownProcs
 {

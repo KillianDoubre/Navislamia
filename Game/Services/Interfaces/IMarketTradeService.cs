@@ -6,7 +6,6 @@ namespace Navislamia.Game.Services.Interfaces;
 /// <summary>
 /// The gestures of an open trade window. <c>MarketService</c> owns the window itself (the
 /// <c>TM_SC_MARKET</c> 250 that opens it); this is the transaction side, one 251 frame at a time.
-/// See docs/packet-specs/251-buy-item.md.
 /// </summary>
 public interface IMarketTradeService
 {

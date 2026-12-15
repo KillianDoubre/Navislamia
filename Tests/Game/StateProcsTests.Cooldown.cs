@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace Tests.Game;
 
-/// <summary>EF_INC_SKILL_COOL_TIME_ON_* (10063-10070), socle-passifs-combat-recharge-bouclier.md §1.</summary>
+/// <summary>EF_INC_SKILL_COOL_TIME_ON_* (10063-10070).</summary>
 public partial class StateProcsTests
 {
     // Epic 7 SkillResource rows, var0..var19 as imported.

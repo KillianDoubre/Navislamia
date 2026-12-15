@@ -4,8 +4,7 @@ namespace Navislamia.Game.Services;
 /// Who may take a ground object, and from when. The object's <c>TM_SC_ENTER</c> (3) carries a
 /// <c>pick_up_order</c> of three slots, each naming one entitled player or one entitled party, and the
 /// official server re-reads those same three slots when <c>TM_CS_TAKE_ITEM</c> (204) arrives
-/// (<c>onTakeItem</c> 0x140134080, order loop at 0x140134848-0x140134890 decoded in
-/// <c>docs/packet-specs/socle-partage-objets-sol.md</c> §5.3).
+/// (<c>onTakeItem</c> 0x140134080, order loop at 0x140134848-0x140134890 decoded from the 2012 binary).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -16,7 +15,7 @@ namespace Navislamia.Game.Services;
 /// <para>
 /// One <c>ar_time</c> tick is 10 ms (<see cref="ServerClock"/>), so the deadlines are <b>30 / 40 / 50
 /// seconds</b> and an unentitled player may take the object at 30 s when a single slot is filled, at 50 s
-/// when the three are. <c>203-drop-item.md</c> announced a 3/4/5 second lock: that was the tick count read
+/// when the three are. An earlier reading gave a 3/4/5 second lock: that was the tick count read
 /// as milliseconds, and this rule is the correction.
 /// </para>
 /// <para>
@@ -54,7 +53,7 @@ public static class GroundItemPickupRules
     /// <remarks>
     /// This repository fills slot 0 and leaves slots 1 and 2 at zero (the official server fills them with
     /// the two other contributing parties, which needs a per-party contribution table the repository does
-    /// not have — <c>docs/packet-specs/socle-partage-objets-sol.md</c> §7.2), so production only ever passes
+    /// not have), so production only ever passes
     /// <c>occupiedSlots</c> 0 or 1. The pacing below is the official one for every count, so the dedicated
     /// multi-slot card will extend the caller, not rewrite the rule — but note what this signature assumes:
     /// the slot that may name the asker is the first filled one, every further filled slot naming somebody

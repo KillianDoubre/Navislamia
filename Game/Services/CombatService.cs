@@ -44,7 +44,7 @@ public partial class CombatService : ICombatService
     /// <summary>The duel, which makes two players enemies (StructPlayer::IsEnemy).</summary>
     private readonly Compete.ICompeteService _compete;
 
-    /// <summary>The taming window and draw (docs/packet-specs/socle-apprivoisement-invocation.md §15).</summary>
+    /// <summary>The taming window and draw.</summary>
     private readonly Creatures.ICreatureEvents _creatures;
     private readonly Microsoft.Extensions.Options.IOptionsMonitor<Navislamia.Configuration.Options.GameRuleOptions> _rules;
     private readonly ICombatRandom _random;
@@ -546,7 +546,7 @@ public partial class CombatService : ICombatService
     /// <summary>
     /// <c>Unit::DealDamage</c>'s mana shield (the MP take their share of the hit, never more than they hold) and
     /// <c>ReflectDamage</c>'s reflections (each rolls its chance and sends a flat amount or a share of the hit
-    /// back to the monster), around the ordinary damage (docs/packet-specs/socle-mecaniques-combat.md §4).
+    /// back to the monster), around the ordinary damage.
     /// </summary>
     public int DamagePlayer(GameClient target, int damage, long attackerInstanceId, bool magical)
     {
@@ -1143,11 +1143,11 @@ public partial class CombatService : ICombatService
     }
 
     /// <summary>
-    /// The kill's rewards from the monster's own resource row (docs/packet-specs/socle-recompenses-monstres.md):
-    /// gold and chaos drawn once behind their per-cent chances (scaled by the rates and the level-gap loot
-    /// factor), the gold left on the ground, experience, JP and chaos shared by the party. A beneficiary farther
-    /// than 500 from the corpse takes nothing but keeps the denominator, and experience and JP lose 5 % per level
-    /// the beneficiary has over the monster (<c>StructPlayer::AddExp</c>).
+    /// The kill's rewards from the monster's own resource row: gold and chaos drawn once behind their per-cent
+    /// chances (scaled by the rates and the level-gap loot factor), the gold left on the ground, experience, JP
+    /// and chaos shared by the party. A beneficiary farther than 500 from the corpse takes nothing but keeps the
+    /// denominator, and experience and JP lose 5 % per level the beneficiary has over the monster
+    /// (<c>StructPlayer::AddExp</c>).
     /// </summary>
     private void AwardKill(GameClient killer, long instanceId, uint corpseHandle, MonsterInstance monster,
         double lootFactor, float x, float y, float z, byte layer, IReadOnlyList<MonsterRewardGroup> contribution)

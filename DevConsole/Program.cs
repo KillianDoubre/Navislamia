@@ -58,8 +58,8 @@ public class Program
                 Log.Logger.Information("Filled the ethereal durability of {Count} items made before the wear", filled);
             }
 
-            // Rows only marked deleted go for good once the retention is over (docs/database-maintenance.md),
-            // before the parties are read back below.
+            // Rows only marked deleted go for good once the retention is over, before the parties are read
+            // back below.
             var maintenance = host.Services.GetRequiredService<IOptions<MaintenanceOptions>>().Value;
             if (maintenance.PurgeDeletedAfterDays >= 0)
             {
@@ -149,8 +149,8 @@ public class Program
     }
 
     /// <summary>
-    /// The item shop (docs/packet-specs/10000-open-item-shop.md, *Boutique livrée*): the <c>ItemShop</c> section of
-    /// appsettings, and its articles from <c>item-shop.73.json</c>. Without the file the shop opens empty.
+    /// The item shop: the <c>ItemShop</c> section of appsettings, and its articles from <c>item-shop.73.json</c>.
+    /// Without the file the shop opens empty.
     /// </summary>
     private static void ConfigureItemShop(IServiceCollection services, HostBuilderContext context)
     {
@@ -609,14 +609,14 @@ public class Program
         services.AddSingleton<Navislamia.Game.Services.Party.IPartyService, Navislamia.Game.Services.Party.PartyService>();
         services.AddSingleton<Navislamia.Game.Services.Friends.IFriendStore, Navislamia.Game.Services.Friends.FriendStore>();
         services.AddSingleton<Navislamia.Game.Services.Friends.IFriendService, Navislamia.Game.Services.Friends.FriendService>();
-        // La ferme de créatures : la table dédiée et son chemin de lecture (6000 → 6001), §5.6 points 1 et 3.
+        // The creature farm: its own table and its read path (6000 → 6001).
         services.AddSingleton<Navislamia.Game.Services.Creatures.ICreatureFarmStore,
             Navislamia.Game.Services.Creatures.CreatureFarmStore>();
         services.AddSingleton<Navislamia.Game.Services.Creatures.ICreatureFarmService,
             Navislamia.Game.Services.Creatures.CreatureFarmService>();
-        // Son chemin d'écriture (6002 → 6003) : la couture du coût en tickets est enregistrée sans aucune
-        // ligne — la table n'est pas encore chargée (docs/packet-specs/6002-foster-creature.md §5.5), donc
-        // elle rend 0 pour toute clé et tout dépôt est refusé au lieu d'être accepté sans vérification.
+        // Son chemin d'écriture (6002 → 6003): la couture du coût en tickets est enregistrée sans aucune
+        // ligne — la table n'est pas encore chargée, donc elle rend 0 pour toute clé et tout dépôt est
+        // refusé au lieu d'être accepté sans vérification.
         services.AddSingleton<Navislamia.Game.Services.Creatures.ICreatureFarmItemCatalog,
             Navislamia.Game.Services.Creatures.CreatureFarmItemCatalog>();
         // The deposit's cost table is the socle's creature-farm-costs.73.json (ConfigureCreatureFarmTicketCosts).

@@ -6,7 +6,7 @@ namespace Navislamia.Game.Services;
 
 /// <summary>
 /// The commercial storage (item shop) container of the character in session: what it holds, and the real
-/// takeout of one of its lines (docs/packet-specs/socle-stockage-commercial-conteneur.md §5.5-§5.7).
+/// takeout of one of its lines.
 /// </summary>
 public interface ICommercialStorageService
 {
@@ -15,7 +15,7 @@ public interface ICommercialStorageService
     /// <c>TM_SC_COMMERCIAL_STORAGE_LIST</c> (10004) for the character of the session, from the rows it may
     /// see. Called at world entry where the two constant frames used to be sent, and again after a
     /// successful takeout, because the client window is a snapshot and nothing asks the server to refresh
-    /// it (§5.5, §5.7).
+    /// it.
     /// </summary>
     Task SendContainerAsync(GameClient client);
 

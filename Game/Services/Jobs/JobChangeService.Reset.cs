@@ -14,7 +14,7 @@ namespace Navislamia.Game.Services.Jobs;
 /// <summary>
 /// The master class skill reset (<c>gold_skill_reset_check</c>, <c>jp_skill_reset_check</c>) and the race change
 /// (<c>NPC_JobChange_change_race</c>, <c>NPC_JobChange_set_race</c>) of the Epic 7 Lua, on the official
-/// <c>ResetSkill</c>/<c>ResetJob</c>/<c>SetRace</c> (docs/packet-specs/socle-changement-metier.md §8).
+/// <c>ResetSkill</c>/<c>ResetJob</c>/<c>SetRace</c>.
 /// </summary>
 public sealed partial class JobChangeService
 {

@@ -15,9 +15,9 @@ using Navislamia.Game.Services.Rates;
 namespace Tests.Game;
 
 /// <summary>
-/// A pet takes its master's loot through the manual pickup (socle-familier-pet.md §17): the item is claimed
-/// and added, <c>TS_SC_TAKE_ITEM_RESULT</c> names the pet as the actor to animate, and no
-/// <c>TS_SC_RESULT</c> answers a <c>TM_CS_TAKE_ITEM</c> that was never sent.
+/// A pet takes its master's loot through the manual pickup: the item is claimed and added,
+/// <c>TS_SC_TAKE_ITEM_RESULT</c> names the pet as the actor to animate, and no <c>TS_SC_RESULT</c> answers
+/// a <c>TM_CS_TAKE_ITEM</c> that was never sent.
 /// </summary>
 [TestFixture]
 public class PetPickupTests

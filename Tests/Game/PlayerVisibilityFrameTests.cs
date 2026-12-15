@@ -15,9 +15,8 @@ namespace Tests.Game;
 
 /// <summary>
 /// The frames the player visibility socle emits, byte by byte: the definitive 118-byte player
-/// <c>TS_SC_ENTER</c> (docs/packet-specs/socle-visibilite-joueurs.md §3.2-3.3), the 11-byte
-/// <c>TS_SC_LEAVE</c> (§3.4) and the <c>TS_SC_MOVE</c> that carries the whole received path
-/// (19 + 8 × N, §3.5).
+/// <c>TS_SC_ENTER</c>, the 11-byte <c>TS_SC_LEAVE</c> and the <c>TS_SC_MOVE</c> that carries the
+/// whole received path (19 + 8 × N).
 /// </summary>
 [TestFixture]
 public class PlayerVisibilityFrameTests

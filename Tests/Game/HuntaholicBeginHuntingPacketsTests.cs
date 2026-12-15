@@ -17,7 +17,6 @@ namespace Tests.Game;
 /// client's own receive dispatcher routes 4011 to its "unhandled message" branch, and no other packet of the
 /// family carries this answer. The client writes the length 7 in hard (<c>0x4c93eb</c>), so any other length is
 /// an anomaly rather than another form of the request.
-/// See docs/packet-specs/4011-huntaholic-begin-hunting.md §3, §5.2, §5.3.
 /// </summary>
 [TestFixture]
 public class HuntaholicBeginHuntingPacketsTests
@@ -78,7 +77,7 @@ public class HuntaholicBeginHuntingPacketsTests
     [Test]
     public void Id_DoesNotCollideWithTheInstanceGameIds()
     {
-        // The sheet warns about confusing the family with the instance game socle: both share the same 7-byte
+        // Do not confuse the family with the instance game socle: both share the same 7-byte
         // header, so pinning the two id sets apart is worth an assertion. Only the ids the merged socle already
         // declares are named here — a test that listed the sibling HuntaHolic ids as "absent" would fail the day
         // the family lands, and a shared family class must not assert on its siblings' member set.
@@ -155,7 +154,7 @@ public class HuntaholicBeginHuntingPacketsTests
     public void IsBeginHunting_TakesNoOutputValue()
     {
         // The reader's contract is that there is nothing to extract: no out parameter, no request type, no
-        // field. A gate that returned a value would mean a field exists on the wire and the sheet is wrong.
+        // field. A gate that returned a value would mean a field exists on the wire and the layout is wrong.
         var method = typeof(GameHuntaholicPackets).GetMethod("IsBeginHunting",
             BindingFlags.Public | BindingFlags.Static);
 
@@ -179,7 +178,7 @@ public class HuntaholicBeginHuntingPacketsTests
     public void IsBeginHunting_RejectsAnyLengthOtherThanSeven(int length)
     {
         // The client writes 7 in hard: 6 bytes is truncated, and anything longer carries bytes no field of the
-        // 4011 frame accounts for. 11, 15, 28, 48 and 55 are the lengths the sheet gives for the other frames
+        // 4011 frame accounts for. 11, 15, 28, 48 and 55 are the lengths of the other frames
         // of the family (4009, 4007, 4004, 4006 and 4003), none of which is another form of the hunt start.
         var packet = new byte[length];
         ClientFrame().AsSpan(0, Math.Min(length, PacketLength)).CopyTo(packet);

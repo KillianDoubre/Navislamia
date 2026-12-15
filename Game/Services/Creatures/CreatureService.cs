@@ -101,9 +101,9 @@ public interface ICreatureService
     int FormOf(CreatureCard card);
 
     /// <summary>
-    /// <c>StructSummon::AddExp</c> then <c>onExpChange</c> for a gain the caller already capped.
-    /// <paramref name="force"/> skips the <c>level² × 200</c> limit of a hunting gain: the farm's gain is only
-    /// capped by the summon's own curve (docs/packet-specs/6004-retrieve-creature.md §5.5 point 6).
+    /// <c>StructSummon::AddExp</c> then <c>onExpChange</c> for a gain the caller already capped. <paramref
+    /// name="force"/> skips the <c>level² × 200</c> limit of a hunting gain: the farm's gain is only capped by
+    /// the summon's own curve.
     /// </summary>
     void GainExperience(GameClient master, CreatureCard card, long gain, bool force = false);
 
@@ -136,10 +136,10 @@ public readonly record struct SummonTarget(uint Handle, float X, float Y, byte L
     StatBlock Stats, float Size, float Scale, CreatureExpertise Expertise = null);
 
 /// <summary>
-/// Taming, formation and summoning (docs/packet-specs/socle-apprivoisement-invocation.md §15), ported from the
-/// official server source: <c>GameProc.cpp</c> (<c>SetTamer</c>, <c>ClearTamer</c>, <c>ProcTame</c>,
-/// <c>AllocNewSummon</c>), <c>StructPlayer::EquipSummon</c>/<c>DoSummon</c>/<c>DoUnSummon</c>,
-/// <c>StructSkill</c>'s taming checks and <c>BroadcastTamingMessage</c>.
+/// Taming, formation and summoning, ported from the official server source: <c>GameProc.cpp</c>
+/// (<c>SetTamer</c>, <c>ClearTamer</c>, <c>ProcTame</c>, <c>AllocNewSummon</c>),
+/// <c>StructPlayer::EquipSummon</c>/<c>DoSummon</c>/<c>DoUnSummon</c>, <c>StructSkill</c>'s taming checks and
+/// <c>BroadcastTamingMessage</c>.
 /// </summary>
 public sealed partial class CreatureService : ICreatureService, ICreatureEventListener, IDisposable
 {
@@ -400,8 +400,8 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
     }
 
     /// <summary>
-    /// <c>StructPlayer::onAdd</c>/<c>onRemove</c> for the creature cards, after each announced inventory change: one read
-    /// of the bag at a time per session, rerun when a change arrives during it (docs/packet-specs/socle-duree-invocations.md).
+    /// <c>StructPlayer::onAdd</c>/<c>onRemove</c> for the creature cards, after each announced inventory change: one read of
+    /// the bag at a time per session, rerun when a change arrives during it.
     /// </summary>
     public async Task RefreshCardsAsync(GameClient client)
     {
@@ -1565,7 +1565,7 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
     {
         // StructItem::FindItem is global: the card may be another player's, shown in a trade window, a booth or an
         // auction. The cards of the players online are held in memory and read first; any other card (an auction, an
-        // offline owner) is read from the database (451-skill-level-list.md).
+        // offline owner) is read from the database.
         if (TryFindOnlineCard(client, itemHandle, out var skills))
         {
             client.Connection.Send(GameSmallPackets.SkillLevels(skills));
@@ -2384,7 +2384,7 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
         }
 
         // StructPlayer::Summon: with a main summon out, the new one is the second summon, which stays only
-        // m_nDoubleSummonTime (docs/packet-specs/socle-duree-invocations.md). NGemity sent the main one back instead.
+        // m_nDoubleSummonTime. NGemity sent the main one back instead.
         var mainOut = info.MainSummonCardId != 0 && info.MainSummonCardId != card.ItemId
                       && IsCardInWorld(info, info.MainSummonCardId);
         if (!EnterWorld(client, card, SummonWorldService.SummonNoiseRange))

@@ -11,7 +11,6 @@ namespace Tests.Game;
 /// for the server's own 303, so without a receive arm this frame reached the "Unknown Packet Type" throw —
 /// which is what the first in-game try of the formation window logged. The arm re-sends the stored
 /// formation: NGemity's answer when no card carries ITEM_FLAG_SUMMON, which none can here.
-/// See docs/packet-specs/324-get-summon-setup-info.md §14.
 /// </summary>
 [TestFixture]
 public class EquipSummonPacketsTests

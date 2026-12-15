@@ -6,8 +6,7 @@ using Navislamia.Game.Network.Packets.Game;
 namespace Tests.Game;
 
 /// <summary>
-/// The two frames of a monster's death, laid out field by field
-/// (docs/packet-specs/socle-recompenses-monstres.md §3.2, §3.5).
+/// The two frames of a monster's death, laid out field by field.
 /// </summary>
 [TestFixture]
 public class RewardPacketsTests

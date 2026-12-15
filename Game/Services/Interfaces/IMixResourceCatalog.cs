@@ -5,7 +5,6 @@ namespace Navislamia.Game.Services;
 
 /// <summary>
 /// The recipes of the crafting engine, loaded once at startup.
-/// See docs/packet-specs/socle-artisanat-ressources.md §5.1 and §8 (L1a).
 /// </summary>
 public interface IMixResourceCatalog
 {

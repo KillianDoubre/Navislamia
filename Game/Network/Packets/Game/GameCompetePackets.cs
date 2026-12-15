@@ -15,7 +15,7 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// client itself: the 4-byte handle of 4504 is read at offset 39 and the second name of 4506 at offset 40.
 ///
 /// Only these two frames are built here: the five remaining ids (4501, 4503, 4504, 4505, 4506) travel server
-/// to client and belong to later lots. See docs/packet-specs/socle-competition-joueurs.md.
+/// to client and belong to later lots.
 /// </summary>
 public static class GameCompetePackets
 {
@@ -49,8 +49,7 @@ public static class GameCompetePackets
     ///
     /// <c>NotInCompetablePlace</c> (64, box 1633) is the one that presupposes nothing about the target: this
     /// socle recognises no competable place and no duel at all, hence no invitation can be accepted. The exact
-    /// code is Killian's arbitration (NON ÉTABLI (h) of the sheet); 66, which has no box for a 4500, is
-    /// deliberately avoided.
+    /// code is Killian's arbitration; 66, which has no box for a 4500, is deliberately avoided.
     /// </summary>
     public const ResultCode RequestRefusalCode = ResultCode.NotInCompetablePlace;
 

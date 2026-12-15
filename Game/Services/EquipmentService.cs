@@ -87,10 +87,10 @@ public class EquipmentService : IEquipmentService
 
     /// <summary>
     /// <c>TM_CS_PUTON_ITEM_SET</c> (281): a whole set of equipment in one request. The frame carries no
-    /// position, so each handle is placed in the slot its own item resource declares (sheet §5.3-4).
-    /// A zero handle means "nothing in this slot" and is left untouched — this request never unequips
-    /// (sheet §7.4) — and a handle that fails does not stop the following ones (sheet §5.3-4).
-    /// The answer is a single result, because the client has one handler for id 281 (sheet §5.2-1).
+    /// position, so each handle is placed in the slot its own item resource declares. A zero handle
+    /// means "nothing in this slot" and is left untouched — this request never unequips — and a handle
+    /// that fails does not stop the following ones. The answer is a single result, because the client
+    /// has one handler for id 281.
     /// </summary>
     public async Task EquipSetAsync(GameClient client, uint[] handles)
     {
@@ -140,7 +140,7 @@ public class EquipmentService : IEquipmentService
         {
             // Nothing was equipped: report the first refusal. A frame that carried no handle at all has
             // no refusal to report and is answered like a frame that cannot be acted on, the same
-            // InvalidArgument the truncated frame receives (sheet §5.3-3 and §7.5).
+            // InvalidArgument the truncated frame receives.
             client.SendResult(EquipSetRequestId,
                 firstError == (ushort)ResultCode.Success ? (ushort)ResultCode.InvalidArgument : firstError, 0);
             return;
@@ -214,8 +214,8 @@ public class EquipmentService : IEquipmentService
     /// the character does not own is <c>AccessDenied</c>, the code 200 answers for an unknown handle. A
     /// resource the catalog does not know, or one whose wear type is not a slot <c>TM_SC_WEAR_INFO</c>
     /// can report, is <c>InvalidArgument</c>: the index of the handle in the request is never used as a
-    /// fallback, since the sheet leaves that reading open (§7.3). The port requirements come back with
-    /// the slot, so the caller judges them without a second read of the item.
+    /// fallback, since that reading is not established. The port requirements come back with the
+    /// slot, so the caller judges them without a second read of the item.
     /// </summary>
     private async Task<(ushort Code, ItemWearType Slot, ItemWearFields? Fields)> ResolveSlotAsync(
         string characterName, uint itemHandle)

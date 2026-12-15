@@ -11,7 +11,7 @@ using NUnit.Framework;
 
 namespace Tests.Game;
 
-/// <summary>The seasonal events of the NPCs (docs/packet-specs/socle-pnj-evenements.md).</summary>
+/// <summary>The seasonal events of the NPCs.</summary>
 [TestFixture]
 public class NpcEventsTests
 {

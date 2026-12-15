@@ -1,6 +1,6 @@
 namespace Navislamia.Configuration.Options;
 
-/// <summary>Database upkeep (section <c>Maintenance</c>, docs/database-maintenance.md).</summary>
+/// <summary>Database upkeep (section <c>Maintenance</c>).</summary>
 public class MaintenanceOptions
 {
     /// <summary>

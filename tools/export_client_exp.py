@@ -4,7 +4,7 @@ db_exp.rdb: the usual 128-byte header and u32 count, then 300 records of 24 byte
 leaves a level (int64), then the JP a job level costs at each job depth, jp_0..jp_3 (int32), indexed by the level.
 Measured against Arcadia's LevelResources (9.4): the experience is the same up to level 172 and differs from 173 on;
 the job-level costs are the same except the master class from JLv 50 to 59, which the 7.3 client prices 0 (the tier
-ends at JLv 50 there, at 60 in 9.4). docs/plan-contenu-73.md, lot 3.
+ends at JLv 50 there, at 60 in 9.4).
 
 Writes DevConsole/level-curve.73.json and DevConsole/job-level-costs.73.json, read at startup.
 

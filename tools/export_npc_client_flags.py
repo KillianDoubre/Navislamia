@@ -4,7 +4,7 @@ The client's db_npcresource.rdb carries a local_flag per NPC (int32 at +36 of ea
 text_id, name_text_id, race, sex, x, y, z and face — the server table's column order). It is a later state than the
 Epic 7 server dump: it switches off the events that were over (Wonderland, Christmas 2011, every 9.4-only event
 row) and the Korean cash shop merchants. The server excludes an NPC that either source excludes
-(NpcSpawnService, docs/packet-specs/socle-pnj-pays-periodes.md).
+(NpcSpawnService).
 
     python tools/export_npc_client_flags.py <directory holding db_npcresource.rdb>
 """

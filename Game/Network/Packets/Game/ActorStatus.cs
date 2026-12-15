@@ -17,13 +17,12 @@ namespace Navislamia.Game.Network.Packets.Game;
 public static class ActorStatus
 {
     /// <summary>
-    /// A player's mask. <paramref name="pkModeOn"/> is <c>TCS_FlagPkOn</c>
-    /// (<see cref="CreatureStatus.PlayerPkOn"/>); <paramref name="sitting"/>, <paramref name="battleMode"/>
-    /// and <paramref name="walking"/> are the three states the GM commands <c>/sitdown</c>, <c>/battle</c>
-    /// and <c>/walk</c> toggle (docs/gm-commands.en.md). <paramref name="boothType"/> is the open booth's
-    /// type — 1 sells (<see cref="CreatureStatus.PlayerSellBooth"/>), 2 buys
-    /// (<see cref="CreatureStatus.PlayerBuyBooth"/>), 0 none (docs/packet-specs/705-buy-from-booth.md §4).
-    /// Bloody and demoniac states start at 100 and 1000 immoral points. Every flag is passed on every
+    /// A player's mask. <paramref name="pkModeOn"/> is <c>TCS_FlagPkOn</c> (<see
+    /// cref="CreatureStatus.PlayerPkOn"/>); <paramref name="sitting"/>, <paramref name="battleMode"/> and
+    /// <paramref name="walking"/> are the three states the GM commands <c>/sitdown</c>, <c>/battle</c> and
+    /// <c>/walk</c> toggle. <paramref name="boothType"/> is the open booth's type — 1 sells (<see
+    /// cref="CreatureStatus.PlayerSellBooth"/>), 2 buys (<see cref="CreatureStatus.PlayerBuyBooth"/>), 0
+    /// none. Bloody and demoniac states start at 100 and 1000 immoral points. Every flag is passed on every
     /// send: the mask is a snapshot — prefer <see cref="ForPlayer(ConnectionInfo)"/>, which reads them all.
     /// </summary>
     public static uint ForPlayer(bool pkModeOn, bool sitting = false, bool battleMode = false,
@@ -80,15 +79,15 @@ public static class ActorStatus
 
     /// <summary>
     /// A summon's mask: the official <c>GetStatusCode</c> gives a summon the battle stance only
-    /// (<c>FLAG_BATTLE_MODE</c>, set by <c>/battle</c>); NGemity sends <c>UNIT_FIELD_STATUS</c>, which nothing sets.
-    /// See <c>docs/packet-specs/socle-invocation-monde.md</c> §3.1, offset 26.
+    /// (<c>FLAG_BATTLE_MODE</c>, set by <c>/battle</c>); NGemity sends <c>UNIT_FIELD_STATUS</c>, which nothing
+    /// sets.1, offset 26.
     /// </summary>
     public static uint ForSummon(bool battleMode = false) => battleMode ? CreatureStatus.BattleMode : 0u;
 
     /// <summary>
     /// A familier's (pet's) mask: like <see cref="ForSummon"/>, no pet flag is established for Epic 7.3 —
     /// the <c>creatureInfo.status</c> of <c>TM_SC_ENTER</c> (3, offset 26) is written from this mask and no
-    /// reference sets a bit for a pet (<c>docs/packet-specs/socle-familier-pet.md</c> §5.1).
+    /// reference sets a bit for a pet.
     /// </summary>
     public static uint ForPet() => 0u;
 }

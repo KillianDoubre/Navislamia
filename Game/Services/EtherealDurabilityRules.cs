@@ -5,9 +5,8 @@ using Navislamia.Game.Network.Packets;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// Which clause of the refusal the client itself names (db_string <c>rzlabs_msg_ethereal_durability</c>,
-/// "cannot be sacrificed or has no durability to sacrifice!") an offered object falls under. The two
-/// clauses stand apart in the log; they share one answer code (§5.2 of the fiche).
+/// Which clause of the refusal the client itself names (db_string <c>rzlabs_msg_ethereal_durability</c>)
+/// an offered object falls under. The two clauses stand apart in the log; they share one answer code.
 /// </summary>
 public enum EtherealSacrificeGate
 {
@@ -24,8 +23,7 @@ public enum EtherealSacrificeGate
 /// <summary>
 /// The sacrifice guard of <c>TM_CS_TRANSMIT_ETHEREAL_DURABILITY</c> (263): what the handle of a readable
 /// frame must designate before the frame can be acted upon. It judges the object, never the charge: the
-/// amount, the ceiling, the consumed object and the boost itself are not established
-/// (docs/packet-specs/263-transmit-ethereal-durability.md §7.1, §7.2).
+/// amount, the ceiling, the consumed object and the boost itself are not established.
 /// </summary>
 public static class EtherealDurabilityRules
 {
@@ -70,8 +68,8 @@ public static class EtherealDurabilityRules
     /// The answer code of a refused object, and of an accepted one. <c>NotActable</c> (5) is the code the
     /// repository already answers a refused object with when it is the object itself that cannot play its
     /// part (<c>ItemUseService</c>, <c>EquipmentService</c>, <c>StorageService</c>); the code the 7.3
-    /// client would map to each of the two clauses is not established (§7.6), so no new code is invented
-    /// and an accepted gesture keeps the socle's <c>InvalidArgument</c>.
+    /// client would map to each of the two clauses is not established, so no new code is invented and an
+    /// accepted gesture keeps the socle's <c>InvalidArgument</c>.
     /// </summary>
     public static ResultCode RefusalCode(EtherealSacrificeGate gate)
     {

@@ -14,7 +14,6 @@ namespace Tests.Game;
 /// <c>12 × count</c> bytes of records — handle (uint32) then count (int64) each. The total is
 /// therefore <c>20 + 12 × count</c> (20 bytes for an offer of gold and jp only, 32 for one item),
 /// which is the length the client's own frame builder computes.
-/// See docs/packet-specs/258-donate-item.md.
 /// </summary>
 [TestFixture]
 public class DonateItemPacketsTests

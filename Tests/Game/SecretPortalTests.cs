@@ -10,7 +10,7 @@ using Navislamia.Game.Services.Props;
 
 namespace Tests.Game;
 
-/// <summary>The secret dungeons' key monsters and portals (docs/packet-specs/socle-donjons-instances-secrets.md).</summary>
+/// <summary>The secret dungeons' key monsters and portals.</summary>
 [TestFixture]
 public class SecretPortalTests
 {

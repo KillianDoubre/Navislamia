@@ -4,7 +4,7 @@ The Epic 7.3 catalogue (tools/import_npc_dialogs.py, from the 9.4 Lua) has no pa
 their contact functions end on a conditional guild-dungeon entry, and their priced labels
 ("@90700620\\v#@price@#\\v48000") do not match its menu pattern. This tool reads them from the Epic 7 server
 Lua (Epic 7 Part 4, branches/Live/NPC_TeleportTown.lua, 2012) and links each NPC to its Epic 7 contact
-function (NPCResource.contact_script of the same dump). See docs/packet-specs/socle-point-de-retour.md.
+function (NPCResource.contact_script of the same dump).
 
 Only the menu entries every player sees are written. An entry inside an `if` block (the guild dungeon
 shortcut, scf_teleport_to_owned_dungeon) is left out, and so is the Halloween event entry of the Deva

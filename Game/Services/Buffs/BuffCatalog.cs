@@ -51,8 +51,7 @@ public class BuffCatalog : IBuffCatalog
     /// The three creature spells of Epic 7.3 — summon (4001), unsummon (4002) and taming (4003) — whose
     /// effect types are 601/602/603. The skill id is part of the classification key: effect type 603
     /// alone would also cover 4004, a second taming skill that the 7.3 client's skill table does not
-    /// carry, and our key (the effect type) is wider than the reference's per-skill entry
-    /// (docs/packet-specs/socle-apprivoisement-invocation.md §6 and §5.3).
+    /// carry, and our key (the effect type) is wider than the reference's per-skill entry.
     /// </summary>
     public const int SummonSkill = 4001;
 
@@ -210,7 +209,7 @@ public class BuffCatalog : IBuffCatalog
             SmallNumber(row.CastingType),
             SmallNumber(row.CastingLevel),
             // is_passive marks the cancellable skills in this data: 976 of the 977 with a cast delay carry it,
-            // and StructSkill::Cancel refuses a skill without it (socle-lancer-competences.md §5).
+            // and StructSkill::Cancel refuses a skill without it.
             row.IsPassive,
             row.IsHarmful,
             row.HateMod,
@@ -246,7 +245,7 @@ public class BuffCatalog : IBuffCatalog
         }
 
         // The three creature spells (4001/4002/4003), keyed on the skill id as well as the effect type:
-        // 603 alone would also cover 4004, which the 7.3 client does not carry (fiche §6).
+        // 603 alone would also cover 4004, which the 7.3 client does not carry.
         if (row.SkillId is SummonSkill or UnsummonSkill or TamingSkill)
         {
             if (row.EffectType is not (Summon or Unsummon or Taming))

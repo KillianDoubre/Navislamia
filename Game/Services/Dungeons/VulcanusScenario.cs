@@ -13,8 +13,8 @@ namespace Navislamia.Game.Services.Dungeons;
 
 /// <summary>
 /// The Vulcanus instance scenario of the Epic 7 <c>ETC_dungeon_prop.lua</c> (<c>on_create_vulcanus_instance</c>,
-/// <c>vulcanus_check_respawn_group_clear</c>, <c>vulcanus_clear_reward</c>, <c>enter_other_indun</c>,
-/// <c>warp_indun</c>, <c>warp_floor</c>), as pure rules. docs/packet-specs/socle-donjons-instances-secrets.md §Vulcanus.
+/// <c>vulcanus_check_respawn_group_clear</c>, <c>vulcanus_clear_reward</c>, <c>enter_other_indun</c>, <c>warp_indun</c>,
+/// <c>warp_floor</c>), as pure rules.
 /// </summary>
 public static class VulcanusRules
 {

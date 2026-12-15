@@ -11,7 +11,6 @@ namespace Tests.Game;
 /// uint16 weather_id at offset 11) — the two offsets the 7.3 client reads its fields from. The answer to
 /// TM_CS_GET_WEATHER_INFO (903) is that same 902; the request itself is 11 bytes (7-byte header + uint32
 /// region_id at offset 7).
-/// See docs/packet-specs/902-weather-info.md.
 /// </summary>
 [TestFixture]
 public class WeatherInfoPacketsTests

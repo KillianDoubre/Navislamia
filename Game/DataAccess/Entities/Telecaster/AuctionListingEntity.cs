@@ -3,9 +3,9 @@ using System;
 namespace Navislamia.Game.DataAccess.Entities.Telecaster;
 
 /// <summary>
-/// One running auction (<c>AuctionInfo</c> of the official <c>AuctionManager</c>, socle-encheres-mecanique.md §2).
-/// The item is an <c>Items</c> row that belongs to nobody while it is on sale (no character, no account), which keeps
-/// it out of every bag and storage query. <see cref="Entity.Id"/> is the wire <c>auction_uid</c>.
+/// One running auction (<c>AuctionInfo</c> of the official <c>AuctionManager</c>). The item is an <c>Items</c> row
+/// that belongs to nobody while it is on sale (no character, no account), which keeps it out of every bag and storage
+/// query. <see cref="Entity.Id"/> is the wire <c>auction_uid</c>.
 /// </summary>
 public class AuctionListingEntity : Entity
 {

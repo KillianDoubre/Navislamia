@@ -213,8 +213,8 @@ public class ActionPacketsTests
     }
 
     /// <summary>
-    /// TM_CS_BIND_SKILLCARD (284): the fixed 15 byte frame of rzu TS_CS_BIND_SKILLCARD.h, the 7 byte
-    /// header then item_handle at 7 and target_handle at 11. See docs/packet-specs/284-bind-skillcard.md §3.
+    /// TM_CS_BIND_SKILLCARD (284): the fixed 15 byte frame of rzu TS_CS_BIND_SKILLCARD.h, the 7 byte header
+    /// then item_handle at 7 and target_handle at 11.
     /// </summary>
     [Test]
     public void TryReadBindSkillCard_ReadsTheFifteenByteLayout()

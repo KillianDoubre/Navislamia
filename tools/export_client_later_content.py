@@ -9,8 +9,6 @@ Two proofs, both read from the client itself, never guessed:
    drawn (Cubric, instance 30000, on m006_001).
 
     python tools/export_client_later_content.py <extracted db_*.rdb folder> <client folder holding data.000>
-
-docs/plan-contenu-73.md, lot 2.
 """
 import csv
 import importlib.util

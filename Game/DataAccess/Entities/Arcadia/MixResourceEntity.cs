@@ -6,12 +6,11 @@ namespace Navislamia.Game.DataAccess.Entities.Arcadia;
 /// reference schema <c>ArcadiaSchemaPSQL.sql:471-582</c> and loaded positionally by NGemity
 /// (<c>ObjectMgr.cpp:1108-1146</c>).
 ///
-/// The columns are carried here one by one, in schema order, rather than as per-group arrays:
-/// the reference has no key at all (`id` is unique on the 754 measured rows, so it becomes the
-/// primary key) and the migration is expected to reproduce the 109 columns. <c>mix_type</c> is
-/// read raw, no `MIX_TYPE` enumeration is written here (NGemity compares it to plain ints,
+/// The columns are carried here one by one, in schema order, rather than as per-group arrays: the
+/// reference has no key at all (`id` is unique on the 754 measured rows, so it becomes the primary
+/// key) and the migration is expected to reproduce the 109 columns. <c>mix_type</c> is read raw, no
+/// `MIX_TYPE` enumeration is written here (NGemity compares it to plain ints,
 /// <c>MixManager.cpp:1474-1492</c>).
-/// See docs/packet-specs/socle-artisanat-ressources.md §5.1 and §8 (L1a).
 /// </summary>
 public class MixResourceEntity : Entity
 {

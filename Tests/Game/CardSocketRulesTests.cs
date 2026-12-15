@@ -21,7 +21,7 @@ public class CardSocketRulesTests
         return values;
     }
 
-    // --- The retained reading (fiche §7.1, R2) -----------------------------------------------------
+    // --- The retained reading (R2) -----------------------------------------------------
 
     [Test]
     public void ResolveTarget_ReadsThePositionAsTheWearSlotAndTheHandleAsTheCard()

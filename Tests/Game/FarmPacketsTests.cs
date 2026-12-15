@@ -9,7 +9,7 @@ using Navislamia.Game.Network.Packets.Game;
 namespace Tests.Game;
 
 /// <summary>
-/// The creature farm socle, docs/packet-specs/socle-ferme-creatures.md:
+/// The creature farm socle:
 /// 6000 and 6008 are header-only 7-byte frames, 6004 and 6006 are 7 + 4, 6002 is 19 + 8T + 8C and the one
 /// answer the server emits, 6001, is 8 + 120 x N (8 bytes for an empty farm).
 /// </summary>
@@ -20,7 +20,7 @@ public class FarmPacketsTests
     private const int FarmInfoHeaderSize = 8;
     private const int EntrySize = 120;
 
-    // Entry-relative offsets of TS_FARM_SUMMON_INFO, from the sheet's §3.2 table.
+    // Entry-relative offsets of TS_FARM_SUMMON_INFO, from the 7.3 client.
     private const int IndexInEntry = 0;
     private const int ExpInEntry = 4;
     private const int NameInEntry = 12;
@@ -211,7 +211,7 @@ public class FarmPacketsTests
     [Test]
     public void FarmInfoEntry_OffsetsAreTheAbsoluteOnesOfTheSheet()
     {
-        // The sheet's list, asserted literally: a shift of one byte anywhere in the entry would break the
+        // The offsets, asserted literally: a shift of one byte anywhere in the entry would break the
         // client's own 120-byte memcpy.
         FirstEntry.Should().Be(8);
         (FirstEntry + ExpInEntry).Should().Be(12);

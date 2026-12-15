@@ -14,9 +14,9 @@ namespace Navislamia.Game.Services;
 /// <remarks>
 /// <para>
 /// It is a <b>separate</b> structure on purpose: <see cref="SpatialIndex{T}"/> is built once from an
-/// enumeration and is used by the NPC, field prop and monster services that must not be disturbed
-/// (docs/packet-specs/socle-visibilite-joueurs.md §5.2 point 1). <see cref="WorldVisibility"/> is not
-/// modified either: the window values are read from it, not redefined here.
+/// enumeration and is used by the NPC, field prop and monster services that must not be disturbed.
+/// <see cref="WorldVisibility"/> is not modified either: the window values are read from it, not
+/// redefined here.
 /// </para>
 /// <para>
 /// The <b>layer is part of the cell key</b>: two characters on different layers are never in each
@@ -28,14 +28,13 @@ namespace Navislamia.Game.Services;
 /// <para>
 /// Every operation takes the index's own lock: the receiving thread of one client moves its character
 /// while the receiving thread of another queries the window it is in. The index holds no other lock
-/// and never calls out, so it can never be part of a lock cycle
-/// (docs/packet-specs/socle-visibilite-joueurs.md §5.4 rule 1).
+/// and never calls out, so it can never be part of a lock cycle.
 /// </para>
 /// <para>
 /// That lock is a <b>reader/writer</b> lock: a query walks every presence of up to nine cells (all 500 of a
 /// crowd) and queries vastly outnumber the short writes, so concurrent walkers read the index side by side
-/// instead of queuing on one monitor — the second cost of the 500-client load test
-/// (docs/packet-specs/load-tests/2026-12-15-heavy-100-250-500.md). It is never taken recursively.
+/// instead of queuing on one monitor — the second cost of the 500-client load test. It is never taken
+/// recursively.
 /// </para>
 /// </remarks>
 public sealed class PlayerVisibilityIndex

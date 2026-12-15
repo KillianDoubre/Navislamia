@@ -9,7 +9,7 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// <summary>
 /// <c>TS_BOOTH_OPEN_ITEM_INFO</c>: the handle the client selected in its bag, the stack count and
 /// the price, both kept verbatim — the socle never resolves the handle against the inventory and
-/// never interprets the unit of the price (docs/packet-specs/socle-booths.md §7.3 and §7.8).
+/// never interprets the unit of the price.
 /// <para>
 /// <see cref="Gold"/> is an <c>int64</c> because Epic 7.3 says so, not by assumption: rzu gates the
 /// field as <c>int32</c> before <c>EPIC_4_1_1</c> and <c>int64</c> from <c>EPIC_4_1_1</c> on
@@ -22,8 +22,7 @@ public readonly record struct BoothOpenItem(uint ItemHandle, int Count, long Gol
 /// <summary>
 /// One item of a <c>TM_SC_WATCH_BOOTH</c> (703): the <strong>resolved</strong> 75 byte motif of the
 /// owner's inventory item, followed by the price the owner declared in its <c>700</c> and kept
-/// verbatim — whether that price is a unit or a total is not established
-/// (docs/packet-specs/socle-booths-visibilite.md §5.2 point 3 and §7.7).
+/// verbatim — whether that price is a unit or a total is not established.
 /// </summary>
 public readonly record struct BoothWatchItem(ItemFixedInfo Item, long Gold);
 
@@ -31,16 +30,15 @@ public readonly record struct BoothWatchItem(ItemFixedInfo Item, long Gold);
 /// A parsed and wire-valid <c>TM_CS_START_BOOTH</c>. <see cref="Name"/> holds the raw client bytes up
 /// to the first nul (the 49 byte field, so up to 49 bytes when it carries no nul at all — such a name
 /// is then refused by the rules, which cap it at 40): the client copies them with <c>strncpy</c> and
-/// no conversion, so the socle re-encodes nothing (docs/packet-specs/socle-booths.md §7.9).
+/// no conversion, so the socle re-encodes nothing.
 /// </summary>
 public sealed record StartBoothRequest(byte Type, byte[] Name, BoothOpenItem[] Items);
 
 /// <summary>
 /// One item of a <c>TM_CS_BUY_FROM_BOOTH</c> (705): the fields of the 75 byte motif the server acts on.
-/// The client copies the first 75 bytes of the 83 byte record its 703 carried
-/// (<c>SFrame.exe 0x48E717-0x48E72D</c>), so <see cref="ItemHandle"/> and <see cref="Code"/> are the
-/// owner's, and <see cref="Count"/> is the quantity the buyer asks for
-/// (docs/packet-specs/705-buy-from-booth.md §3).
+/// The client copies the first 75 bytes of the 83 byte record its 703 carried (<c>SFrame.exe
+/// 0x48E717-0x48E72D</c>), so <see cref="ItemHandle"/> and <see cref="Code"/> are the owner's, and <see
+/// cref="Count"/> is the quantity the buyer asks for.
 /// </summary>
 public readonly record struct BoothBuyLine(uint ItemHandle, int Code, long Count);
 
@@ -54,14 +52,13 @@ public readonly record struct SellToBoothRequest(uint Target, uint ItemHandle, i
 public readonly record struct BoothName(uint Handle, byte[] Name);
 
 /// <summary>
-/// The Epic 7.3 layout of the client packets of the player booth family
-/// (docs/packet-specs/socle-booths.md §3, docs/packet-specs/711-check-booth-startable.md §3). All
-/// three sizes are measured in the 7.3 client itself (<c>SFrame.exe</c>, frame builders
-/// <c>VA 0x48CBD0</c> for 700, <c>VA 0x48CC20</c> for 701 and <c>VA 0x48CFD0</c> for 711):
-/// <c>TM_CS_START_BOOTH</c> is <c>59 + 16×N</c> bytes, <c>TM_CS_STOP_BOOTH</c> and
-/// <c>TM_CS_CHECK_BOOTH_STARTABLE</c> are 7 bytes and carry no field at all. Nothing here judges the
-/// values — a frame the client can build is read as it is; the game rules that accept or refuse it
-/// live in <c>BoothRules</c>, and 711 decides nothing at all (no rule is established for it).
+/// The Epic 7.3 layout of the client packets of the player booth family. All three sizes are
+/// measured in the 7.3 client itself (<c>SFrame.exe</c>, frame builders <c>VA 0x48CBD0</c> for 700,
+/// <c>VA 0x48CC20</c> for 701 and <c>VA 0x48CFD0</c> for 711): <c>TM_CS_START_BOOTH</c> is <c>59 +
+/// 16×N</c> bytes, <c>TM_CS_STOP_BOOTH</c> and <c>TM_CS_CHECK_BOOTH_STARTABLE</c> are 7 bytes and
+/// carry no field at all. Nothing here judges the values — a frame the client can build is read as
+/// it is; the game rules that accept or refuse it live in <c>BoothRules</c>, and 711 decides nothing
+/// at all (no rule is established for it).
 /// </summary>
 public static class BoothPackets
 {
@@ -80,7 +77,7 @@ public static class BoothPackets
     public const int BoothNameFieldLength = 49;
 
     /// <summary>
-    /// <c>MAX_BOOTH_ITEM_COUNT</c> of the reference server (<c>CLAUDE.md:1081</c>), applied on
+    /// <c>MAX_BOOTH_ITEM_COUNT</c> of the reference server, applied on
     /// reception: the <c>count</c> field is a <c>uint16</c>, so a hostile client can announce 65535
     /// items and the ceiling is what stops it.
     /// </summary>
@@ -92,8 +89,7 @@ public static class BoothPackets
     /// <summary>
     /// <c>TM_CS_WATCH_BOOTH</c> (702) and <c>TM_CS_STOP_WATCH_BOOTH</c> (704): the 7 byte header plus the
     /// booth handle, 11 bytes in all. The 7.3 client builds both from the same control through one
-    /// emitter, on a flag (<c>0x48CC70</c> / <c>0x48CCC0</c>) — 11 is the only length it produces
-    /// (docs/packet-specs/socle-booths-visibilite.md §3.2 and §3.3).
+    /// emitter, on a flag (<c>0x48CC70</c> / <c>0x48CCC0</c>) — 11 is the only length it produces.
     /// </summary>
     public const int WatchBoothLength = HeaderSize + 4;
 
@@ -112,10 +108,10 @@ public static class BoothPackets
 
     /// <summary>
     /// One <c>TS_BOOTH_ITEM_INFO</c> of 703: the shared 75 byte motif plus the declared <c>gold</c> as an
-    /// <c>int64</c>. The stride is measured twice in the 7.3 client — the loop step
-    /// <c>imul esi,esi,0x53</c> = 83 of the 703 handler and the flat 83 byte copy it performs
-    /// (docs/packet-specs/socle-booths-visibilite.md §3.4 and §3.5). <c>item_type</c> (9.8.1) is absent,
-    /// and the motif already carries <c>appearance_code</c> despite its own rzu gating (§4.21).
+    /// <c>int64</c>. The stride is measured twice in the 7.3 client — the loop step <c>imul
+    /// esi,esi,0x53</c> = 83 of the 703 handler and the flat 83 byte copy it performs. <c>item_type</c>
+    /// (9.8.1) is absent, and the motif already carries <c>appearance_code</c> despite its own rzu
+    /// gating.
     /// </summary>
     public const int WatchBoothItemSize = ItemFixedInfoWriter.Size + 8;
 
@@ -137,8 +133,7 @@ public static class BoothPackets
     public const int ItemsOffset = StartBoothMinLength;
 
     /// <summary>
-    /// Reads <c>TM_CS_START_BOOTH</c> (700). Only the frame is judged here, in the order of
-    /// docs/packet-specs/socle-booths.md §5.3 point 2: a frame shorter than 59 bytes, a declared count
+    /// Reads <c>TM_CS_START_BOOTH</c> (700). Only the frame is judged here, in this order: a frame shorter than 59 bytes, a declared count
     /// above the server ceiling and a declared count the frame does not actually carry are all refused
     /// before any field is read. <paramref name="result"/> carries the code the handler must answer
     /// with — <see cref="ResultCode.LimitMax"/> for the ceiling, <see cref="ResultCode.InvalidArgument"/>
@@ -194,9 +189,8 @@ public static class BoothPackets
     /// <summary>
     /// Reads <c>TM_CS_WATCH_BOOTH</c> (702): 11 bytes, the handle of the booth to observe at +7. The
     /// 7.3 client never builds another length for this id, so a shorter frame cannot come from it and
-    /// the caller refuses it with <see cref="ResultCode.InvalidArgument"/>
-    /// (docs/packet-specs/socle-booths-visibilite.md §3.2, §5.2 point 2). Nothing else is judged here:
-    /// whether the handle names a servable booth is a game rule.
+    /// the caller refuses it with <see cref="ResultCode.InvalidArgument"/>. Nothing else is judged
+    /// here: whether the handle names a servable booth is a game rule.
     /// </summary>
     public static bool TryReadWatchBooth(ReadOnlySpan<byte> packet, out uint target)
     {
@@ -206,7 +200,7 @@ public static class BoothPackets
     /// <summary>
     /// Reads <c>TM_CS_STOP_WATCH_BOOTH</c> (704): the same 11 byte frame as 702, id apart, and its
     /// <c>target</c> is read for the log only — closing an observation is keyed on the connection, not
-    /// on the handle (docs/packet-specs/socle-booths-visibilite.md §3.3, §5.2 point 5).
+    /// on the handle.
     /// </summary>
     public static bool TryReadStopWatchBooth(ReadOnlySpan<byte> packet, out uint target)
     {
@@ -226,13 +220,12 @@ public static class BoothPackets
     }
 
     /// <summary>
-    /// Builds <c>TM_SC_WATCH_BOOTH</c> (703) — the only frame of the family a 7.3 client can display
-    /// (docs/packet-specs/socle-booths-visibilite.md §2.4). The declared length is exactly
-    /// <c>14 + 83 × count</c>: the client copies <c>count</c> records of 83 bytes from +14 without
-    /// checking either, so a false size or count would misalign the whole window (§3.6).
-    /// <paramref name="items"/> is cut at <see cref="MaxBoothItemCount"/>, so the count on the wire is
-    /// always the number of records actually written. Every 75 byte motif goes through
-    /// <see cref="ItemFixedInfoWriter"/>, the shared serializer of the inventory and auction families.
+    /// Builds <c>TM_SC_WATCH_BOOTH</c> (703) — the only frame of the family a 7.3 client can display.
+    /// The declared length is exactly <c>14 + 83 × count</c>: the client copies <c>count</c> records
+    /// of 83 bytes from +14 without checking either, so a false size or count would misalign the whole
+    /// window. <paramref name="items"/> is cut at <see cref="MaxBoothItemCount"/>, so the count on the
+    /// wire is always the number of records actually written. Every 75 byte motif goes through <see
+    /// cref="ItemFixedInfoWriter"/>, the shared serializer of the inventory and auction families.
     /// </summary>
     public static byte[] BuildWatchBooth(uint target, byte type, IReadOnlyList<BoothWatchItem> items = null)
     {
@@ -260,8 +253,8 @@ public static class BoothPackets
     /// <summary>
     /// <c>TM_CS_BUY_FROM_BOOTH</c> (705): header (7) + <c>target</c> (4) + <c>count</c> <c>int16</c> (2),
     /// then <c>count</c> items of <b>75</b> bytes. The client's frame builder sizes it
-    /// <c>13 + 0x4B × count</c> (<c>SFrame.exe 0x48E665-0x48E668</c>); the booth sheet had
-    /// <c>13 + 85 × N</c> from rzu's <c>TS_ITEM_FIXED_INFO</c>, and the client is the authority.
+    /// <c>13 + 0x4B × count</c> (<c>SFrame.exe 0x48E665-0x48E668</c>); rzu's <c>TS_ITEM_FIXED_INFO</c> gives
+    /// <c>13 + 85 × N</c>, and the client is the authority.
     /// </summary>
     public const int BuyFromBoothHeaderLength = HeaderSize + 6;
 
@@ -450,12 +443,12 @@ public static class BoothPackets
 
     /// <summary>
     /// Reads <c>TM_CS_CHECK_BOOTH_STARTABLE</c> (711), the client's "can a booth be started here?"
-    /// frame (docs/packet-specs/711-check-booth-startable.md §3 and §5.2). The frame has no field at
-    /// all, so 711 is the one reader of this family that requires the header <b>and its declared
-    /// length exactly</b>: the 7.3 builder writes the literal <c>7</c> and never recomputes it, so a
-    /// longer frame is an anomaly, not the padded frame the <c>&gt;=</c> readers of this repository
-    /// tolerate. Nothing is decided from the frame — no zone, level, distance or booth-state rule is
-    /// established for this packet, so the caller only logs it.
+    /// frame. The frame has no field at all, so 711 is the one reader of this family that requires
+    /// the header <b>and its declared length exactly</b>: the 7.3 builder writes the literal
+    /// <c>7</c> and never recomputes it, so a longer frame is an anomaly, not the padded frame the
+    /// <c>&gt;=</c> readers of this repository tolerate. Nothing is decided from the frame — no
+    /// zone, level, distance or booth-state rule is established for this packet, so the caller only
+    /// logs it.
     /// </summary>
     public static bool TryReadCheckBoothStartable(ReadOnlySpan<byte> packet)
     {
@@ -477,8 +470,8 @@ public static class BoothPackets
 
     /// <summary>
     /// The client's own rule, recomputed after the body is written: the checksum is the sum of the six
-    /// header bytes, written at +6 (docs/packet-specs/socle-booths-visibilite.md §3.1). The receive loop
-    /// of this repository rejects a frame that fails it, so a 703 must carry a valid one.
+    /// header bytes, written at +6. The receive loop of this repository rejects a frame that fails it,
+    /// so a 703 must carry a valid one.
     /// </summary>
     private static void WriteChecksum(byte[] packet)
     {

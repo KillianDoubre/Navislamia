@@ -13,10 +13,9 @@ using Navislamia.Game.DataAccess.Migrations.Arcadia;
 namespace Tests.DataAccess;
 
 /// <summary>
-/// The mapping of the quest catalogue and its migration
-/// (<c>docs/packet-specs/socle-cycle-quete.md</c> §5.5 lot b2): the two Arcadia tables <c>QuestResource</c>
+/// The mapping of the quest catalogue and its migration: the two Arcadia tables <c>QuestResource</c>
 /// and <c>QuestLinkResource</c> did not exist in any migrated Arcadia database, so the migration is part of
-/// what the sheet delivers. These tests are the offline proof that the mirror, the migration and
+/// this change. These tests are the offline proof that the mirror, the migration and
 /// <c>ArcadiaContextModelSnapshot</c> describe the same two tables — <c>dotnet ef</c> is not available in
 /// this container, so nothing else would catch a hand-written drift.
 /// <para>

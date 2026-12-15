@@ -12,12 +12,11 @@ namespace Navislamia.Game.Services;
 /// <summary>
 /// The streaming service of the player visibility socle: it keeps the index of the presences in step
 /// with the sessions, and it is the only place that emits the three player frames — the <c>ENTER</c>
-/// of a peer, its <c>LEAVE</c>, and the walker's <c>MOVE</c>
-/// (docs/packet-specs/socle-visibilite-joueurs.md §5.3).
+/// of a peer, its <c>LEAVE</c>, and the walker's <c>MOVE</c>.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Three rules make it coherent (docs/packet-specs/socle-visibilite-joueurs.md §5.4):
+/// Three rules make it coherent:
 /// </para>
 /// <list type="number">
 /// <item>
@@ -39,10 +38,9 @@ namespace Navislamia.Game.Services;
 /// </item>
 /// </list>
 /// <para>
-/// What is deliberately <b>not</b> done here: the <c>bIsStopMessage</c> flag of a region update (§7.5),
-/// and any validation of a walk (speed, points),
-/// which the repository already bounds. The handle of an incoming <c>MOVE_REQUEST</c> is checked by
-/// <c>GameClient</c> before this service is reached (§7.7).
+/// What is deliberately <b>not</b> done here: the <c>bIsStopMessage</c> flag of a region update, and
+/// any validation of a walk (speed, points), which the repository already bounds. The handle of an
+/// incoming <c>MOVE_REQUEST</c> is checked by <c>GameClient</c> before this service is reached.
 /// </para>
 /// <para>
 /// The entry of a player in the world is <b>not</b> streamed through <c>WorldObjectStreamer</c>: that
@@ -114,7 +112,7 @@ public sealed class PlayerVisibilityService : IPlayerVisibilityService
     /// reciprocal entry and the walk go out under it, in that order, so a peer that has just come into view gets
     /// the walker's <c>ENTER</c> before its <c>MOVE</c>. The walk used to re-query the index and re-take every
     /// peer's lock after the synchronisation — twice the work per walk, and the first cost of the 500-client load
-    /// test (docs/packet-specs/load-tests/2026-12-15-heavy-100-250-500.md).
+    /// test.
     /// </summary>
     private void SyncCore(GameClient client, byte[] waypoints)
     {
@@ -373,8 +371,7 @@ public sealed class PlayerVisibilityService : IPlayerVisibilityService
     /// <summary>
     /// The <c>TS_SC_ENTER</c> of a player, as the 7.3 client reads it: the fixed physical traits come
     /// from the presence snapshot the session captured at login, everything that changes during the
-    /// session is read live, and the handle is the shared one (<c>character.Id</c>). 118 bytes, see
-    /// docs/packet-specs/socle-visibilite-joueurs.md §3.2 and §3.3.
+    /// session is read live, and the handle is the shared one (<c>character.Id</c>). 118 bytes,
     /// </summary>
     public static byte[] BuildEnterFrame(PlayerPresence presence, ConnectionInfo info)
     {

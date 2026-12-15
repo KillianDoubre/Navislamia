@@ -7,7 +7,7 @@ using Navislamia.Game.Services.Stats;
 
 namespace Tests.Game;
 
-/// <summary>Shield Mastery (10009) and Avoidance Expert (10011), socle-passifs-combat-recharge-bouclier.md §2.</summary>
+/// <summary>Shield Mastery (10009) and Avoidance Expert (10011).</summary>
 [TestFixture]
 public class SkillPassiveShieldTests
 {

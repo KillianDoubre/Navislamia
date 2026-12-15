@@ -23,7 +23,6 @@ namespace Tests.Game;
 /// downstream. The list below is the schema order of `ArcadiaSchemaPSQL.sql:473-581`, generated from
 /// that file and not typed by hand; the first test replays it against the migration, the others against
 /// the reading the matcher will use.
-/// See docs/packet-specs/socle-artisanat-ressources.md §5.1 and §8 (L1a).
 /// </summary>
 [TestFixture]
 public class MixResourceModelTests

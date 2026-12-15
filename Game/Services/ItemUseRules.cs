@@ -25,7 +25,7 @@ public static class ItemUseRules
     /// <c>onUseItem</c>'s HuntaHolic gate (GameMessage.cpp 2015, after the Secroute, siege and event map gates): inside
     /// HuntaHolic, lobby or dungeon, an item flagged <c>FLAG_CANT_USE_IN_HUNTAHOLIC</c> (bit 22) is refused with
     /// <c>NotActableInHuntaholic</c>; outside it, one flagged <c>FLAG_USABLE_IN_ONLY_HUNTAHOLIC</c> (bit 23) with
-    /// <c>ActableOnlyInHuntaholic</c> — the Bear Road potions, buffs and bombs (docs/packet-specs/socle-huntaholic.md §7).
+    /// <c>ActableOnlyInHuntaholic</c> — the Bear Road potions, buffs and bombs.
     /// </summary>
     public static ResultCode CheckHuntaholic(int useFlags, bool inHuntaholic)
     {

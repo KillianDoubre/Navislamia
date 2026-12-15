@@ -23,7 +23,7 @@ using NUnit.Framework;
 
 namespace Tests.Game;
 
-/// <summary>The double summon (306) and the cards entering and leaving the bag (301/302), socle-duree-invocations.md.</summary>
+/// <summary>The double summon (306) and the cards entering and leaving the bag (301/302).</summary>
 public partial class CreatureTests
 {
     private const int InfiniteSummonState = 314012;

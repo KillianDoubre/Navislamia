@@ -8,9 +8,8 @@ using NUnit.Framework;
 namespace Tests.Game;
 
 /// <summary>
-/// The Epic 7.3 layouts of the booth trade family, each measured in the 7.3 client
-/// (docs/packet-specs/705-buy-from-booth.md §3): 705 = 13 + 75×N, 706 = 19, 707 = 11 + 4×H,
-/// 708 = 11 + 53×N, 709 = 11, 710 = 14 + 83×N.
+/// The Epic 7.3 layouts of the booth trade family, each measured in the 7.3 client: 705 = 13 +
+/// 75×N, 706 = 19, 707 = 11 + 4×H, 708 = 11 + 53×N, 709 = 11, 710 = 14 + 83×N.
 /// </summary>
 [TestFixture]
 public class BoothTradePacketsTests

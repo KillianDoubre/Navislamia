@@ -9,7 +9,7 @@ namespace Navislamia.Game.Services;
 /// The sacrifice facts of the item resources, read once from the <c>ItemResource</c> table
 /// (<c>wear_type</c> and <c>ethereal_durability</c>) and indexed by resource id. The rows are kept as
 /// they are read: which wear types and which durability floor the 7.3 client accepts is not established
-/// here (docs/packet-specs/263-transmit-ethereal-durability.md §7).
+/// here.
 /// </summary>
 public class EtherealSacrificeCatalog : IEtherealSacrificeCatalog
 {

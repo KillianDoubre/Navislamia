@@ -45,7 +45,7 @@ public class ItemWearTests
     public void Catalog_ExposesTheLevelRequirementsOfTheSameResource()
     {
         // The equip path reads rank, use_min_level and use_max_level from the row it already has to
-        // read for the slot: no second query per equip (sheet §5.6-2).
+        // read for the slot: no second query per equip.
         var catalog = Catalog(Wear(100201, ItemWearType.Armor, rank: 7, useMinLevel: 160, useMaxLevel: 300),
             Wear(100101, ItemWearType.Weapon));
 

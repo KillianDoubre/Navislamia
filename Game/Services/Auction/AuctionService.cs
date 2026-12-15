@@ -14,7 +14,7 @@ using Serilog;
 
 namespace Navislamia.Game.Services.Auction;
 
-/// <summary>The auction house (docs/packet-specs/socle-encheres-mecanique.md).</summary>
+/// <summary>The auction house.</summary>
 public interface IAuctionService
 {
     Task OnNameChangedAsync(uint characterId, string name);

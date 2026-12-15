@@ -14,7 +14,7 @@ param(
 
     # The raid populations (Raidmob_ID, Raid_Raremob_ID) go to raid_respawn, which the official server only registers
     # (GameContent::RegisterRaidMonsterRespawnInfo) and never reads; monster_respawn.lua itself says raid_respawn is
-    # ignored on the fields and in ordinary dungeons. Off by default: they are not placed (docs/plan-contenu-73.md, lot 4).
+    # ignored on the fields and in ordinary dungeons. Off by default: they are not placed.
     [switch]$IncludeRaidRespawn
 )
 

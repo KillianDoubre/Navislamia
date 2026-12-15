@@ -14,8 +14,7 @@ namespace Navislamia.Game.Services;
 /// A <see cref="ConcurrentDictionary{TKey,TValue}"/> for the same reason
 /// <c>NetworkService.AuthorizedGameClients</c> is one: the receiving thread of one client and the
 /// world ticks of another both reach it. It is filled at world entry and emptied at world exit, so an
-/// entry always describes a character that is really in the world
-/// (docs/packet-specs/socle-visibilite-joueurs.md §5.2 point 2).
+/// entry always describes a character that is really in the world.
 /// </remarks>
 public sealed class PlayerRegistry
 {

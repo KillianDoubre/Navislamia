@@ -3,8 +3,7 @@ using Navislamia.Game.Network.Packets;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// What <c>TM_CS_END_QUEST</c> (605) can be judged on before the character's state is read
-/// (docs/packet-specs/605-end-quest.md §5, decisions of socle-cycle-quete.md §10).
+/// What <c>TM_CS_END_QUEST</c> (605) can be judged on before the character's state is read.
 /// </summary>
 public static class QuestEndRules
 {
@@ -16,8 +15,8 @@ public static class QuestEndRules
 
     /// <summary>
     /// A negative code is <see cref="ResultCode.NotActable"/>, as for 603 (<see cref="QuestDropRules"/>):
-    /// no quest carries one. A slot outside <c>-1..5</c> is <see cref="ResultCode.InvalidArgument"/>
-    /// (socle-cycle-quete.md §10 point 3); whether a slot in range is filled needs the catalogue (lot b4).
+    /// no quest carries one. A slot outside <c>-1..5</c> is <see cref="ResultCode.InvalidArgument"/>;
+    /// whether a slot in range is filled needs the catalogue (lot b4).
     /// </summary>
     public static ResultCode CheckRequest(int code, sbyte optionalReward)
     {

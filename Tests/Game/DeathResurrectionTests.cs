@@ -26,9 +26,8 @@ using Navislamia.Game.Services.Stats;
 namespace Tests.Game;
 
 /// <summary>
-/// A player's death and the ways back (docs/packet-specs/socle-mort-joueur.md): the retained experience and the
-/// share each resurrection gives back, the official potions, the resurrection of another player, and the items a
-/// PK server drops.
+/// A player's death and the ways back: the retained experience and the share each resurrection gives back, the
+/// official potions, the resurrection of another player, and the items a PK server drops.
 /// </summary>
 [TestFixture]
 public partial class DeathResurrectionTests

@@ -24,8 +24,8 @@ public sealed record PartySnapshot(int Id, string Name, long LeaderId, PartyShar
     IReadOnlyList<long> Members, long? LeadPartyId = null);
 
 /// <summary>
-/// The parties across restarts (docs/packet-specs/socle-groupe.md, *Persistance*): the <c>Parties</c> table and
-/// <c>Characters.PartyId</c>, like the official <c>Party</c> table and <c>Character.party_id</c>.
+/// The parties across restarts: the <c>Parties</c> table and <c>Characters.PartyId</c>, like the official
+/// <c>Party</c> table and <c>Character.party_id</c>.
 /// </summary>
 public interface IPartyStore
 {

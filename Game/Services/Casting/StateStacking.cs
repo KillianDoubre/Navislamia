@@ -41,9 +41,8 @@ public readonly record struct StackDecision(bool Refused, int RefreshIndex, int 
 }
 
 /// <summary>
-/// The stacking rule of <c>StructCreature::AddState</c> (2012-11 <c>0x140093480</c>,
-/// docs/packet-specs/socle-lancer-competences.md §4). For every state already on the unit that is the same
-/// state or shares one of the new state's duplicate groups:
+/// The stacking rule of <c>StructCreature::AddState</c> (2012-11 <c>0x140093480</c>). For every state
+/// already on the unit that is the same state or shares one of the new state's duplicate groups:
 /// <list type="bullet">
 /// <item>the same state with <c>reiteration_count</c> ≥ 2 first adds its level to the new one, capped;</item>
 /// <item>an aura in place refuses;</item>

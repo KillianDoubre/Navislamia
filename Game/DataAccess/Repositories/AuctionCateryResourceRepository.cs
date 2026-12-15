@@ -9,7 +9,7 @@ namespace Navislamia.Game.DataAccess.Repositories;
 
 /// <summary>
 /// Loads the auction category tree. The columns are only carried across, never interpreted: their
-/// meaning is not established (docs/packet-specs/socle-encheres.md §8.5).
+/// meaning is not established.
 /// </summary>
 public class AuctionCateryResourceRepository : IAuctionCateryResourceRepository
 {

@@ -8,9 +8,9 @@ using Navislamia.Game.DataAccess.Entities.Arcadia;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// Which NPCs a server shows, ported from the official <c>onNPCData</c> (2012-11 server, <c>0x1401c70a0</c>, the
-/// 2015 source's <c>NPCLoader.cpp:143-180</c>) and <c>NPCRespawnObject</c>/<c>StructNPC</c> (<c>NPCRespawn.cpp:71-86</c>,
-/// <c>NPCAI.cpp:163</c>). docs/packet-specs/socle-pnj-pays-periodes.md.
+/// Which NPCs a server shows, ported from the official <c>onNPCData</c> (2012-11 server, <c>0x1401c70a0</c>, the 2015
+/// source's <c>NPCLoader.cpp:143-180</c>) and <c>NPCRespawnObject</c>/<c>StructNPC</c> (<c>NPCRespawn.cpp:71-86</c>,
+/// <c>NPCAI.cpp:163</c>).
 /// </summary>
 public static class NpcSpawnRules
 {

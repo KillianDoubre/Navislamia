@@ -23,7 +23,6 @@ namespace Tests.Game;
 /// offset 7, worth 0..5 or 0xFF — and owns no answer of its own in this family, so the only verdict the
 /// client can be handed is TS_SC_RESULT (0). The client writes the length in hard at 8, so a short or
 /// padded frame is an anomaly, refused before the ordinal is used.
-/// See docs/packet-specs/215-putoff-card.md.
 /// </summary>
 [TestFixture]
 public class PutoffCardPacketsTests
@@ -201,14 +200,14 @@ public class PutoffCardPacketsTests
     public void OnDataReceived_AnswersNothingForAnOrdinalInsideTheDomain(byte position)
     {
         // Nothing on master can resolve what the six entries hold, nor clear a socket and hand the stone
-        // back atomically (spec §7.a, §5.4): no state is written and no verdict is invented, so the frame
-        // is only logged. This is the same behaviour as before the id was declared, minus the generic log.
+        // back atomically: no state is written and no verdict is invented, so the frame is only logged.
+        // This is the same behaviour as before the id was declared, minus the generic log.
         var connection = new FrameConnection(ClientFrame(position));
         var client = NewGameClient(connection);
 
         client.OnDataReceived(PacketLength);
 
-        connection.Sent.Should().BeEmpty("no answer can be justified before §7.a is arbitrated");
+        connection.Sent.Should().BeEmpty("no answer can be justified while the ordinal is not established");
         connection.BytesAvailable.Should().Be(0);
     }
 
@@ -216,7 +215,7 @@ public class PutoffCardPacketsTests
     public void OnDataReceived_RefusesTheNotInTableMarker()
     {
         // 0xFF is the documented fallback: the target handle is not in the client's six-entry table, so the
-        // ordinal names nothing and the request is refused explicitly (spec §5.3.f).
+        // ordinal names nothing and the request is refused explicitly.
         var connection = new FrameConnection(ClientFrame(0xFF));
         var client = NewGameClient(connection);
 

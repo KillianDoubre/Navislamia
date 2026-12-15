@@ -6,7 +6,7 @@ using Link = Navislamia.Game.Services.QuestMarkRules.Link;
 
 namespace Tests.Game;
 
-/// <summary>GetStatusCode and StructNPC::Has*Quest (docs/packet-specs/socle-marqueurs-quete.md).</summary>
+/// <summary>GetStatusCode and StructNPC::Has*Quest.</summary>
 [TestFixture]
 public class QuestMarkRulesTests
 {

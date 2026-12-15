@@ -115,8 +115,8 @@ public class GameActions : IActions
             await equipment.RevalidateWornItemsAsync(character);
         }
 
-        // on_login: a character without rx/ry gets its race's town as its return point
-        // (docs/packet-specs/socle-point-de-retour.md). It is written at once, like the script's set_flag.
+        // on_login: a character without rx/ry gets its race's town as its return point. It is written at
+        // once, like the script's set_flag.
         var hasReturnPoint = ReturnPointRules.TryRead(character.FlagList, out var returnPoint);
         if (!hasReturnPoint)
         {
@@ -239,8 +239,7 @@ public class GameActions : IActions
 
         // The visibility socle presents this character to its peers from this snapshot, so a peer reads
         // the very traits this client reads about itself: a session carries no CharacterEntity, and
-        // nothing else could build a peer's PLAYER_INFO block
-        // (docs/packet-specs/socle-visibilite-joueurs.md §3.3).
+        // nothing else could build a peer's PLAYER_INFO block.
         info.Appearance = new PlayerAppearance
         {
             Race = (byte)character.Race,
@@ -297,7 +296,7 @@ public class GameActions : IActions
         }
 
         // StructPlayer::Login sends the pet info of every cage: the client registers each pet, and a call only puts it
-        // in the world under the same handle (docs/packet-specs/socle-familier-pet.md §18).
+        // in the world under the same handle.
         if (_networkService.PetSummonService is { } pets)
         {
             await pets.SendPetInfoAsync(client, character.Items);
@@ -344,7 +343,7 @@ public class GameActions : IActions
         client.SendTimeSync();
 
         // DB_Login ends with ChangeLocation: TM_SC_CHANGE_LOCATION (901) and the place's weather (902), resolved from
-        // the client map's location polygons (docs/packet-specs/901-change-location.md).
+        // the client map's location polygons.
         if (_networkService.PlayerLocationService is { } locations)
         {
             locations.Refresh(client);
@@ -357,7 +356,7 @@ public class GameActions : IActions
         // The client clears its quest container on receive, so the list is emitted whole once per world
         // entry, exactly where the reference does it (NGemity Player::SendLoginProperties,
         // Chihiro/src/Entities/Player/Player.cpp:771). Acceptance does not exist in this socle, so the
-        // frame is empty until a quest is granted (fiche §5.6, §8.4).
+        // frame is empty until a quest is granted.
         await _networkService.QuestService.SendQuestListAsync(client);
         client.Connection.Send(GameStatPackets.BuildProperty(handle, "hp", hp));
         client.Connection.Send(GameStatPackets.BuildProperty(handle, "mp", mp));
@@ -403,20 +402,19 @@ public class GameActions : IActions
         _monsterSpawnService.Sync(client);
 
         // The players come last: the new client now knows the world, and every pair exchanges its
-        // ENTER through the visibility socle (docs/packet-specs/socle-visibilite-joueurs.md §5.3,
-        // trigger 1).
+        // ENTER through the visibility socle (trigger 1).
         _networkService.PlayerVisibilityService.EnterWorld(client);
 
-        // Parties live in memory (docs/packet-specs/socle-groupe.md): the member comes back online in the
-        // party they left, and ConnectionInfo.PartyId is set from it, never from Characters.PartyId.
+        // Parties live in memory: the member comes back online in the party they left, and
+        // ConnectionInfo.PartyId is set from it, never from Characters.PartyId.
         _networkService.PartyService?.OnWorldEntry(client);
         if (_networkService.GuildService is { } guilds) await guilds.OnWorldEntryAsync(client);
         // DB_Login reads the lists and SendCharacterInfo sends FLIST, DLIST and the FSTATUS of the players listing this one.
         if (_networkService.FriendService is { } friends) await friends.OnWorldEntryAsync(client);
         if (_networkService.TitleService is { } titles) await titles.RefreshAsync(client);
 
-        // The creatures (docs/packet-specs/socle-apprivoisement-invocation.md §15): the 301 of each formed summon,
-        // the formation 303, and the main summon back beside its master, once the master is in the world.
+        // The creatures: the 301 of each formed summon, the formation 303, and the main summon back beside its
+        // master, once the master is in the world.
         if (_networkService.CreatureService is { } creatures)
         {
             _ = creatures.OnWorldEntryAsync(client);
@@ -588,8 +586,8 @@ public class GameActions : IActions
         }
 
         // on_first_login: each race starts at its own point of the Island of Trainees, and its first return
-        // point is that start ±30 (docs/packet-specs/socle-point-de-retour.md). Layer 0: the island's
-        // user-limited channels (channel 1000) are not modelled.
+        // point is that start ±30. Layer 0: the island's user-limited channels (channel 1000) are not
+        // modelled.
         var start = ReturnPointRules.Start(createMsg.Info.Race);
         var firstReturnPoint = ReturnPointRules.FirstReturnPoint(start, Random.Shared);
 

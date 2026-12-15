@@ -13,8 +13,7 @@ namespace Tests.Game;
 /// The shipped creature-farm ticket-cost table (tools/export_creature_farm_costs.py, from the 7.3 client's own
 /// db_creaturefarm.rdb). The table is not on the wire: it is the line (rate, form, enhance_level) of the card
 /// being deposited, and ValidateFarmTicket requires the offered tickets to equal it exactly, so a key the table
-/// does not carry answers 0 and the deposition is refused
-/// (docs/packet-specs/socle-cout-tickets-ferme.md §4, §5.4).
+/// does not carry answers 0 and the deposition is refused.
 /// <para>
 /// The source file is 420 bytes: a 128-byte header, a uint32 count of 72 at 0x80 and 72 four-byte records from
 /// 0x84 — rate @0, form @1, enhance_level @2, ticket_count @3, the column order of the DDL and of the official

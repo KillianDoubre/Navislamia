@@ -7,8 +7,7 @@ The official Lua knows no date: an event's entry in a permanent NPC's menu (`dlg
 added to the script for the event and taken out after it. The catalogue (DevConsole/npc-dialogs.73.json) kept it for
 good. An entry is an event's when its function is defined in NPC_Event.lua, or when its name says which event it is
 (the 9.4 import brought Valentine_2016_Kale_Give, defined in neither copy). NpcEventMenus hides such an entry unless
-GameRules:Events opens its event, and an NPC whose contact is an event's is not placed while it is closed
-(docs/packet-specs/socle-pnj-evenements.md).
+GameRules:Events opens its event, and an NPC whose contact is an event's is not placed while it is closed.
 
 Writes Game/Services/npc-event-menus.json (embedded): {"Menus": {"function": "Event"}, "Npcs": {"npc id": "Event"}}.
 """

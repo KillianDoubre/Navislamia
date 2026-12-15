@@ -24,7 +24,6 @@ public enum MoveVerdict
 /// The official <c>onMoveRequest</c> / <c>GetValidWayPoint</c> (<c>GameMessage.cpp:261-563</c>): the server judges a
 /// player's walk against where <b>it</b> has the player — its own interpolation of the last accepted walk, at the
 /// speed the server echoed —, which is what catches a teleport and a speed hack, and against the world's obstacles.
-/// docs/packet-specs/socle-anti-triche-deplacement.md.
 /// </summary>
 public static class PlayerMoveRules
 {

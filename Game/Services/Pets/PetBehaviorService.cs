@@ -14,10 +14,10 @@ namespace Navislamia.Game.Services.Pets;
 /// its collect range, and otherwise trails its master. It holds <see cref="NetworkService"/> only for the
 /// client list, like <c>MonsterAiService</c>; nothing injects it, so there is no DI cycle.
 /// <para>
-/// Movement is <c>TS_SC_MOVE</c> with the start tick and speed the server interpolates with
-/// (<see cref="ActivePet.MoveTo"/>, the monsters' math), so the server's notion of where the pet is matches
-/// the animation. A pet farther than the client view from its master is brought back beside it
-/// (<see cref="IPetSummonService.Recall"/>) rather than walked there. See socle-familier-pet.md §17.
+/// Movement is <c>TS_SC_MOVE</c> with the start tick and speed the server interpolates with (<see
+/// cref="ActivePet.MoveTo"/>, the monsters' math), so the server's notion of where the pet is matches the
+/// animation. A pet farther than the client view from its master is brought back beside it (<see
+/// cref="IPetSummonService.Recall"/>) rather than walked there.
 /// </para>
 /// </summary>
 public class PetBehaviorService

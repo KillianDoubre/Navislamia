@@ -14,7 +14,6 @@ namespace Tests.Game;
 /// offset 7 for both, the target's name as a fixed 31-byte C string at offset 8 for 4500, and
 /// <c>answer_type</c> at offset 8 for 4502. The 31-byte width is proven twice by the client itself: the handle
 /// of 4504 is read at offset 39 and the second name of 4506 at offset 40.
-/// See docs/packet-specs/socle-competition-joueurs.md.
 /// </summary>
 [TestFixture]
 public class CompetePacketsTests

@@ -10,7 +10,7 @@ namespace Tests.Game;
 /// <summary>
 /// The decisions of the storage path that hold without a database: the mode table, the clamp of an
 /// over-large count, the destination slot, the account/character split of an item row and the row a
-/// partial move creates. See docs/packet-specs/211-212-storage.md §5.3 and §6.
+/// partial move creates.
 /// </summary>
 [TestFixture]
 public class StorageRulesTests
@@ -62,8 +62,8 @@ public class StorageRulesTests
     [Test]
     public void MoveCount_ClampsARequestLargerThanTheStack()
     {
-        // NGemity drops such a request without an answer (Player.cpp:2983-2987); the fiche keeps the clamp
-        // so the item frames report the quantity really moved (§5.3).
+        // NGemity drops such a request without an answer (Player.cpp:2983-2987); the clamp is kept
+        // so the item frames report the quantity really moved.
         StorageRules.MoveCount(500, 100).Should().Be(100);
     }
 
@@ -105,7 +105,7 @@ public class StorageRulesTests
         // maxStorageItemCount from EPIC_7_4 on (TS_SC_OPEN_STORAGE.h:8) and the 10000 it defaults to is that
         // 7.4 value; NGemity's Inventory has neither a capacity nor a maximum count
         // (Chihiro/src/Entities/Item/Inventory.h). The destination list therefore offers the lowest free
-        // index with no ceiling, and a 7.4 default must never become a 7.3 bound (§7.2).
+        // index with no ceiling, and a 7.4 default must never become a 7.3 bound.
         StorageRules.NextFreeIndex(Enumerable.Range(0, 10_001)).Should().Be(10_001);
     }
 

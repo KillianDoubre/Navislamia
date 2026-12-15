@@ -1246,8 +1246,7 @@ public class Worker : BackgroundService
     /// Mirrors <see cref="TransferEnhanceResource"/> for the 109-column <c>MixResource</c> table. Two
     /// differences: there is no <c>fail_result</c>-style guard (the reference has no such column here) and
     /// a row whose <c>sub_material_count</c> disagrees with the groups it fills is reported — NGemity
-    /// never sees it, since it ignores any rule whose count differs from the request
-    /// (docs/packet-specs/socle-artisanat-ressources.md §5.1).
+    /// never sees it, since it ignores any rule whose count differs from the request.
     /// </summary>
     private async Task TransferMixResource(CancellationToken token)
     {

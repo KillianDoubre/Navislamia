@@ -1,6 +1,6 @@
 """Remove from Postgres Arcadia the resource rows the Epic 7.3 client does not know.
 
-docs/packet-specs/filtre-ressources-73.md. The 7.3 set of a table is the client's own table when it has one
+The 7.3 set of a table is the client's own table when it has one
 (db_item, db_skill, db_monster, db_npcresource, db_creature, db_quest: tools/client73_ids.py), and the Epic 7 dump
 (data/epic7) for the tables the client has none for (StateResource, StatResource). A row outside that set is
 removed unless something still points at it:

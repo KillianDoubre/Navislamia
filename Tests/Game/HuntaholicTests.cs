@@ -23,7 +23,7 @@ using Navislamia.Game.Services.Props;
 
 namespace Tests.Game;
 
-/// <summary>HuntaHolic (Bear Road): rules, frames and the room/hunt flow (docs/packet-specs/socle-huntaholic.md).</summary>
+/// <summary>HuntaHolic (Bear Road): rules, frames and the room/hunt flow.</summary>
 [TestFixture]
 public class HuntaholicTests
 {

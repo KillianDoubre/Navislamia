@@ -6,7 +6,6 @@ namespace Navislamia.Game.Services;
 /// The four item-resource columns the crafting conditions compare, for every item resource. Loading the
 /// whole table once is what NGemity does with its item templates (<c>ObjectMgr.cpp:1108-1146</c>), and the
 /// conditions are read per material on the resolution path, so the lookup has to be in memory.
-/// See docs/packet-specs/socle-artisanat-ressources.md §6.1 (L1b).
 /// </summary>
 public interface IItemMatchCatalog
 {

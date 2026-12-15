@@ -5,11 +5,10 @@ namespace Navislamia.Game.Maps.Collision;
 
 /// <summary>
 /// Shortest walk around the blocking polygons: A* over a visibility graph whose nodes are the start, the
-/// goal and the vertices of the nearby obstacles pushed slightly outward (docs/packet-specs/
-/// socle-deplacement-monstres.md). The official server finds its paths over the same polygons
-/// (<c>GameContent::GetCollisionPolygons</c> then <c>X2D::PathFinder</c> in <c>AI_processAttack</c>); its
-/// algorithm is not ported, only the result is the same in kind: a list of waypoints that never enters an
-/// obstacle.
+/// goal and the vertices of the nearby obstacles pushed slightly outward. The official server finds its
+/// paths over the same polygons (<c>GameContent::GetCollisionPolygons</c> then <c>X2D::PathFinder</c> in
+/// <c>AI_processAttack</c>); its algorithm is not ported, only the result is the same in kind: a list of
+/// waypoints that never enters an obstacle.
 /// </summary>
 /// <remarks>
 /// An obstacle that contains the start or the goal is ignored: spawn areas overlap obstacles, and a unit

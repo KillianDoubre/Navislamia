@@ -1,5 +1,5 @@
 <Project>
-  <!-- Central package versions: one version per package for the whole repository (docs/plan-migration-net10.md). -->
+  <!-- Central package versions: one version per package for the whole repository. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>

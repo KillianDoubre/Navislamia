@@ -34,7 +34,7 @@ public class ConnectionInfo
 
     /// <summary>
     /// What the shield slot holds when it is not a shield: a second weapon (dual wield) or the arrows of an archer,
-    /// with its handle and count (docs/packet-specs/socle-mecaniques-combat.md). Seeded with the stats.
+    /// with its handle and count. Seeded with the stats.
     /// </summary>
     public Navislamia.Game.Services.Combat.LeftHandItem LeftHand { get; set; }
 
@@ -150,7 +150,7 @@ public class ConnectionInfo
     /// <summary>
     /// HuntaHolic points (<c>Characters.HuntaholicPoint</c>), seeded at world entry and saved with the
     /// progress. A market purchase and a hunt reward change it from two threads, so it moves under
-    /// <see cref="GoldLock"/> like the gold it is paid next to (socle-huntaholic.md).
+    /// <see cref="GoldLock"/> like the gold it is paid next to.
     /// </summary>
     public int HuntaholicPoint
     {
@@ -241,8 +241,8 @@ public class ConnectionInfo
     public long[] SummonSlots { get; set; } = Array.Empty<long>();
 
     /// <summary>
-    /// The creature cards of the bag, by item id, with their summons (docs/packet-specs/socle-apprivoisement-invocation.md
-    /// §15), loaded at world entry and kept in step by taming and formation. Guarded by <see cref="SummonLock"/>.
+    /// The creature cards of the bag, by item id, with their summons, loaded at world entry and kept in step by taming and
+    /// formation. Guarded by <see cref="SummonLock"/>.
     /// </summary>
     public Dictionary<long, Navislamia.Game.Services.Creatures.CreatureCard> CreatureCards { get; } = new();
 
@@ -250,8 +250,8 @@ public class ConnectionInfo
     public long MainSummonCardId { get; set; }
 
     /// <summary>
-    /// The card item id of the second summon out (<c>m_pSubSummon</c>, the double summon), 0 for none. It goes back
-    /// at <see cref="NextUnsummonTick"/> unless an infinite-summon state holds it (docs/packet-specs/socle-duree-invocations.md).
+    /// The card item id of the second summon out (<c>m_pSubSummon</c>, the double summon), 0 for none. It goes back at <see
+    /// cref="NextUnsummonTick"/> unless an infinite-summon state holds it.
     /// </summary>
     public long SubSummonCardId { get; set; }
 
@@ -340,9 +340,8 @@ public class ConnectionInfo
 
     /// <summary>
     /// The <c>TS_SC_MOVE</c> speed of a character with no stats known: the default move speed of 120 on the
-    /// wire. The official <c>onMoveRequest</c> echoes <c>GetRealMoveSpeed()</c>, the move speed divided by 7
-    /// (docs/packet-specs/socle-vitesse-echo.md); this used to be 100, which the peers saw as a run six times
-    /// too fast.
+    /// wire. The official <c>onMoveRequest</c> echoes <c>GetRealMoveSpeed()</c>, the move speed divided by 7;
+    /// this used to be 100, which the peers saw as a run six times too fast.
     /// </summary>
     public const byte EchoedMoveSpeed = 17;
 
@@ -353,7 +352,7 @@ public class ConnectionInfo
 
     /// <summary>
     /// The experience the last death took (<c>StructPlayer</c> <c>+0x1d0</c>): a resurrection gives a share of it
-    /// back, a respawn in town forfeits it (docs/packet-specs/socle-mort-joueur.md).
+    /// back, a respawn in town forfeits it.
     /// </summary>
     public long DeathExpLoss { get; set; }
 
@@ -471,9 +470,9 @@ public class ConnectionInfo
     }
 
     /// <summary>
-    /// <c>Characters.Permission</c>, read on world entry. A value of
-    /// <see cref="Navislamia.Game.Services.GmCommands.GmCommandRules.GmPermission"/> or more unlocks the
-    /// privileged GM commands — NGemity's own threshold (docs/gm-commands.en.md).
+    /// <c>Characters.Permission</c>, read on world entry. A value of <see
+    /// cref="Navislamia.Game.Services.GmCommands.GmCommandRules.GmPermission"/> or more unlocks the
+    /// privileged GM commands — NGemity's own threshold.
     /// </summary>
     public int CharacterPermission { get; set; }
     public bool AutoUsed { get; set; }
@@ -557,9 +556,8 @@ public class ConnectionInfo
     /// The players this client was told about: the object id of the pair to the handle it is presented
     /// with. For a player the id <b>is</b> the handle — <c>character.Id</c> — and unlike NPCs,
     /// monsters and props it is the same for every observer, because <c>TS_SC_MOVE</c> and
-    /// <c>TS_SC_LEAVE</c> carry a single handle (docs/packet-specs/socle-visibilite-joueurs.md §9.2).
-    /// Guarded by <see cref="PlayerVisibilityLock"/>; the visibility socle keeps both sides of a pair
-    /// in step.
+    /// <c>TS_SC_LEAVE</c> carry a single handle. Guarded by <see cref="PlayerVisibilityLock"/>; the
+    /// visibility socle keeps both sides of a pair in step.
     /// </summary>
     public Dictionary<long, uint> SpawnedPlayers { get; } = new();
 
@@ -622,9 +620,8 @@ public class ConnectionInfo
     /// The market whose window <c>MarketService.Open</c> just opened for <see cref="NpcDialogHandle"/>, or
     /// an empty string. <c>TM_CS_BUY_ITEM</c> (251) carries no market name, and the reference resolves a
     /// purchase through the market its last contact named (<c>GetLastContactStr("market")</c>,
-    /// <c>WorldSession.cpp:733</c>): this is that memory, dropped with the dialog it belongs to
-    /// (<see cref="ClearNpcDialog"/>), which is also what a purchase reads to know a counter is open.
-    /// See docs/packet-specs/251-buy-item.md §5.3.
+    /// <c>WorldSession.cpp:733</c>): this is that memory, dropped with the dialog it belongs to (<see
+    /// cref="ClearNpcDialog"/>), which is also what a purchase reads to know a counter is open.
     /// </summary>
     public string OpenMarketName { get; set; } = string.Empty;
 
@@ -653,8 +650,7 @@ public class ConnectionInfo
 
     /// <summary>
     /// The position the character reappears at after death: the position persisted with the character
-    /// at world entry, captured by <c>GameActions.OnLogin</c>. This is option (a) of the resurrection
-    /// specification's §16.1 — no new column, no migration.
+    /// at world entry, captured by <c>GameActions.OnLogin</c>. No new column, no migration.
     /// </summary>
     public float RespawnX { get; set; }
     public float RespawnY { get; set; }
@@ -681,7 +677,7 @@ public class ConnectionInfo
     /// <summary>
     /// The booth this character declared with <c>TM_CS_START_BOOTH</c> (700), or null when none is open.
     /// Nothing is persisted and nothing is broadcast: a booth does not survive a disconnection and is
-    /// visible to no client (docs/packet-specs/socle-booths.md §5.3 point 8 and §7.7).
+    /// visible to no client.
     /// </summary>
     public StartBoothRequest Booth
     {
@@ -743,8 +739,7 @@ public class ConnectionInfo
 
     /// <summary>
     /// Guards <see cref="WatchedBoothHandle"/>: the receiving thread writes it on a 702 or a 704, and
-    /// the same regime as <see cref="BoothLock"/> applies — no reader may race a writer
-    /// (docs/packet-specs/socle-booths-visibilite.md §5.2 point 6).
+    /// the same regime as <see cref="BoothLock"/> applies — no reader may race a writer.
     /// </summary>
     public readonly System.Threading.Lock BoothWatchLock = new();
 
@@ -754,8 +749,7 @@ public class ConnectionInfo
     /// The booth handle this session last asked to watch with <c>TM_CS_WATCH_BOOTH</c> (702), or null
     /// when it watches nothing. It is what <c>TM_CS_STOP_WATCH_BOOTH</c> (704) closes, and it is
     /// forgotten with the character session. Nothing else in the repository reads it: the booth is not
-    /// broadcast and a 703 is built on demand only
-    /// (docs/packet-specs/socle-booths-visibilite.md §5.2 points 6 and 8).
+    /// broadcast and a 703 is built on demand only.
     /// </summary>
     public uint? WatchedBoothHandle
     {

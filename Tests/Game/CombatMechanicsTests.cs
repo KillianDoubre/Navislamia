@@ -22,8 +22,7 @@ using Navislamia.Game.Services.Stats;
 namespace Tests.Game;
 
 /// <summary>
-/// Double attack, dual wield, bow, additional damage, mana shield and reflection
-/// (docs/packet-specs/socle-mecaniques-combat.md).
+/// Double attack, dual wield, bow, additional damage, mana shield and reflection.
 /// </summary>
 [TestFixture]
 public class CombatMechanicsTests
@@ -265,7 +264,7 @@ public class CombatMechanicsTests
         combat.StopAttack(client);
     }
 
-    // ---- the arrow refusal of onAttackRequest (docs/packet-specs/102-cant-attack.md §5.6, case A) ----
+    // ---- the arrow refusal of onAttackRequest (case A) ----
 
     private static StateRule NoStateRule => new(77, Array.Empty<int>(), 0, 0, 0, new decimal[20]);
 
@@ -357,7 +356,7 @@ public class CombatMechanicsTests
         Sessions(combat).Should().Be(1, "step 6 sends the refusal instead of an EndAttack");
     }
 
-    // ---- IsAttackable, the last step of onAttackRequest (102-cant-attack.md §10, case B) ----
+    // ---- IsAttackable, the last step of onAttackRequest (case B) ----
 
     private static decimal[] Values(params decimal[] head)
     {

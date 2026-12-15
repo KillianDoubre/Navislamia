@@ -49,7 +49,7 @@ public class GameCharacterPacketsTests
 
     /// <summary>
     /// TM_SC_SKILLCARD_INFO (286): the 15 byte answer of the skill card cycle, the same two handles at the
-    /// same offsets as TM_SC_USE_ITEM_RESULT. See docs/packet-specs/284-bind-skillcard.md §3.
+    /// same offsets as TM_SC_USE_ITEM_RESULT.
     /// </summary>
     [Test]
     public void BuildSkillCardInfo_LaysOutTheFifteenByteSkillCardState()

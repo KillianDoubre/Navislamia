@@ -7,8 +7,7 @@ namespace Navislamia.Game.Services.Props;
 
 /// <summary>
 /// A field prop created at run time on one layer (<c>StructFieldProp::Create(…, layer)</c>): the HuntaHolic healing
-/// props, posed in each room's dungeon (docs/packet-specs/socle-huntaholic.md §8). Unlike the world's props, it exists
-/// on its layer only and goes away when used.
+/// props, posed in each room's dungeon. Unlike the world's props, it exists on its layer only and goes away when used.
 /// </summary>
 public sealed record DynamicFieldProp(FieldPropInstance Instance, byte Layer, FieldPropTemplate Template,
     Action<DynamicFieldProp> Used, uint ExpiresAt = 0)

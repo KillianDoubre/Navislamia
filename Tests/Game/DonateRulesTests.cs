@@ -8,7 +8,7 @@ namespace Tests.Game;
 /// <summary>
 /// The judgments of <c>TM_CS_DONATE_ITEM</c> (258): the shape of the offer on its own, then what the
 /// character holds. The credit side of the donation is deliberately not judged here — no moral point
-/// and no conversion rate is established for Epic 7.3 (docs/packet-specs/258-donate-item.md §5.4).
+/// and no conversion rate is established for Epic 7.3.
 /// </summary>
 [TestFixture]
 public class DonateRulesTests

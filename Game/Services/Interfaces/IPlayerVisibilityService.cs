@@ -5,7 +5,7 @@ namespace Navislamia.Game.Services.Interfaces;
 
 /// <summary>
 /// Makes the other players visible: who is in whose window, and the frames that keep both sides in
-/// step (docs/packet-specs/socle-visibilite-joueurs.md §5.3).
+/// step.
 /// </summary>
 public interface IPlayerVisibilityService
 {

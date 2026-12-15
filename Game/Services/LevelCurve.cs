@@ -47,7 +47,7 @@ public static class LevelCurve
     /// (<c>0x1400c0de0</c>): <c>GetNeedExp(level) x (0.15 / (level - 1) + 0.0005)</c>, twice that on a PK
     /// server (0.3 and 0.001). <c>GetNeedExp(level)</c> is the threshold to advance from the level, the same
     /// row <see cref="Resolve"/> reads. Level 1 loses nothing: the official division by <c>level - 1</c> has
-    /// no meaning there. docs/packet-specs/socle-perte-experience.md.
+    /// no meaning there.
     /// </summary>
     public static long DeathPenalty(long[] cumulativeExp, int maxLevel, int level, bool pkServer = false)
     {

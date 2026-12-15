@@ -16,9 +16,7 @@ namespace Tests.Game;
 /// <c>TM_SC_QUEST_LIST</c> (600) and <c>TM_SC_QUEST_STATUS</c> (601). Both requests are 11 bytes
 /// (<c>length = 0xb</c>, the signed code at 7); 600 is <c>11 + 61·N</c> bytes (two <c>uint16</c> counts,
 /// then the <c>TS_QUEST_INFO</c> elements, whose step is the client's own <c>0x3d</c>); 601 is a fixed
-/// 40 bytes. Every size and offset comes from the Epic 7.3 client structures recorded in
-/// <c>docs/packet-specs/socle-quetes.md</c> §3.4-3.5 and §4, and, for 604,
-/// <c>docs/packet-specs/604-quest-info.md</c> §3.1.
+/// 40 bytes. Every size and offset comes from the Epic 7.3 client structures.
 /// </summary>
 [TestFixture]
 public class QuestPacketsTests
@@ -55,7 +53,7 @@ public class QuestPacketsTests
         GameActionPackets.TryReadDropQuest(packet, out var request).Should().BeTrue();
 
         // code is an int32_t in both references: a negative value must keep its sign and be refused as
-        // such, never folded into the unsigned 4294967295 (fiche §3.1).
+        // such, never folded into the unsigned 4294967295.
         request.Code.Should().Be(-1);
     }
 
@@ -105,7 +103,7 @@ public class QuestPacketsTests
         GameActionPackets.TryReadQuestInfo(packet, out var request).Should().BeTrue();
 
         // code is an int32_t in rzu and in NGemity, and the client copies the dword as is: 0xFFFFFFFF
-        // must stay -1, never fold into the unsigned 4294967295 (fiche §3.1, §6 écart 4).
+        // must stay -1, never fold into the unsigned 4294967295.
         request.Code.Should().Be(-1);
     }
 
@@ -241,8 +239,8 @@ public class QuestPacketsTests
     public void BuildQuestList_LeavesThePendingTableEmpty()
     {
         // The 8-byte pending entries are never walked by the 7.3 handler and their content is NOT
-        // ESTABLISHED (fiche §6 écart 10, §8.7): the socle writes the count at 9 as 0 and appends
-        // nothing, so the frame stops right after the active table.
+        // ESTABLISHED: the socle writes the count at 9 as 0 and appends nothing, so the frame stops
+        // right after the active table.
         var packet = GameQuestPackets.BuildQuestList(new[] { new QuestListEntry(1, 0, null, null, 0, 0) });
 
         packet.Should().HaveCount(QuestListHeaderSize + QuestInfoSize);
@@ -361,7 +359,7 @@ public class QuestPacketsTests
         QuestDropRules.CheckRequest(int.MaxValue).Should().Be(ResultCode.Success);
 
         // A negative code can never name a stored quest: NGemity's answer for a quest the player does not
-        // carry applies, and no distinct verdict is invented (fiche §8.1).
+        // carry applies, and no distinct verdict is invented.
         QuestDropRules.CheckRequest(-1).Should().Be(ResultCode.NotActable);
         QuestDropRules.CheckRequest(int.MinValue).Should().Be(ResultCode.NotActable);
     }

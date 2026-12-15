@@ -7,15 +7,14 @@ namespace Navislamia.Game.Network.Packets.Game;
 
 /// <summary>
 /// The Epic 7.3 familier (pet) packets the server emits (S→C), i.e. the part of the pet socle whose wire
-/// layout is fixed by its references. Every size, field order and version decision comes from
-/// <c>docs/packet-specs/socle-familier-pet.md</c> — read it before changing anything here.
+/// layout is fixed by its references (rzu, NGemity and the 7.3 client).
 /// </summary>
 /// <remarks>
 /// Nothing in this class decides <em>when</em> a frame leaves the server: the trigger of a pet's entry,
 /// what the pet collects and what its filter allows are gameplay policies that are not settled yet. The
 /// layouts below are pure encoders, so they carry no threshold, no cost and no default of their own. The
 /// three ids are server-to-client only and are dropped with a log line by <c>GameClient</c> when a client
-/// sends one (§6.2).
+/// sends one.
 /// </remarks>
 public static class GamePetPackets
 {
@@ -41,13 +40,13 @@ public static class GamePetPackets
     /// </para>
     /// </summary>
     /// <param name="code">
-    /// The fourth <c>int32</c>, the field both references call <c>code</c>. Its source is not established
-    /// (fiche <c>NON ÉTABLI</c> 2). Do not substitute a guess.
+    /// The fourth <c>int32</c>, the field both references call <c>code</c>. Its source is not
+    /// established. Do not substitute a guess.
     /// </param>
     /// <param name="unknown">
     /// The <b>fifth</b> <c>int32</c>. No source names it — rzu and NGemity never declared it and the client
-    /// copies it without a label (fiche <c>NON ÉTABLI</c> 2) — so it is named <c>unknown</c> on purpose and
-    /// must not receive an invented constant. The caller supplies it.
+    /// copies it without a label — so it is named <c>unknown</c> on purpose and must not receive an
+    /// invented constant. The caller supplies it.
     /// </param>
     public static byte[] BuildAddPetInfo(uint cageHandle, uint petHandle, string name, int code,
         int unknown)
@@ -85,8 +84,7 @@ public static class GamePetPackets
     /// <summary>
     /// <c>TM_SC_SHOW_SET_PET_NAME</c> (353). 4 payload bytes, 11 with the header: <c>handle</c> @0
     /// (<c>TS_SC_SHOW_SET_PET_NAME.h:5-6</c>). The client resolves the handle to a live creature and, only
-    /// then, opens its name box; the 354 that follows carries the same handle back
-    /// (docs/packet-specs/354-set-pet-name.md §2).
+    /// then, opens its name box; the 354 that follows carries the same handle back.
     /// </summary>
     public static byte[] BuildShowSetPetName(uint handle) =>
         BuildHandlePacket(GamePackets.TM_SC_SHOW_SET_PET_NAME, handle);
@@ -112,7 +110,7 @@ public static class GamePetPackets
     /// <summary>
     /// Reads <c>TM_CS_SET_PET_FILTER</c> (355), whose frame the client builds at <c>SFrame.exe</c>
     /// @<c>0x48e1f0</c> from its <c>PET_PICKUP_FILTER</c> option. Only the exact 15-byte form is read; the
-    /// value is returned raw, its meaning being <c>NON ÉTABLI</c> (socle-familier-pet.md §11.4).
+    /// value is returned raw, its meaning being <c>NON ÉTABLI</c>.
     /// </summary>
     public static bool TryReadSetPetFilter(ReadOnlySpan<byte> packet, out uint handle, out uint filter)
     {

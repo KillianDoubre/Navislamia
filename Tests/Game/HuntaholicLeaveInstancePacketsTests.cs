@@ -17,7 +17,6 @@ namespace Tests.Game;
 /// client's own receive dispatcher routes 4005 to its "unhandled message" branch, and no other packet of the
 /// family carries this answer. The client writes the length 7 in hard (0x4c939b), so any other length is an
 /// anomaly rather than another form of the request.
-/// See docs/packet-specs/4005-huntaholic-leave-instance.md §3, §5.2, §5.3.
 /// </summary>
 [TestFixture]
 public class HuntaholicLeaveInstancePacketsTests
@@ -136,7 +135,7 @@ public class HuntaholicLeaveInstancePacketsTests
     public void IsLeaveInstance_TakesNoOutputValue()
     {
         // The reader's contract is that there is nothing to extract: no out parameter, no request type, no
-        // field. A gate that returned a value would mean a field exists on the wire and the sheet is wrong.
+        // field. A gate that returned a value would mean a field exists on the wire and the layout is wrong.
         var method = typeof(GameHuntaholicPackets).GetMethod("IsLeaveInstance",
             BindingFlags.Public | BindingFlags.Static);
 

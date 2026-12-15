@@ -4,9 +4,8 @@ namespace Navislamia.Game.Services;
 
 /// <summary>
 /// The fixed physical traits of a character, the ones a session does not otherwise carry. The
-/// <c>PLAYER_INFO</c> block of <c>TS_SC_ENTER</c> is a snapshot of them
-/// (docs/packet-specs/socle-visibilite-joueurs.md §3.3), and it is the only place an observer can
-/// learn them: the repository keeps no <c>CharacterEntity</c> in the session.
+/// <c>PLAYER_INFO</c> block of <c>TS_SC_ENTER</c> is a snapshot of them, and it is the only place
+/// an observer can learn them: the repository keeps no <c>CharacterEntity</c> in the session.
 /// </summary>
 /// <remarks>
 /// Captured once, at world entry, from the same entity the local <c>TS_SC_ENTER</c> is built from, so
@@ -36,8 +35,7 @@ public sealed class PlayerAppearance
 /// <c>TS_SC_ENTER</c> (<c>Actions/GameActions.cs:181</c>). It is deliberately <b>not</b> a per-client
 /// handle like the ones <c>WorldObjectStreamer</c> allocates for NPCs, monsters and props: a player
 /// has one handle for every observer, because <c>TS_SC_MOVE</c> and <c>TS_SC_LEAVE</c> carry a single
-/// handle and a walk is diffused to several clients at once
-/// (docs/packet-specs/socle-visibilite-joueurs.md §9.2).
+/// handle and a walk is diffused to several clients at once.
 /// </remarks>
 public sealed class PlayerPresence
 {

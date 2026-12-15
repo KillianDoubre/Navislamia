@@ -13,7 +13,7 @@ namespace Tests.Game;
 /// <c>TS_ENTER::TS_ITEM_PICK_UP_ORDER</c> of the PDB). Compared against rzu
 /// (<c>TS_SC_ENTER.h:29-44,145-169</c>, <c>librzu/src/lib/Packet/EncodingRandomized.h:16-32</c>) and the
 /// 7.3 client, whose <c>SGameItem::SetPickUpOrder</c> (0x6CA200) reads <c>hPlayer[0]</c> at 46 and
-/// <c>nPartyID[0]</c> at 58 — see <c>docs/packet-specs/socle-partage-objets-sol.md</c> §2.
+/// <c>nPartyID[0]</c> at 58 —
 /// </summary>
 [TestFixture]
 public class GroundItemEnterItemTests
@@ -91,8 +91,7 @@ public class GroundItemEnterItemTests
     /// <summary>
     /// The 28 bytes of <c>pick_up_order</c>: <c>drop_time</c> at 42, then the three player handles at
     /// 46/50/54 and the three party ids at 58/62/66. This repository fills slot 0 and leaves the nine other
-    /// bytes zero — the three contributing parties of the official server are a separate card
-    /// (<c>socle-partage-objets-sol.md</c> §7.2).
+    /// bytes zero — the three contributing parties of the official server are a separate card.
     /// </summary>
     [Test]
     public void EnterItem_FillsOnlyTheFirstSlotOfThePickUpOrder()

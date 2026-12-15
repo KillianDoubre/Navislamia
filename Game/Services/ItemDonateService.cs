@@ -12,11 +12,10 @@ using Serilog;
 namespace Navislamia.Game.Services;
 
 /// <summary>
-/// Handles <c>TM_CS_DONATE_ITEM</c> (258). The scope is the one the fiche fixes (§5.3): read the
-/// frame, judge the offer, take the gold / jp / item units out of the character, acknowledge.
-/// The gifts become moral points like the official <c>onDonateItem</c> (gold / 10 000, an item's base price /
-/// 10 000 per unit), and <c>TM_CS_DONATE_REWARD</c> (259) spends them on the official reward items
-/// (<see cref="RewardAsync"/>).
+/// Handles <c>TM_CS_DONATE_ITEM</c> (258). The scope: read the frame, judge the
+/// offer, take the gold / jp / item units out of the character, acknowledge. The gifts become moral points
+/// like the official <c>onDonateItem</c> (gold / 10 000, an item's base price / 10 000 per unit), and
+/// <c>TM_CS_DONATE_REWARD</c> (259) spends them on the official reward items (<see cref="RewardAsync"/>).
 /// </summary>
 public class ItemDonateService : IItemDonateService
 {
@@ -115,8 +114,8 @@ public class ItemDonateService : IItemDonateService
     {
         var info = client.ConnectionInfo;
 
-        // No reference fills TM_SC_RESULT.value for this packet (fiche §7.2), so it stays at the
-        // default of SendResult rather than carrying a guessed handle.
+        // No reference fills TM_SC_RESULT.value for this packet, so it stays at the default of
+        // SendResult rather than carrying a guessed handle.
         const int value = 0;
 
         var shape = DonateRules.CheckShape(request);

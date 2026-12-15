@@ -9,14 +9,13 @@ using Navislamia.Game.Services;
 namespace Tests.Game;
 
 /// <summary>
-/// Offset tests for the crafting and item-enchantment family, all Epic 7.3:
-/// <c>TM_CS_MIX</c> (256) is 15 + 6N bytes (handle at 7, count at 11, slot count at 13, then N 6-byte
-/// records), <c>TM_CS_SOULSTONE_CRAFT</c> (260) is 27 (handle at 7, four slot handles from 11),
+/// Offset tests for the crafting and item-enchantment family, all Epic 7.3: <c>TM_CS_MIX</c> (256) is
+/// 15 + 6N bytes (handle at 7, count at 11, slot count at 13, then N 6-byte records),
+/// <c>TM_CS_SOULSTONE_CRAFT</c> (260) is 27 (handle at 7, four slot handles from 11),
 /// <c>TM_CS_REPAIR_SOULSTONE</c> (262) is 31 (six handles from 7),
 /// <c>TM_CS_TRANSMIT_ETHEREAL_DURABILITY</c> (263) is 11 (one handle at 7) and
 /// <c>TM_CS_TRANSMIT_ETHEREAL_DURABILITY_TO_EQUIPMENT</c> (264) is 11 (one float at 7, no
 /// <c>target</c> byte: that field is gated EPIC_8_1).
-/// See docs/packet-specs/socle-artisanat-objets.md §3 and §4.
 /// </summary>
 [TestFixture]
 public class CraftingSoclePacketsTests
@@ -49,10 +48,10 @@ public class CraftingSoclePacketsTests
     [Test]
     public void SoulstoneCraftWindow_IsNotDeclaredOn259()
     {
-        // rzu and NGemity declare TS_SC_SHOW_SOULSTONE_CRAFT_WINDOW on 259, server to client; op_codes.md:86
+        // rzu and NGemity declare TS_SC_SHOW_SOULSTONE_CRAFT_WINDOW on 259, server to client; the community opcode list
         // and NGemity's ClientPackets.h declare TM_CS_DONATE_REWARD on 259, client to server. The two
-        // directions are distinct spaces (docs/packet-specs/260-soulstone-craft.md §7): 259 is declared as the
-        // donation reward the client sends, never as a window the server would open.
+        // directions are distinct spaces: 259 is declared as the donation reward the client sends, never as a
+        // window the server would open.
         Enum.GetName(typeof(GamePackets), (ushort)259).Should().BeOneOf(
             new string[] { null, "TM_CS_DONATE_REWARD" });
     }
@@ -338,7 +337,7 @@ public class CraftingSoclePacketsTests
     [Test]
     public void TryReadTransmitEtherealDurabilityToEquipment_ReadsTheFullRateQuadruplet0000803FAtSeven()
     {
-        // The other emitter of the 7.3 client (spec §2.3) writes 1.0f, i.e. 00 00 80 3F at offset 7.
+        // The other emitter of the 7.3 client writes 1.0f, i.e. 00 00 80 3F at offset 7.
         var packet = EtherealToEquipmentFrame(1f);
 
         GameActionPackets.TryReadTransmitEtherealDurabilityToEquipment(packet, out var request).Should().BeTrue();
@@ -358,7 +357,6 @@ public class CraftingSoclePacketsTests
         // has it. The (0,1] domain the 7.3 client is measured to write is a rule, not a reading constraint,
         // so these out-of-domain values still read back unchanged and the bound is tested where it lives
         // (IsRestorableRate below, and CraftingSocleService).
-        // See docs/packet-specs/264-transmit-ethereal-durability-to-equipment.md §5.5.1-2.
         var packet = new byte[11];
         BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(7, 4), rate);
 

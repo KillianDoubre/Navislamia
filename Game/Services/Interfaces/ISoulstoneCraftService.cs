@@ -5,7 +5,7 @@ namespace Navislamia.Game.Services;
 
 /// <summary>
 /// The engine of <c>TM_CS_SOULSTONE_CRAFT</c> (260): the framing rule of the socle, plus what the frame
-/// does. See docs/packet-specs/260-soulstone-craft.md §5.
+/// does.
 /// </summary>
 public interface ISoulstoneCraftService
 {

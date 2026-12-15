@@ -13,7 +13,7 @@ public static class SkillCardBindRules
     /// <summary>
     /// The socket that carries the bind state of a skill card: it holds the <c>Id</c> of the bearer
     /// after a bind, so a zero there means "not bound". Navislamia keeps no in memory
-    /// <c>m_hBindedTarget</c>, this socket is the single source of truth (spec §6.2).
+    /// <c>m_hBindedTarget</c>, this socket is the single source of truth.
     /// </summary>
     public const int BearerSocketIndex = 0;
 

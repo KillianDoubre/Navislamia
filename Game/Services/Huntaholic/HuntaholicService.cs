@@ -43,9 +43,9 @@ public interface IHuntaholicService
 }
 
 /// <summary>
-/// HuntaHolic (Bear Road), the official <c>HuntaholicManager</c> and its <c>GameMessage</c> handlers
-/// (docs/packet-specs/socle-huntaholic.md): the lobby and its rooms, the hunt on a layer of its own, the score,
-/// the rewards in points, experience and items, the daily entries, and the way in and out (4250/4251, the NPC).
+/// HuntaHolic (Bear Road), the official <c>HuntaholicManager</c> and its <c>GameMessage</c> handlers: the lobby
+/// and its rooms, the hunt on a layer of its own, the score, the rewards in points, experience and items, the
+/// daily entries, and the way in and out (4250/4251, the NPC).
 /// </summary>
 public sealed class HuntaholicService : IHuntaholicService, IHuntaholicEventListener
 {
@@ -426,7 +426,7 @@ public sealed class HuntaholicService : IHuntaholicService, IHuntaholicEventList
 
     /// <summary>
     /// <c>GetPositionOnEnterInstanceGame</c>: leaving HuntaHolic goes to <c>GetLastTownPosition</c>, the return point
-    /// (<c>rx</c>/<c>ry</c>, docs/packet-specs/socle-point-de-retour.md), on layer 0.
+    /// (<c>rx</c>/<c>ry</c>), on layer 0.
     /// </summary>
     private void WarpOut(GameClient client)
     {

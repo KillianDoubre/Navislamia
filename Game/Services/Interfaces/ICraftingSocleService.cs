@@ -6,9 +6,8 @@ namespace Navislamia.Game.Services;
 /// <summary>
 /// The structural socle of the crafting and item-enchantment packet family. It owns the four client
 /// frames of the family that still have no engine (256, 262, 263 and 264) and nothing else: it reads,
-/// bounds, resolves and refuses. <c>TM_CS_SOULSTONE_CRAFT</c> (260) has left it for
-/// <see cref="ISoulstoneCraftService"/>.
-/// See docs/packet-specs/socle-artisanat-objets.md §9.2.
+/// bounds, resolves and refuses. <c>TM_CS_SOULSTONE_CRAFT</c> (260) has left it for <see
+/// cref="ISoulstoneCraftService"/>.
 /// </summary>
 public interface ICraftingSocleService
 {

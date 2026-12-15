@@ -14,7 +14,6 @@ namespace Tests.Game;
 /// TM_SC_HUNTAHOLIC_INSTANCE_LIST (4001), whose content, pagination and huntaholic_id have no source in the
 /// repository, and neither rzu nor NGemity handles 4000 at all. The client writes its length in hard at 11
 /// (SFrame.exe 0x4c920e), so a short or padded frame is refused before <c>page</c> is read.
-/// See docs/packet-specs/4000-huntaholic-instance-list.md §3, §5.3, §5.5, §7.
 /// </summary>
 [TestFixture]
 public class HuntaholicInstanceListPacketsTests
@@ -132,7 +131,7 @@ public class HuntaholicInstanceListPacketsTests
     {
         // rzu declares `int32_t page`; a uint read would report 4294967295 here instead of -1. The client never
         // emits a negative page (opening the lobby pushes 1, refreshing clamps to at least 1), but the field is
-        // signed on the wire and §7c leaves the server rule open, so the reader reports it raw.
+        // signed on the wire and the server rule is open, so the reader reports it raw.
         GameHuntaholicPackets.TryReadHuntaholicInstanceList(ClientFrame(-1), out var page).Should().BeTrue();
 
         page.Should().Be(-1, "the four wire bytes are FF FF FF FF and rzu declares a signed int32_t");
@@ -141,8 +140,8 @@ public class HuntaholicInstanceListPacketsTests
     [Test]
     public void TryReadHuntaholicInstanceList_ReadsTheRawPageWithoutClampingOrDefaulting()
     {
-        // The first page is 1 (the lobby's opening request), and 0 or a large page is reported as received:
-        // no range rule is established for the server (§7c), so the reader invents neither a floor nor a ceiling.
+        // The first page is 1 (the lobby's opening request), and 0 or a large page is reported as received: no
+        // range rule is established for the server, so the reader invents neither a floor nor a ceiling.
         GameHuntaholicPackets.TryReadHuntaholicInstanceList(ClientFrame(1), out var firstPage).Should().BeTrue();
         firstPage.Should().Be(1);
 
