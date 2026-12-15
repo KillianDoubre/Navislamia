@@ -29,7 +29,7 @@ dépôt (`DungeonRewardBonusRate`) n'est pas officiel et n'a pas de ligne.
 ## La Grâce
 
 - **Compétence 50401** (`EF_ADD_STATE_BY_USING_ITEM`, 314), apprise par carte. **Lancement apprise** : niveau demandé
-  dans 1..appris, puis `NOT_ENOUGH_ITEM` (29) si le sac n'a pas `var(niveau)` Grace Slivers (objet 690304) ; les
+  dans 1..appris, puis `NOT_ENOUGH_ITEM` (34) si le sac n'a pas `var(niveau)` Grace Slivers (objet 690304) ; les
   éclats partent quand le sort se déclenche (`StructSkill.cpp:1852-1867`, `3404-3420`). Le sac est lu avant le lancement
   (`SkillCastService.CastPaidAsync`, `IItemCostLedger`) ; une 314 bénéfique se pose sur le lanceur, une nuisible (la
   puce lunaire 6010) sur sa cible. Recharge 18 000 s armée comme pour toute compétence apprise.
