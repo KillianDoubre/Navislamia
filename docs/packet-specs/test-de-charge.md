@@ -163,7 +163,7 @@ dotnet run --project tools/LoadTest -c Release -- combat --etw --report artifact
 # Foule de 100/250/500 avec le profil complet (administrateur).
 dotnet run --project tools/LoadTest -c Release -- heavy --etw --report artifacts/loadtest/heavy.md
 # Relire une capture ETW après coup (sans droits) : fichier, pid du serveur, dossier des PDB, rapport.
-dotnet run --project tools/LoadTest -c Release -- analyze-etw artifacts/loadtest/x-traces/500-clients.etl <pid> DevConsole/bin/Release/net8.0 profil.md
+dotnet run --project tools/LoadTest -c Release -- analyze-etw artifacts/loadtest/x-traces/500-clients.etl <pid> DevConsole/bin/Release/net10.0 profil.md
 ```
 
 **Combat (`combat`, `--hunt N`)** : les terrains sont les zones les plus denses du catalogue du serveur

@@ -30,8 +30,10 @@ dotnet run --project AuthServer -c Release -- --security-no-clear <account>
 AuthServer must be listening before DevConsole. `-Watch` (Debug only) patches method-body edits into the
 running game server; a change Hot Reload cannot apply (signature, new field or enum member, startup code
 such as catalogues and DI) restarts it automatically (`DOTNET_WATCH_RESTART_ON_RUDE_EDIT=1`), and a loop
-already running (combat, AI, rate ticks) keeps its old body until then. The solution uses the .NET 8 x64 toolchain for all
-projects referencing `Game`. PostgreSQL databases are `Arcadia`, `Telecaster` and `auth`.
+already running (combat, AI, rate ticks) keeps its old body until then. The solution targets .NET 10 (SDK 10.0.100+, `global.json`; `Directory.Build.props` sets `net10.0` and C# 14,
+`Directory.Packages.props` holds every package version) and x64 for all projects referencing `Game`. Dedicated locks are
+`System.Threading.Lock`: never pass one as `object` (CS9216 is an error), or `lock` falls back to `Monitor` and no longer
+excludes the sites locking the `Lock` itself (`docs/plan-migration-net10.md`). PostgreSQL databases are `Arcadia`, `Telecaster` and `auth`.
 
 ## Solution layout
 

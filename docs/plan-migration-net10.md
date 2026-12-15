@@ -1,5 +1,10 @@
 # Plan de migration vers .NET 10
 
+**Fait le 2026-12-15** (branche `migration/net10`, fusionnée) : phases 1 à 6. Mesures dans
+`docs/packet-specs/load-tests/2026-12-15-net8-net10.md` ; le GC serveur, mesuré, n'est **pas** retenu. Écart : la phase 5
+`System.Threading.Lock` a trouvé `WorldObjectStreamer` et `WarpService.LeaveAll`, qui prenaient le verrou de visibilité
+comme `object`. Reste : le SDK 10 sur le VPS des agents (`tools/provision-navislamia/README.md`).
+
 Rédigé le 2026-12-15. Le support de .NET 8 a pris fin le 10 novembre 2026 ; .NET 10 est maintenu jusqu'en novembre 2028.
 La migration se fait sur une branche à part (`migration/net10`), en phases courtes, chacune vérifiée par les tests ; la
 base de données n'a rien à migrer (mêmes tables, mêmes migrations).
