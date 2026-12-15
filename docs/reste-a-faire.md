@@ -104,9 +104,11 @@ Restent ouverts :
 
 - **Envois réseau** : à 500 joueurs en foule, ≈ 60 % du CPU du serveur est dans la pile réseau du noyau, sous
   `Connection.cs:376` (un `WSASend` par lot et par connexion). Piste : regrouper davantage les envois par connexion
-  (fenêtre de coalescence de quelques millisecondes, envoi vectorisé), à mesurer avec `heavy --etw`.
-- **Titres à chaque meurtre** : `TitleService.UpdateAsync` relit le personnage, ses compétences et ses quêtes en base à
-  chaque monstre tué ; à garder en mémoire de session comme les autres compteurs.
+  (fenêtre de coalescence de quelques millisecondes, envoi vectorisé), à mesurer avec `heavy --etw`. Un regroupement
+  sans délai (`Task.Yield`) a été essayé et retiré : aucun gain. Le coût mesuré est en partie celui de la boucle locale
+  (le noyau traite la réception des bots au compte du serveur).
+- ~~**Titres à chaque meurtre**~~ : fait le 2026-12-15 (signature de session, `test-de-charge.md`, v2) : −11 % de CPU
+  en combat à 500.
 - Points 1-3 du premier passage (diffusion des marches, verrou de l'index, alertes de refus) : faits, sans gain
   mesurable côté client.
 

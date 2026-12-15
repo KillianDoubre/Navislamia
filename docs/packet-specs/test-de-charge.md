@@ -213,3 +213,17 @@ Rapports : [`2026-12-15-heavy-etw-100-250-500.md`](load-tests/2026-12-15-heavy-e
   qui relit le personnage, ses compétences, ses quêtes et ses quêtes finies **en base à chaque monstre tué**.
 - Un bot sur 500 n'est pas entré au premier palier de la foule : `TS_AC_RESULT` jamais reçu en 30 s de l'AuthServer
   (une fois sur 500 connexions simultanées ; à suivre si cela se répète).
+
+### Titres et regroupement des envois (2026-12-15, v2)
+
+Rapports : [`2026-12-15-heavy-etw-v2.md`](load-tests/2026-12-15-heavy-etw-v2.md),
+[`2026-12-15-combat-etw-v2.md`](load-tests/2026-12-15-combat-etw-v2.md).
+
+- **Titres à chaque meurtre (gardé)** : un monstre qu'aucune condition ne compte ne relance plus l'évaluation tant que
+  la session n'a pas changé (`TitleService.RecordMonsterKillAsync`, signature de session). Combat à 500 :
+  `TitleService` disparaît du profil, CPU du serveur 410 → 364 ms/s, écho de marche p95 4,1 → 2,7 ms, chat p95
+  3,4 → 2,7 ms, même volume de combat (16 461 coups, 279 morts).
+- **Regroupement par `Task.Yield` dans la boucle d'envoi (retiré)** : 19 713 écritures/s contre ≈ 18 400 avant,
+  médiane 2 trames par écriture, écho de marche p95 10,2 → 13,1 ms en foule. Aucun gain, un léger coût : retiré. La
+  mesure `navislamia.send.frames` (trames par écriture) reste. Réduire vraiment les appels système demanderait de
+  retenir les envois quelques dizaines de millisecondes, donc de la latence : non fait.
