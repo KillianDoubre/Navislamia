@@ -10,7 +10,12 @@ param(
 
     [string]$OutputPath = "DevConsole/monster-spawns.73.json",
 
-    [string]$SourceDescription = "7.3 client NFS rectangles and the Epic 7 monster_respawn.lua, filtered by the client db_monster.rdb IDs"
+    [string]$SourceDescription = "7.3 client NFS rectangles and the Epic 7 monster_respawn.lua, filtered by the client db_monster.rdb IDs",
+
+    # The raid populations (Raidmob_ID, Raid_Raremob_ID) go to raid_respawn, which the official server only registers
+    # (GameContent::RegisterRaidMonsterRespawnInfo) and never reads; monster_respawn.lua itself says raid_respawn is
+    # ignored on the fields and in ordinary dungeons. Off by default: they are not placed (docs/plan-contenu-73.md, lot 4).
+    [switch]$IncludeRaidRespawn
 )
 
 $ErrorActionPreference = "Stop"
@@ -265,8 +270,10 @@ Get-ChildItem (Resolve-Path $NfsDirectory) -Filter *.nfs | Sort-Object Name | Fo
 
             Add-DensityPopulations $populations $clientIds $group.Monsters $group.Density $areaSize
             Add-FixedPopulations $populations $clientIds $group.Rare $group.RareCount
-            Add-DensityPopulations $populations $clientIds $group.Raid $group.RaidDensity $areaSize
-            Add-FixedPopulations $populations $clientIds $group.RaidRare $group.RaidRareCount
+            if ($IncludeRaidRespawn) {
+                Add-DensityPopulations $populations $clientIds $group.Raid $group.RaidDensity $areaSize
+                Add-FixedPopulations $populations $clientIds $group.RaidRare $group.RaidRareCount
+            }
 
             if ($populations.Count -eq 0) {
                 continue

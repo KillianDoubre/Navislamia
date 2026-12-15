@@ -80,9 +80,10 @@ right scale. `MonsterSpawnCatalogTests` holds the alignment and the start points
 The catalog was first built from the 9.4 NFS and Lua; the boxes are the same in the 7.3 client for 3,960
 of them, and the Epic 7 Lua mostly adds a monster or two to a group the 9.4 one had trimmed.
 
-**Not modelled**: the official server only registers `raid_respawn` populations in `g_vRaidMonsterRespawnInfo`,
-which `GameContent::AddRespawnObjectToWorld` never reads; the importer still adds them to the open-world
-area like the field ones (unchanged by this fix).
+**Raid populations (2026-12-15)**: the official server only registers `raid_respawn` populations in `g_vRaidMonsterRespawnInfo`
+(`GameContent::RegisterRaidMonsterRespawnInfo`), which nothing reads, and `monster_respawn.lua` says raid_respawn is ignored
+on the fields and in ordinary dungeons. The importer leaves them out by default (`-IncludeRaidRespawn` keeps them):
+3 630 instances of 962 monster ids, all of which still stand elsewhere; 36 936 instances remain.
 
 **Auto Traps.** The rare monsters whose id is below 310000 and ends in 41, 43, 44, 46 or 49 (92 ids, only ever in
 `Raremob_ID`) are the anti-bot "Auto Traps": hitting one brings state 5997 for 24 h (defences, attack and speed cut)

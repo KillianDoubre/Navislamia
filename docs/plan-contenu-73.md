@@ -143,6 +143,8 @@ Courbe = table du client octet pour octet ; montée de niveau plafonnée ; coût
 
 ## Lot 4 — Les apparitions `raid_respawn`
 
+**Fait le 2026-12-15** : `Import-MonsterSpawns.ps1` les laisse de côté (`-IncludeRaidRespawn` pour les garder) ; 3 630 instances retirées, 36 936 restent (`docs/world-spawning.md`).
+
 ### Constat
 
 - `monster_respawn.lua` (Epic 7) le dit en commentaire : la fonction de réapparition de terrain est ignorée dans les
