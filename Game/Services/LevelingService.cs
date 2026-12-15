@@ -22,7 +22,18 @@ public class LevelingService : ILevelingService
 
     /// <summary>The four job depths' costs from the catalogue; null when it is absent (depth 0 then reads the database).</summary>
     private readonly long[][] _jobJpCostByDepth;
-    private int _maxLevel;
+    /// <summary>The last level the table gives a threshold for (300 rows).</summary>
+    private int _tableMaxLevel;
+
+    /// <summary>The level cap: the table's last level, bounded by <c>GameRules:MaxLevel</c> (180), read live.</summary>
+    private int _maxLevel
+    {
+        get
+        {
+            var rule = _rules?.CurrentValue?.MaxLevel ?? 0;
+            return rule > 0 ? Math.Min(_tableMaxLevel, rule) : _tableMaxLevel;
+        }
+    }
 
     public LevelingService(ILevelResourceRepository repository, IStatService statService, IRateService rates,
         Microsoft.Extensions.Options.IOptionsMonitor<Navislamia.Configuration.Options.GameRuleOptions> rules = null,
@@ -288,8 +299,9 @@ public class LevelingService : ILevelingService
 
             _cumulativeExp = cumulativeExp;
             _jobJpCost = jobJpCost;
-            _maxLevel = maxLevel;
-            _logger.Information("Loaded {count} level thresholds (max level {max})", levels.Count, maxLevel);
+            _tableMaxLevel = maxLevel;
+            _logger.Information("Loaded {count} level thresholds (table up to {table}, level cap {max})", levels.Count,
+                maxLevel, _maxLevel);
         }
         catch (Exception ex)
         {

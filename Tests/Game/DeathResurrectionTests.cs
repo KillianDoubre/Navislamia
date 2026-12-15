@@ -57,6 +57,33 @@ public partial class DeathResurrectionTests
     }
 
     [Test]
+    public void The_level_cap_is_the_game_rule_not_the_length_of_the_table()
+    {
+        var levels = A.Fake<ILevelResourceRepository>();
+        A.CallTo(() => levels.GetAll()).Returns(Enumerable.Range(1, 300)
+            .Select(level => new LevelResourceEntity { Level = level, NormalExp = level * 100L, JLvs = new int[4] })
+            .ToList());
+        var options = new GameRuleOptions();
+        var rules = A.Fake<IOptionsMonitor<GameRuleOptions>>();
+        A.CallTo(() => rules.CurrentValue).ReturnsLazily(() => options);
+        var stats = A.Fake<IStatService>();
+        A.CallTo(() => stats.Compute(A<ConnectionInfo>._))
+            .Returns(new CharacterStatResult(new StatBlock { MaxHp = 500, MaxMp = 50 }, new StatBlock()));
+        var leveling = new LevelingService(levels, stats, A.Fake<IRateService>(), rules);
+
+        options.MaxLevel.Should().Be(180, "decision of 2026-12-15, GameRule::nMaxLevel");
+        leveling.MaxLevel.Should().Be(180);
+        var client = StorageTestHarness.NewGameClient(new StorageTestHarness.FrameConnection(Array.Empty<byte>()));
+        var info = StorageTestHarness.Session(client);
+        info.CharacterHandle = 7; info.CharacterLevel = 179; info.CharacterExp = 250 * 100L;
+        leveling.ApplyExperience(client);
+        info.CharacterLevel.Should().Be(180, "experience past the cap is kept, the level stops");
+
+        options.MaxLevel = 200;
+        leveling.MaxLevel.Should().Be(200, "the rule is read live");
+    }
+
+    [Test]
     public void The_death_keeps_its_loss_and_a_resurrection_gives_a_share_back_once()
     {
         var (leveling, client, info, connection) = Leveling();

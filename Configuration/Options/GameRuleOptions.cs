@@ -17,6 +17,13 @@ public class GameRuleOptions
     /// <c>GameRule::bIsPKServer</c>: a death costs twice the experience and may drop an item
     /// (docs/packet-specs/socle-mort-joueur.md §4). Off by default, like a regular server.
     /// </summary>
+    /// <summary>
+    /// <c>GameRule::nMaxLevel</c>: the highest character level. The official 2015 server sets 180
+    /// (<c>GameRule.cpp:132</c>); the 7.3 value is not established, and 180 is the decision of 2026-12-15. The level
+    /// table holds 300 rows: experience past this level is kept, the level does not rise.
+    /// </summary>
+    public int MaxLevel { get; set; } = 180;
+
     public bool PkServer { get; set; }
 
     /// <summary>
