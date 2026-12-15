@@ -155,3 +155,12 @@ RDB 7.3 : plan complet réussi, filtre final 0 suppression. Quatre tests supplé
 vérifient l’ordre des étapes, l’import partiel, le rejet précoce d’un client invalide,
 l’échec du filtre et l’absence d’écriture en mode plan ; le test existant sur les tables
 intermédiaires vérifie aussi l’appel final sans `--apply`.
+
+## Contenu d'une épopée postérieure (2026-12-15)
+
+Le filtre garde ce que le client 7.3 connaît ; certaines lignes qu'il connaît relèvent pourtant d'une épopée qu'il ne peut
+pas jouer. `tools/export_client_later_content.py` les relève dans le client lui-même (titres de quête marqués
+`version` > 7.3, PNJ qui ne servent que ces quêtes, instances dont la tuile manque à l'archive) et écrit
+`Game/Services/client-later-content.json`, que le serveur lit au démarrage (`ClientLaterContent`) : rien n'est supprimé
+d'Arcadia. Premier résultat : le Labyrinthe de Cubric (10 quêtes, 5 PNJ, l'instance 30000). Le Chaton Lydian, marqué
+7.4 par l'infobulle d'un état mais présent dans le client, est gardé (décision du 2026-12-15).

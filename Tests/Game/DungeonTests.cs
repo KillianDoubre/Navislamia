@@ -37,7 +37,8 @@ public partial class DungeonTests
     [SetUp]
     public void Setup()
     {
-        _options = new DungeonOptions { TimeZone = "UTC" };
+        // The room mechanics run on Cubric, the only exported instance that takes a group: kept here on purpose.
+        _options = new DungeonOptions { TimeZone = "UTC", KeepClientLaterInstances = true };
         _catalog = new DungeonCatalog(Options.Create(_options));
         _rooms = new DungeonRooms();
         _warp = A.Fake<IWarpService>();
@@ -82,6 +83,8 @@ public partial class DungeonTests
         _catalog.Dungeons.Should().HaveCount(21);
         // The Epic 7 instances only, Vulcanus and Cubric: 40000-70000 are 9.4 content (socle-donjons-instances-secrets.md).
         _catalog.Instances.Keys.Should().BeEquivalentTo(new[] { 20000, 30000 });
+        new DungeonCatalog(Options.Create(new DungeonOptions { TimeZone = "UTC" })).Instances.Keys.Should()
+            .Equal(new[] { 20000 }, "a server leaves out Cubric, whose map the 7.3 client does not hold (ClientLaterContent)");
         _catalog.Types.Should().HaveCount(15);
         _catalog.Respawns.Should().HaveCount(572);
         _catalog.Secrets.Should().HaveCount(6);

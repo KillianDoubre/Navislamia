@@ -71,6 +71,9 @@ public sealed class DungeonCatalog
             g => g.FirstOrDefault(d => d.LocalFlag == flag)
                 ?? g.FirstOrDefault(d => (d.LocalFlag & flag) != 0)
                 ?? throw new InvalidOperationException($"No regional dungeon row for {g.Key}, flag {flag}"));
+        // An instance whose map the 7.3 client does not hold (Cubric, 30000) is not entered (ClientLaterContent).
+        if (!options.Value.KeepClientLaterInstances)
+            data.Instances = data.Instances.Where(i => !ClientLaterContent.Instances.Contains(i.Id)).ToArray();
         Instances = data.Instances.GroupBy(d => d.Id).ToDictionary(g => g.Key,
             g => g.FirstOrDefault(d => d.LocalFlag == flag || d.LocalFlag == 0)
                 ?? g.First(d => (d.LocalFlag & flag) != 0));

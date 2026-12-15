@@ -40,7 +40,9 @@ public class NpcSpawnService : INpcSpawnService
             var all = _repository.GetAll();
             foreach (var npc in all) npc.LocalFlag = NpcSpawnRules.EffectiveFlag(npc, _clientFlags);
             var now = _utcNow();
-            var npcs = all.Where(npc => NpcSpawnRules.IsLoaded(npc, _rules.LocalFlag, _rules.ServiceServer, now)).ToList();
+            // An NPC that stands only for content the 7.3 client cannot play (the Cubric quest chain) is not placed.
+            var npcs = all.Where(npc => NpcSpawnRules.IsLoaded(npc, _rules.LocalFlag, _rules.ServiceServer, now)
+                                        && !ClientLaterContent.Npcs.Contains(npc.Id)).ToList();
             _index = new SpatialIndex<NpcResourceEntity>(npcs, npc => npc.X, npc => npc.Y,
                 WorldVisibility.ViewRange);
             _logger.Information("Loaded and indexed {count} of {total} NPCs (country flag {flag}, service server {service})",

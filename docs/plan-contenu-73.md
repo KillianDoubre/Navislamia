@@ -74,6 +74,8 @@ Ordre conseillé : lot 1 (Grâce de Gaïa, le seul vrai contenu 7.3 manquant), l
 
 ## Lot 2 — Le Labyrinthe de Cubric est du contenu 7.4 : le retirer
 
+**Fait le 2026-12-15** : `ClientLaterContent`, `tools/export_client_later_content.py` (`socle-donjons-instances-secrets.md`, fin).
+
 ### Constat
 
 - **Les quêtes 3601, 3603, 3606 et 3608 ne manquent pas de script : elles appartiennent à la chaîne 3600-3609,

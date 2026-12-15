@@ -195,3 +195,14 @@ proposer les 20 choix. Les tests de mécanique des salles passent sur Cubric (gr
 celui de la difficulté imposée aux membres d'un groupe n'a plus de données où s'appliquer (aucune instance 7.3 n'accepte
 un groupe et plusieurs difficultés) et a été retiré, la règle restant dans le code. Les tuiles `m009_000`/`m011_000`
 existent dans le client : ce qu'elles portent en 7.3 n'a pas été cherché.
+
+## Cubric retiré (2026-12-15)
+
+Le client 7.3 ne peut pas dessiner Cubric : l'instance 30000 est en (97273, 30230), sur la tuile `m006_001`, absente de
+son archive (`data.000`), comme le modèle du portail `dungeon_cubrick_warpgate01`. Sa chaîne de quêtes, « The
+Labyrinth » (3600-3609), est la seule que la table de chaînes du client marque `version:7.4`. **Un serveur n'offre
+plus que Vulcanus** : `ClientLaterContent` (généré par `tools/export_client_later_content.py` depuis les tables du
+client) retire l'instance 30000 du catalogue, les quêtes 3600-3609 de l'offre et les PNJ 11690, 11691, 11698, 11699 et
+11700 du monde, dont Mollok en ville. Les données restent dans Arcadia. Les tests des salles de groupe gardent Cubric
+(`DungeonOptions.KeepClientLaterInstances`), seule instance exportée qui accepte un groupe. Ceci remplace la phrase
+« 7.3 n'a que Vulcanus et Cubric » plus haut.

@@ -54,11 +54,14 @@ public sealed class QuestService : IQuestService, IDisposable
         _leveling = leveling; _players = players; _feed = feed; _ground = ground; _drops = drops;
         _time = timeProvider ?? TimeProvider.System;
         _titles = titles; _scripts = scripts;
-        _resources = (catalogue?.GetResources() ?? Array.Empty<QuestResourceEntity>()).ToDictionary(q => q.Id);
+        // A quest the 7.3 client marks as a later epic is neither offered nor taken (ClientLaterContent).
+        _resources = (catalogue?.GetResources() ?? Array.Empty<QuestResourceEntity>())
+            .Where(q => !ClientLaterContent.Quests.Contains(q.Id)).ToDictionary(q => q.Id);
         _jobs = (catalogue?.GetJobs() ?? Array.Empty<JobResourceEntity>()).ToDictionary(j => (int)j.Id);
         _depthFlags = JobDepths.AreFlags(_jobs.Values.Select(j => j.JobDepth));
         _pools = (catalogue?.GetRandomPools() ?? Array.Empty<RandomPoolResourceEntity>()).GroupBy(p => p.GroupId).ToDictionary(g => g.Key, g => g.ToArray());
         _links = (catalogue?.GetLinks() ?? Array.Empty<QuestLinkResourceEntity>())
+            .Where(l => !ClientLaterContent.Quests.Contains(l.QuestId))
             .GroupBy(l => (l.NpcId, l.QuestId)).Select(g => new QuestLinkResourceEntity
             {
                 NpcId = g.Key.NpcId, QuestId = g.Key.QuestId,
