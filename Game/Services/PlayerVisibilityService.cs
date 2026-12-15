@@ -96,7 +96,27 @@ public sealed class PlayerVisibilityService : IPlayerVisibilityService
         Sync(client);
     }
 
-    public void Sync(GameClient client)
+    public void Sync(GameClient client) => SyncCore(client, null);
+
+    public void OnMove(GameClient walker, byte[] waypoints)
+    {
+        using var _ = Navislamia.Game.Network.ServerMetrics.Visibility("players");
+
+        // A request without a waypoint is a stop. Only the walker's own echo describes it.
+        SyncCore(walker, waypoints.Length == 0 ? null : waypoints);
+    }
+
+    /// <summary>
+    /// One synchronisation of a client's window, and the diffusion of its walk when <paramref name="waypoints"/> is
+    /// given. One call to the index moves the presence and reads the window (the session's place is the authority,
+    /// and a synchronisation is also how a region border is taken into account: the client reports a new place,
+    /// emits no path, and nothing else would move the entry). Each peer's lock is then taken <b>once</b>: the
+    /// reciprocal entry and the walk go out under it, in that order, so a peer that has just come into view gets
+    /// the walker's <c>ENTER</c> before its <c>MOVE</c>. The walk used to re-query the index and re-take every
+    /// peer's lock after the synchronisation — twice the work per walk, and the first cost of the 500-client load
+    /// test (docs/packet-specs/load-tests/2026-12-15-heavy-100-250-500.md).
+    /// </summary>
+    private void SyncCore(GameClient client, byte[] waypoints)
     {
         if (client is null)
         {
@@ -105,18 +125,12 @@ public sealed class PlayerVisibilityService : IPlayerVisibilityService
 
         var info = client.ConnectionInfo;
 
-        if (info.CharacterHandle == 0 || !_index.TryGet(info.CharacterHandle, out var mine))
+        if (info.CharacterHandle == 0
+            || !_index.MoveAndQuery(info.CharacterHandle, info.X, info.Y, out var mine, out var peers))
         {
             return;
         }
 
-        // The session's place is the authority, and a synchronisation is also how a region border is
-        // taken into account: the client reports a new place, emits no path, and nothing else would
-        // move the entry — so the presence is re-indexed before the window is computed. On the walk
-        // path OnMove has already done it; moving twice is a no-op.
-        _index.Move(mine.Handle, info.X, info.Y);
-
-        var peers = _index.PeersInViewOf(mine.Handle);
         var inView = new HashSet<uint>(peers.Count);
         foreach (var peer in peers)
         {
@@ -176,7 +190,13 @@ public sealed class PlayerVisibilityService : IPlayerVisibilityService
         List<byte[]> myCompanions = null;
         List<byte[]> myStates = null;
 
-        // (2) The other side of every pair in range, one lock at a time, never nested.
+        // The walk is the same frame for every observer but its start time, which each one reads on its own
+        // clock: it is built once and only those four bytes (@7, outside the header the checksum covers) change.
+        var move = waypoints is null
+            ? null
+            : GameMovePackets.BuildMove(mine.Handle, 0, mine.Layer, info.MoveSpeed, waypoints);
+
+        // (2) The other side of every pair in range, one lock at a time, never nested — and the walk with it.
         foreach (var peer in peers)
         {
             if (!_registry.TryResolve(peer.Handle, out var peerClient))
@@ -188,17 +208,23 @@ public sealed class PlayerVisibilityService : IPlayerVisibilityService
 
             lock (peerInfo.PlayerVisibilityLock)
             {
-                if (peerInfo.SpawnedPlayers.ContainsKey(mine.Handle))
+                if (!peerInfo.SpawnedPlayers.ContainsKey(mine.Handle))
                 {
-                    continue;
+                    peerInfo.SpawnedPlayers[mine.Handle] = mine.Handle;
+                    Send(peerClient, BuildEnterFrame(mine, info));
+                    if (info.WearFrame is { } mineWear)
+                        Send(peerClient, mineWear);
+                    SendAll(peerClient, myCompanions ??= CompanionFrames.Enter(info, now));
+                    SendAll(peerClient, myStates ??= CompanionFrames.States(info));
                 }
 
-                peerInfo.SpawnedPlayers[mine.Handle] = mine.Handle;
-                Send(peerClient, BuildEnterFrame(mine, info));
-                if (info.WearFrame is { } mineWear)
-                    Send(peerClient, mineWear);
-                SendAll(peerClient, myCompanions ??= CompanionFrames.Enter(info, now));
-                SendAll(peerClient, myStates ??= CompanionFrames.States(info));
+                if (move is not null)
+                {
+                    var frame = (byte[])move.Clone();
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(7),
+                        unchecked(now + peerInfo.ClientClockOffset));
+                    Send(peerClient, frame);
+                }
             }
         }
 
@@ -218,48 +244,6 @@ public sealed class PlayerVisibilityService : IPlayerVisibilityService
                 {
                     SendAll(peerClient, CompanionFrames.Leave(info));
                     Send(peerClient, GameSpawnPackets.BuildLeave(mine.Handle));
-                }
-            }
-        }
-    }
-
-    public void OnMove(GameClient walker, byte[] waypoints)
-    {
-        using var _ = Navislamia.Game.Network.ServerMetrics.Visibility("players");
-        var info = walker.ConnectionInfo;
-
-        if (info.CharacterHandle == 0 || !_index.TryGet(info.CharacterHandle, out var mine))
-        {
-            return;
-        }
-
-        _index.Move(mine.Handle, info.X, info.Y);
-        Sync(walker);
-
-        if (waypoints.Length == 0)
-        {
-            // A request without a waypoint is a stop. Only the walker's own echo describes it.
-            return;
-        }
-
-        var now = ServerClock.Now;
-
-        foreach (var peer in _index.PeersInViewOf(mine.Handle))
-        {
-            if (!_registry.TryResolve(peer.Handle, out var peerClient))
-            {
-                continue;
-            }
-
-            var peerInfo = peerClient.ConnectionInfo;
-
-            lock (peerInfo.PlayerVisibilityLock)
-            {
-                if (peerInfo.SpawnedPlayers.ContainsKey(mine.Handle))
-                {
-                    Send(peerClient, GameMovePackets.BuildMove(mine.Handle,
-                        unchecked(now + peerInfo.ClientClockOffset), mine.Layer, info.MoveSpeed,
-                        waypoints));
                 }
             }
         }

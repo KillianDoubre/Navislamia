@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace Navislamia.Game.Services;
 
@@ -30,13 +31,19 @@ namespace Navislamia.Game.Services;
 /// and never calls out, so it can never be part of a lock cycle
 /// (docs/packet-specs/socle-visibilite-joueurs.md §5.4 rule 1).
 /// </para>
+/// <para>
+/// That lock is a <b>reader/writer</b> lock: a query walks every presence of up to nine cells (all 500 of a
+/// crowd) and queries vastly outnumber the short writes, so concurrent walkers read the index side by side
+/// instead of queuing on one monitor — the second cost of the 500-client load test
+/// (docs/packet-specs/load-tests/2026-12-15-heavy-100-250-500.md). It is never taken recursively.
+/// </para>
 /// </remarks>
 public sealed class PlayerVisibilityIndex
 {
     private readonly float _cellSize;
     private readonly Dictionary<(int X, int Y, byte Layer), List<PlayerPresence>> _cells = new();
     private readonly Dictionary<uint, PlayerPresence> _byHandle = new();
-    private readonly object _lock = new();
+    private readonly ReaderWriterLockSlim _lock = new(LockRecursionPolicy.NoRecursion);
 
     /// <param name="cellSize">
     /// The side of a cell. Defaults to <see cref="WorldVisibility.ViewRange"/> (540): one query then
@@ -56,9 +63,14 @@ public sealed class PlayerVisibilityIndex
     {
         get
         {
-            lock (_lock)
+            _lock.EnterReadLock();
+            try
             {
                 return _byHandle.Count;
+            }
+            finally
+            {
+                _lock.ExitReadLock();
             }
         }
     }
@@ -75,7 +87,8 @@ public sealed class PlayerVisibilityIndex
             throw new ArgumentNullException(nameof(presence));
         }
 
-        lock (_lock)
+        _lock.EnterWriteLock();
+        try
         {
             var replaced = false;
 
@@ -90,12 +103,17 @@ public sealed class PlayerVisibilityIndex
 
             return !replaced;
         }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
     }
 
     /// <summary>Forgets <paramref name="handle"/>. Returns the presence that was indexed, or null.</summary>
     public PlayerPresence Remove(uint handle)
     {
-        lock (_lock)
+        _lock.EnterWriteLock();
+        try
         {
             if (!_byHandle.TryGetValue(handle, out var presence))
             {
@@ -107,13 +125,22 @@ public sealed class PlayerVisibilityIndex
 
             return presence;
         }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
     }
 
     public bool TryGet(uint handle, out PlayerPresence presence)
     {
-        lock (_lock)
+        _lock.EnterReadLock();
+        try
         {
             return _byHandle.TryGetValue(handle, out presence);
+        }
+        finally
+        {
+            _lock.ExitReadLock();
         }
     }
 
@@ -127,32 +154,86 @@ public sealed class PlayerVisibilityIndex
     /// </param>
     public void Move(uint handle, float x, float y, byte? layer = null)
     {
-        lock (_lock)
+        _lock.EnterWriteLock();
+        try
         {
-            if (!_byHandle.TryGetValue(handle, out var presence))
+            MoveLocked(handle, x, y, layer);
+        }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Move"/> then <see cref="PeersInViewOf"/> for the same presence, in one call: the walk of a crowd
+    /// hits the index once per step instead of four times (look-up, move, look-up, query). The move holds the write
+    /// lock, the query only the read lock. False when the handle is not indexed.
+    /// </summary>
+    public bool MoveAndQuery(uint handle, float x, float y, out PlayerPresence self,
+        out IReadOnlyList<PlayerPresence> peers)
+    {
+        _lock.EnterWriteLock();
+        try
+        {
+            if (!MoveLocked(handle, x, y, null))
             {
-                return;
+                self = null;
+                peers = Array.Empty<PlayerPresence>();
+                return false;
+            }
+        }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
+
+        _lock.EnterReadLock();
+        try
+        {
+            // Removed between the two locks: the session is being torn down, nothing to show.
+            if (!_byHandle.TryGetValue(handle, out self))
+            {
+                peers = Array.Empty<PlayerPresence>();
+                return false;
             }
 
-            var oldCell = GetCell(presence.X, presence.Y, presence.Layer);
-            var newLayer = layer ?? presence.Layer;
-            var newCell = GetCell(x, y, newLayer);
+            peers = Query(self.X, self.Y, self.Layer, _cellSize, self.Handle);
+            return true;
+        }
+        finally
+        {
+            _lock.ExitReadLock();
+        }
+    }
 
-            // Detach before mutating: the cell of a presence is derived from its place.
-            if (!oldCell.Equals(newCell))
-            {
-                Detach(presence);
-                presence.X = x;
-                presence.Y = y;
-                presence.Layer = newLayer;
-                Attach(presence);
-                return;
-            }
+    /// <summary>Caller holds the write lock. False when the handle is not indexed.</summary>
+    private bool MoveLocked(uint handle, float x, float y, byte? layer)
+    {
+        if (!_byHandle.TryGetValue(handle, out var presence))
+        {
+            return false;
+        }
 
+        var oldCell = GetCell(presence.X, presence.Y, presence.Layer);
+        var newLayer = layer ?? presence.Layer;
+        var newCell = GetCell(x, y, newLayer);
+
+        // Detach before mutating: the cell of a presence is derived from its place.
+        if (!oldCell.Equals(newCell))
+        {
+            Detach(presence);
             presence.X = x;
             presence.Y = y;
             presence.Layer = newLayer;
+            Attach(presence);
+            return true;
         }
+
+        presence.X = x;
+        presence.Y = y;
+        presence.Layer = newLayer;
+        return true;
     }
 
     /// <summary>
@@ -161,7 +242,8 @@ public sealed class PlayerVisibilityIndex
     /// </summary>
     public IReadOnlyList<PlayerPresence> PeersInViewOf(uint handle)
     {
-        lock (_lock)
+        _lock.EnterReadLock();
+        try
         {
             if (!_byHandle.TryGetValue(handle, out var self))
             {
@@ -169,6 +251,10 @@ public sealed class PlayerVisibilityIndex
             }
 
             return Query(self.X, self.Y, self.Layer, _cellSize, self.Handle);
+        }
+        finally
+        {
+            _lock.ExitReadLock();
         }
     }
 
@@ -185,45 +271,65 @@ public sealed class PlayerVisibilityIndex
             throw new ArgumentOutOfRangeException(nameof(range));
         }
 
-        lock (_lock)
+        _lock.EnterReadLock();
+        try
         {
             return Query(x, y, layer, range, excludeHandle);
         }
+        finally
+        {
+            _lock.ExitReadLock();
+        }
     }
 
-    /// <summary>Caller holds <see cref="_lock"/>.</summary>
+    /// <summary>Caller holds <see cref="_lock"/> (read or write).</summary>
     private IReadOnlyList<PlayerPresence> Query(float x, float y, byte layer, float range, uint excludeHandle)
     {
-        var result = new List<PlayerPresence>();
         var rangeSquared = range * range;
         var min = (int)MathF.Floor((x - range) / _cellSize);
         var max = (int)MathF.Floor((x + range) / _cellSize);
         var minY = (int)MathF.Floor((y - range) / _cellSize);
         var maxY = (int)MathF.Floor((y + range) / _cellSize);
 
+        // The cells first, so the result is allocated once at its largest possible size: growing it entry by
+        // entry showed in the profile of a 500-client crowd.
+        var cellCount = 0;
+        var capacity = 0;
+        List<PlayerPresence>[] hits = null;
         for (var cellX = min; cellX <= max; cellX++)
         {
             for (var cellY = minY; cellY <= maxY; cellY++)
             {
-                if (!_cells.TryGetValue((cellX, cellY, layer), out var entries))
+                if (_cells.TryGetValue((cellX, cellY, layer), out var entries))
+                {
+                    hits ??= new List<PlayerPresence>[(max - min + 1) * (maxY - minY + 1)];
+                    hits[cellCount++] = entries;
+                    capacity += entries.Count;
+                }
+            }
+        }
+
+        if (cellCount == 0)
+        {
+            return Array.Empty<PlayerPresence>();
+        }
+
+        var result = new List<PlayerPresence>(capacity);
+        for (var i = 0; i < cellCount; i++)
+        {
+            foreach (var entry in hits[i])
+            {
+                if (entry.Handle == excludeHandle && excludeHandle != 0)
                 {
                     continue;
                 }
 
-                foreach (var entry in entries)
+                var deltaX = entry.X - x;
+                var deltaY = entry.Y - y;
+
+                if (deltaX * deltaX + deltaY * deltaY <= rangeSquared)
                 {
-                    if (entry.Handle == excludeHandle && excludeHandle != 0)
-                    {
-                        continue;
-                    }
-
-                    var deltaX = entry.X - x;
-                    var deltaY = entry.Y - y;
-
-                    if (deltaX * deltaX + deltaY * deltaY <= rangeSquared)
-                    {
-                        result.Add(entry);
-                    }
+                    result.Add(entry);
                 }
             }
         }

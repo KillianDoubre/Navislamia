@@ -236,6 +236,44 @@ public class PlayerVisibilitySocleTests
     }
 
     [Test]
+    public void Move_IntoANewWindow_SendsTheEnterBeforeTheMove_AndOneFramePerObserverClock()
+    {
+        var visibility = NewService();
+        var a = NewPlayer(HandleA, 0f, 0f);
+        var b = NewPlayer(HandleB, 200f, 0f);
+        var c = NewPlayer(0x40000003, 40000f, 0f);
+        visibility.EnterWorld(a);
+        visibility.EnterWorld(b);
+        visibility.EnterWorld(c);
+        StorageTestHarness.Session(b).ClientClockOffset = 100;
+        StorageTestHarness.Session(c).ClientClockOffset = 900;
+        Clear(a);
+        Clear(b);
+        Clear(c);
+
+        // C is placed in A's window without a synchronisation of its own: A's walk is what pairs them, and it
+        // reaches C as ENTER then MOVE, under C's lock taken once.
+        StorageTestHarness.Session(c).X = 300f;
+        visibility.Index.Move(0x40000003, 300f, 0f);
+
+        visibility.OnMove(a, Points((10f, 10f)));
+
+        var toC = SentOf(c);
+        toC.Should().HaveCount(2);
+        EnterFrameOf(toC[0]).Should().Be(HandleA, "a peer that does not show the walker yet gets its ENTER first");
+        BinaryPrimitives.ReadUInt16LittleEndian(toC[1].AsSpan(4, 2)).Should().Be((ushort)GamePackets.TM_SC_MOVE);
+
+        var toB = SentOf(b).Single(frame => BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(4, 2))
+            == (ushort)GamePackets.TM_SC_MOVE);
+        toB.Should().NotBeSameAs(toC[1], "each observer gets its own copy of the walk");
+        var startB = BinaryPrimitives.ReadUInt32LittleEndian(toB.AsSpan(7, 4));
+        var startC = BinaryPrimitives.ReadUInt32LittleEndian(toC[1].AsSpan(7, 4));
+        unchecked(startC - startB).Should().Be(800u, "only the start time differs, each on its observer's clock");
+        toB.AsSpan(11).ToArray().Should().Equal(toC[1].AsSpan(11).ToArray());
+        toB.AsSpan(0, 7).ToArray().Should().Equal(toC[1].AsSpan(0, 7).ToArray(), "the header and its checksum are shared");
+    }
+
+    [Test]
     public void Move_WithNoWaypoint_SendsNoMoveFrame()
     {
         var visibility = NewService();

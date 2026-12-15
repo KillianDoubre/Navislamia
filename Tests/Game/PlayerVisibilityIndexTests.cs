@@ -62,6 +62,50 @@ public class PlayerVisibilityIndexTests
     }
 
     [Test]
+    public void MoveAndQuery_MovesThePresenceAndReadsItsNewWindowInOneCall()
+    {
+        var index = new PlayerVisibilityIndex();
+        index.Add(Presence(HandleA, 0f, 0f));
+        index.Add(Presence(HandleB, 5000f, 0f));
+        index.Add(Presence(HandleC, 5300f, 0f));
+
+        index.MoveAndQuery(HandleA, 5100f, 0f, out var self, out var peers).Should().BeTrue();
+
+        self.X.Should().Be(5100f);
+        peers.Select(presence => presence.Handle).Should().BeEquivalentTo(new[] { HandleB, HandleC });
+        index.PeersInViewOf(HandleB).Select(presence => presence.Handle).Should().Contain(HandleA);
+    }
+
+    [Test]
+    public void MoveAndQuery_OfAnUnknownHandle_IsFalseAndEmpty()
+    {
+        var index = new PlayerVisibilityIndex();
+
+        index.MoveAndQuery(HandleA, 0f, 0f, out var self, out var peers).Should().BeFalse();
+
+        self.Should().BeNull();
+        peers.Should().BeEmpty();
+    }
+
+    [Test]
+    public void Concurrent_walkers_and_queries_keep_the_index_consistent()
+    {
+        var index = new PlayerVisibilityIndex();
+        for (uint handle = 1; handle <= 200; handle++) index.Add(Presence(handle, handle, 0f));
+
+        System.Threading.Tasks.Parallel.For(0, 20_000, i =>
+        {
+            var handle = (uint)(i % 200 + 1);
+            index.MoveAndQuery(handle, i % 1500, i % 700, out _, out _);
+            index.PeersInViewOf((uint)((i * 7) % 200 + 1));
+            if (i % 97 == 0) index.WithinRange(500, 300, 0, WorldVisibility.ViewRange);
+        });
+
+        index.Count.Should().Be(200);
+        index.WithinRange(750, 350, 0, 100_000).Should().HaveCount(200, "every presence sits in exactly one cell");
+    }
+
+    [Test]
     public void PeersInViewOf_ExcludesItself()
     {
         var index = new PlayerVisibilityIndex();

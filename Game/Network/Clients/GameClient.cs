@@ -304,8 +304,7 @@ public class GameClient : Client
                 return;
             case MoveVerdict.Refuse:
             case MoveVerdict.Correct:
-                _logger.Warning("{clientTag} move refused ({verdict}): claimed ({x}, {y}), server has ({sx}, {sy})",
-                    ClientTag, verdict, claimedX, claimedY, serverX, serverY);
+                LogMoveRefusal(verdict, claimedX, claimedY, serverX, serverY);
                 SendResult((ushort)GamePackets.TM_CS_MOVE_REQUEST, (ushort)ResultCode.AccessDenied);
                 // A position the server cannot accept is walked back to the server's: an obstacle, as the official
                 // does, and a distance too (a deviation: the official only answers, which could strand a client).
@@ -2623,6 +2622,40 @@ public class GameClient : Client
         }
 
         _networkService.HuntaholicService?.InstanceList(this, page);
+    }
+
+    /// <summary>The last refused walk logged as a warning, and the refusals held back since (per session).</summary>
+    private long _lastMoveRefusalWarning = long.MinValue;
+    private int _heldBackMoveRefusals;
+
+    /// <summary>A warning every <see cref="MoveRefusalWarningInterval"/> at most, per session.</summary>
+    internal static readonly TimeSpan MoveRefusalWarningInterval = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// A refused walk is a warning, but at most one per session every ten seconds, with the count of those held back
+    /// in between (the others go to Debug). A client sending refused walks in a loop — a cheat, or the load test's
+    /// straight-line bots, 2 719 of them in the 500-client run — would otherwise flood the log with one line each.
+    /// </summary>
+    private void LogMoveRefusal(object verdict, float claimedX, float claimedY, float serverX, float serverY)
+    {
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (now - _lastMoveRefusalWarning >= (long)(MoveRefusalWarningInterval.TotalSeconds * System.Diagnostics.Stopwatch.Frequency))
+        {
+            var heldBack = _heldBackMoveRefusals;
+            _heldBackMoveRefusals = 0;
+            _lastMoveRefusalWarning = now;
+            _logger.Warning("{clientTag} move refused ({verdict}): claimed ({x}, {y}), server has ({sx}, {sy}); " +
+                            "{heldBack} more refusal(s) since the previous warning",
+                ClientTag, verdict, claimedX, claimedY, serverX, serverY, heldBack);
+            return;
+        }
+
+        _heldBackMoveRefusals++;
+        if (_logger.IsEnabled(LogEventLevel.Debug))
+        {
+            _logger.Debug("{clientTag} move refused ({verdict}): claimed ({x}, {y}), server has ({sx}, {sy})",
+                ClientTag, verdict, claimedX, claimedY, serverX, serverY);
+        }
     }
 
     /// <summary>
