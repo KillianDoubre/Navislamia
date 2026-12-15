@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Threading.Tasks;
 using System.Threading;
 using System.Threading.Channels;
+using System.Security.Cryptography;
 
 using Navislamia.Game.Network.Interfaces;
 using Serilog;
@@ -53,7 +54,7 @@ public class Connection : IConnection
         Channel.CreateUnbounded<Outgoing>(new UnboundedChannelOptions { SingleReader = true });
 
     /// <summary>A queued message and when it was queued (0 while nobody measures <see cref="ServerMetrics.SendDelay"/>).</summary>
-    private readonly record struct Outgoing(byte[] Buffer, long QueuedAt);
+    private readonly record struct Outgoing(byte[] Buffer, long QueuedAt, bool Sensitive = false);
 
     /// <summary>Caps how much of a burst is copied into one pooled buffer before it is flushed.</summary>
     private const int MaxSendBatchBytes = 64 * 1024;
@@ -208,7 +209,8 @@ public class Connection : IConnection
     {
         _cancellationToken = CancellationTokenSource.Token;
 
-        Task.Run(SendLoop, _cancellationToken);
+        // Always enter the loop: even an already-cancelled connection must wipe queued secrets.
+        Task.Run(SendLoop);
 
         Listen();
     }
@@ -266,6 +268,14 @@ public class Connection : IConnection
             ServerMetrics.SendDelay.Enabled ? ServerMetrics.Timestamp() : 0));
     }
 
+    /// <summary>Transfers sole ownership of a secret frame to the send loop. It is wiped after copying,
+    /// including on disconnect; the pooled wire buffer is cleared too. Do not reuse this array.</summary>
+    public virtual void SendSensitive(byte[] buffer)
+    {
+        if (Volatile.Read(ref _disconnectSignaled) != 0 || !_sendChannel.Writer.TryWrite(new Outgoing(buffer, 0, true)))
+            CryptographicOperations.ZeroMemory(buffer);
+    }
+
     /// <summary>
     /// Transforms outgoing bytes in place, in exactly the order they go on the wire. Runs on the send loop
     /// only, so a stream cipher needs no lock: the single reader dequeues, encodes and writes in one order.
@@ -293,7 +303,7 @@ public class Connection : IConnection
     /// </remarks>
     protected async Task SendLoop()
     {
-        var pending = new List<byte[]>();
+        var pending = new List<Outgoing>();
         long oldestQueuedAt = 0;
 
         try
@@ -312,7 +322,7 @@ public class Connection : IConnection
                 while (total < MaxSendBatchBytes && _sendChannel.Reader.TryRead(out var message))
                 {
                     if (pending.Count == 0) oldestQueuedAt = message.QueuedAt;
-                    pending.Add(message.Buffer);
+                    pending.Add(message);
                     total += message.Buffer.Length;
                 }
 
@@ -332,9 +342,16 @@ public class Connection : IConnection
             // The socket is gone.
             SignalDisconnect();
         }
+        finally
+        {
+            foreach (var message in pending)
+                if (message.Sensitive) CryptographicOperations.ZeroMemory(message.Buffer);
+            while (_sendChannel.Reader.TryRead(out var message))
+                if (message.Sensitive) CryptographicOperations.ZeroMemory(message.Buffer);
+        }
     }
 
-    private async Task SendBatchAsync(List<byte[]> pending, int total)
+    private async Task SendBatchAsync(List<Outgoing> pending, int total)
     {
         // Always a copy, even for one message: the encoding happens on it, never on the caller's array,
         // so one packet can safely be handed to several connections.
@@ -343,10 +360,12 @@ public class Connection : IConnection
         try
         {
             var offset = 0;
-            foreach (var buffer in pending)
+            foreach (var message in pending)
             {
+                var buffer = message.Buffer;
                 Buffer.BlockCopy(buffer, 0, batch, offset, buffer.Length);
                 offset += buffer.Length;
+                if (message.Sensitive) CryptographicOperations.ZeroMemory(buffer);
             }
 
             EncodeOutgoing(batch, total);
@@ -368,7 +387,7 @@ public class Connection : IConnection
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(batch);
+            ArrayPool<byte>.Shared.Return(batch, clearArray: pending.Exists(message => message.Sensitive));
         }
     }
 
@@ -467,6 +486,7 @@ public class Connection : IConnection
             return;
         }
 
+        _sendChannel.Writer.TryComplete();
         CancellationTokenSource.Cancel();
 
         try

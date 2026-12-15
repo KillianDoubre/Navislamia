@@ -13,11 +13,13 @@ namespace Navislamia.Game.Network.Clients;
 public class AuthClient : Client
 {
     private readonly ILogger _logger = Log.ForContext<AuthClient>();
+    private readonly NetworkService _networkService;
     
     public bool Ready { get; set; }
     
     public AuthClient(NetworkService networkService) : base(networkService, ClientType.Auth)
-    {        
+    {
+        _networkService = networkService;
         CreateClientConnection(networkService.NetworkOptions.Auth.Ip, networkService.NetworkOptions.Auth.Port);
     }
     
@@ -74,6 +76,13 @@ public class AuthClient : Client
             var msgBuffer = Connection.Read((int)header.Length);
 
             remainingData -= msgBuffer.Length;
+
+            if (header.ID == AuthSecurityPackets.ReplyId)
+            {
+                if (AuthSecurityPackets.TryReadReply(msgBuffer, out var account, out var mode, out var success))
+                    _ = _networkService.SecurityNoService?.CompleteAsync(account, mode, success);
+                continue;
+            }
 
             // Check for packets that haven't been defined yet (development)
             if (!Enum.IsDefined(typeof(AuthPackets), header.ID))

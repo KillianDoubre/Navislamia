@@ -12,6 +12,36 @@ namespace Navislamia.Game.Network.Packets.Game;
 /// </summary>
 public static class GameSecurityPackets
 {
+    /// <summary>Game/Message/GameMessage.h:4156-4163: mode is the only payload field.</summary>
+    public static byte[] BuildRequest(int mode)
+    {
+        var frame = Auth.AuthSecurityPackets.Frame(9004, 11);
+        BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(7), mode);
+        return frame;
+    }
+
+    // These constructors still exist in SFrame (658940,658990,6589e0,658a30,658a80),
+    // although the official 2012/2015 game server no longer implements their mutation handlers.
+    public static bool IsLegacyRequest(ushort id) => id is 9006 or 9007 or 9008 or 9010 or 9012;
+    public static byte[] BuildManagementPrompt(ushort id, bool clearable = false)
+    {
+        if (id is not (9002 or 9009 or 9011)) throw new ArgumentOutOfRangeException(nameof(id));
+        var frame = Auth.AuthSecurityPackets.Frame(id, id == 9011 ? 8 : 7);
+        if (id == 9011) frame[7] = clearable ? (byte)1 : (byte)0;
+        return frame;
+    }
+    public static bool TryReadLegacy(ReadOnlySpan<byte> frame, ushort id,
+        out ReadOnlySpan<byte> first, out ReadOnlySpan<byte> second)
+    {
+        first = second = default;
+        if (!IsLegacyRequest(id) || frame.Length != (id is 9008 or 9010 ? 7 : 45)) return false;
+        if (frame.Length == 45)
+        {
+            first = SecurityNoField(frame.Slice(7, 19));
+            second = SecurityNoField(frame.Slice(26, 19));
+        }
+        return true;
+    }
     private const int HeaderSize = 7;
     private const int ModeSize = 4;
     private const int SecurityNoSize = 19;
@@ -27,17 +57,9 @@ public static class GameSecurityPackets
     /// Reads a 9005: <paramref name="mode"/> and the bounded <paramref name="securityNo"/>.
     /// </summary>
     /// <remarks>
-    /// <c>mode</c> is deliberately never validated: rzu names <c>0</c>/<c>1</c>/<c>2</c> (none / open
-    /// storage / delete character) but its own authentication test emits <c>42</c>, and no source fixes the
-    /// domain the 7.3 client really sends (docs/packet-specs/9005-security-no.md §4.3, §7b).
-    /// <para>
-    /// The code is a reusable authentication secret — the same one guards character deletion and the
-    /// warehouse — so it is handed back as a <b>view of the caller's own bytes</b>, never copied: a string
-    /// would be an immutable copy on the heap that nothing can wipe, and the caller zeroes its frame once
-    /// done. A caller may report the code's length but must never write the code to a log
-    /// (docs/packet-specs/9005-security-no.md §5.5). A verifier, the day one exists, compares this view in
-    /// constant time.
-    /// </para>
+    /// The reader preserves the wire mode; SecurityNoService accepts only a pending mode 1/2
+    /// (official Game/Message/GameMessage.cpp:11499-11545). The secret remains a view of the
+    /// caller-owned frame; the caller wipes it, and auth uses a constant-time digest comparison.
     /// </remarks>
     /// <param name="packet">The whole frame, header included.</param>
     /// <param name="mode">The operation the code answers for, as sent.</param>

@@ -678,11 +678,21 @@ public class GameActions : IActions
             return;
         }
 
-        var deletedId = await _characterService.DeleteCharacterByNameAsync(deleteMsg.Name);
-        client.ConnectionInfo.CharacterList.Remove(deleteMsg.Name);
+        // GameMessage.cpp:5816-5830: retain the selected name and delete only after auth approves.
+        if (_networkService.SecurityNoService?.RequestDelete(client, () => DeleteVerifiedAsync(client, deleteMsg.Name)) == true)
+            return;
+        await DeleteVerifiedAsync(client, deleteMsg.Name);
+    }
+
+    private async Task DeleteVerifiedAsync(GameClient client, string name)
+    {
+        if (!client.ConnectionInfo.CharacterList.Contains(name, StringComparer.Ordinal))
+        { client.SendResult((ushort)GamePackets.TM_CS_DELETE_CHARACTER, (ushort)ResultCode.AccessDenied); return; }
+        var deletedId = await _characterService.DeleteCharacterByNameAsync(name);
+        client.ConnectionInfo.CharacterList.Remove(name);
         if (deletedId != 0) _networkService.FriendService?.OnCharacterDeleted(deletedId);
 
-        client.SendResult(packet.Id, (ushort)ResultCode.Success);
+        client.SendResult((ushort)GamePackets.TM_CS_DELETE_CHARACTER, (ushort)ResultCode.Success);
     }
 
     private async void OnCheckCharacterName(GameClient client, IPacket packet)

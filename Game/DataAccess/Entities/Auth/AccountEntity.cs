@@ -10,6 +10,10 @@ public class AccountEntity
 
     public string PasswordHash { get; set; }
 
+    // Dedicated column: never replace the login password. Official AuroraServer.cpp:1268-1297
+    // hashes salt + security code; DB_Commands.cpp:140-164 delegates verification to auth.
+    public byte[] SecurityNoHash { get; set; }
+
     public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
 
     public int LastServerIdx { get; set; }

@@ -34,10 +34,13 @@ public class StorageService : IStorageService
 
     private readonly Weight.ICarriedWeightService _weights;
     private readonly Weight.IInventoryChangeFeed _inventoryFeed;
+    private readonly SecurityNoService _security;
 
     public StorageService(IStorageRepository repository, CharacterGate gate,
-        Weight.ICarriedWeightService weights = null, Weight.IInventoryChangeFeed inventoryFeed = null)
+        Weight.ICarriedWeightService weights = null, Weight.IInventoryChangeFeed inventoryFeed = null,
+        SecurityNoService security = null)
     {
+        _security = security;
         _weights = weights;
         _inventoryFeed = inventoryFeed;
         _repository = repository;
@@ -45,6 +48,13 @@ public class StorageService : IStorageService
     }
 
     public async Task OpenAsync(GameClient client)
+    {
+        // Official ScriptNPC.cpp:1067-1069: the prompt precedes all storage reads/sends.
+        if (_security?.RequestStorage(client, () => OpenVerifiedAsync(client)) == true) return;
+        await OpenVerifiedAsync(client);
+    }
+
+    private async Task OpenVerifiedAsync(GameClient client)
     {
         var info = client.ConnectionInfo;
         if (string.IsNullOrEmpty(info.CharacterName))
@@ -55,9 +65,13 @@ public class StorageService : IStorageService
 
         try
         {
+            var character = info.CharacterName;
+            var handle = info.CharacterHandle;
             var (items, gold) = await _gate.RunAsync(info.CharacterName, async () =>
                 (await _repository.GetStorageItemsAsync(info.CharacterName),
                  await _repository.GetStorageGoldAsync(info.CharacterName)));
+
+            if (info.CharacterName != character || info.CharacterHandle != handle) return;
 
             // NGemity marks the session as using the storage before it sends anything
             // (Player::openStorage, Player.cpp:2961-2965) and sends the item list ahead of the frame

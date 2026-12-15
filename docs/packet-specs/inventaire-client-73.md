@@ -32,7 +32,7 @@ Trois sources ont été croisées.
 | 3003 / 3004 | `TS_SC_SHOW_WINDOW` / `TS_SC_GENERAL_MESSAGE_BOX` | fenêtre ou boîte ouverte par un script | **livré le 2026-10-05** (`3003-show-window.md`, `3004-general-message-box.md`) |
 | 650-652, 660 | fenêtres de guilde, icône de guilde | **lot de Codex** (emblème) | — |
 | 9000 / 9001 | `TS_SC_OPEN_URL` / `TS_SC_URL_LIST` | ouverture d'URL (boutique web) | hors périmètre |
-| 9002-9011 | numéro de sécurité | création, changement, effacement (le client envoie aussi 9006-9012) | hors périmètre (décision de Killian, 9005) |
+| 9002-9011 | numéro de sécurité | création, changement, effacement (le client envoie aussi 9006-9012) | **vérification livrée, fusionnée le 2026-12-15** (`socle-numero-securite.md`) ; gestion 9006-9012 refusée, code posé par l'outil local de l'AuthServer |
 | 10001 | `TS_SC_OPEN_ITEM_SHOP` | ouverture de la boutique | **livré le 2026-10-11** (`10000-open-item-shop.md`, *Boutique livrée*) |
 | 10002 | `TS_SC_OPEN_PAID_STORAGE` | sens non établi | non émis |
 | 6003/6005/6007 | résultats de la ferme | ferme non implémentée (décision) | — |
@@ -130,8 +130,7 @@ Manquent :
 
 ### Décisions de Killian (2026-10-06)
 
-- Numéro de sécurité (9002-9011) : **à faire** — stockage et vérification du code, transport vers le serveur
-  d'authentification.
+- ~~Numéro de sécurité (9002-9011) : stockage et vérification du code, transport vers l’authentification~~ : livré (branche `codex/securite-boutique-instances`, fusionnée le 2026-12-15, `socle-numero-securite.md`) ; gestion legacy non réactivée, provisionnement local masqué.
 - ~~Boutique payante et coffre commercial (10001 et suivants, 9000/9001) : à faire.~~ Livré le 2026-10-11 : `/cshop`
   → 10001, page web servie par le serveur, points par compte (`/addcash`), achats dans le coffre ; 9000/9001 ne sont
   pas nécessaires (le client bâtit l'URL lui-même).

@@ -465,6 +465,7 @@ public class Program
         services.AddSingleton<IWorldRepository, WorldRepository>();
         services.AddSingleton<ICharacterRepositoryFactory, CharacterRepositoryFactory>();
         services.AddSingleton<CharacterGate>();
+        services.AddSingleton<SecurityNoService>();
         services.AddSingleton<IStarterItemsRepository, StarterItemsRepository>();
         services.AddSingleton<IStorageRepository, StorageRepository>();
         services.AddSingleton<IPaidItemRepository, PaidItemRepository>();

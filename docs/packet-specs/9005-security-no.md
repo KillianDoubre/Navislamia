@@ -1,5 +1,11 @@
 # 9005 — `TM_CS_SECURITY_NO`
 
+> **Port livré le 2026-10-06** : vérification officielle 40001 → 40000, prompts 9004,
+> modes 1/2 et résultat 18 établis par `GameMessage.cpp:5833-5849,11499-11545`.
+> Voir [socle-numero-securite.md](socle-numero-securite.md) pour l’état courant,
+> la migration et l’outil de premier code. Le texte ci-dessous conserve l’archéologie
+> antérieure : ses mentions « absent », « neutre » et « hors périmètre » sont historiques.
+
 Fiche d'archéologie de protocole, Epic 7.3. Écrite en lecture seule sur les références
 (`reference/rzu`, `reference/ngemity`, `reference/client73`) — aucun Lua, aucun script client et aucun
 exécutable client n'a été lancé. Le client 7.3 tranche la forme et l'émission ; rzu tranche les tailles et

@@ -2626,18 +2626,8 @@ public class GameClient : Client
     }
 
     /// <summary>
-    /// TM_CS_SECURITY_NO (9005): the client answers TM_SC_REQUEST_SECURITY_NO (9004) with the security
-    /// password the player typed, carrying back the mode it received and the code in a fixed 19-byte
-    /// container. No reference implements the answer of the game server — rzu verifies the code on the
-    /// authentication server (40001 -> 40000) and Navislamia has neither that transport nor any storage for
-    /// the code — so the frame is read and bounded and nothing is verified, stored, answered or sanctioned
-    /// (docs/packet-specs/9005-security-no.md §5.3, §5.4).
-    /// <para>
-    /// The code is a reusable secret that guards character deletion and the warehouse alike. Only the mode
-    /// and the code's length are logged; the code is never turned into a string (an immutable copy nothing
-    /// could wipe), and this frame — the one plaintext copy the receive loop hands over — is zeroed as soon
-    /// as it has been read. <c>Connection.Read</c> wipes the receive buffer's copy.
-    /// </para>
+    /// TM_CS_SECURITY_NO (9005): bounded secret view, forwarded only for a pending 9004 challenge.
+    /// Official Game/Message/GameMessage.cpp:5833-5849,11499-11545. The frame is erased in finally.
     /// </summary>
     private void HandleSecurityNo(byte[] buffer)
     {
@@ -2653,6 +2643,7 @@ public class GameClient : Client
             _logger.Debug(
                 "TM_CS_SECURITY_NO ({id}) Length: {length} received from {clientTag}: mode={mode} securityNoLength={securityNoLength}",
                 (ushort)GamePackets.TM_CS_SECURITY_NO, buffer.Length, ClientTag, mode, securityNo.Length);
+            _networkService.SecurityNoService?.Submit(this, mode, securityNo);
         }
         finally
         {
@@ -2828,6 +2819,19 @@ public class GameClient : Client
             if (header.ID == (ushort)GamePackets.TM_CS_SECURITY_NO)
             {
                 HandleSecurityNo(msgBuffer);
+                continue;
+            }
+
+            if (GameSecurityPackets.IsLegacyRequest(header.ID))
+            {
+                try
+                {
+                    // No obsolete login-password/security-password coupling. Provision through auth's
+                    // masked local tool. See 9006-9012-security-management.md, official 2012 symbols.
+                    if (GameSecurityPackets.TryReadLegacy(msgBuffer, header.ID, out _, out _))
+                        SendResult(header.ID, (ushort)ResultCode.NotActable);
+                }
+                finally { CryptographicOperations.ZeroMemory(msgBuffer); }
                 continue;
             }
 
