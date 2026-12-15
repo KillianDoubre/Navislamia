@@ -109,4 +109,5 @@ La liste courte et à jour des essais à faire est dans `Bug Noté.md`, *À vér
 - Un test de charge au-delà de 100 clients, avec compétences, groupes et plusieurs zones, sur une machine dédiée
   (`test-de-charge.md`).
 - Activer le numéro de sécurité après avoir posé les codes des comptes concernés.
-- Ménage : une soixantaine de branches locales et distantes déjà fusionnées.
+- ~~Ménage : une soixantaine de branches locales et distantes déjà fusionnées~~ : fait le 2026-12-15 (59 branches
+  locales et 96 distantes supprimées, toutes fusionnées dans `master`). Restent six worktrees, voir `git worktree list`.
