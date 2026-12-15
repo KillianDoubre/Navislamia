@@ -202,6 +202,8 @@ chose que `monster_skill_cast` (états, renforts, messages).
 
 ## Lot 6 — Icônes d'états et contenu marqué « version » postérieur à 7.3
 
+**Fait le 2026-12-15** : `tools/audit_client_versions.py`, résultat dans `filtre-ressources-73.md` (seul l'arbre du Chaton Lydian, gardé, est atteignable). Reste à vérifier en jeu : l'icône de quelques états, dont 314101.
+
 ### Constat
 
 - **Les icônes d'états sont probablement réglées par le filtre 7.3** : le client nomme un état par la chaîne

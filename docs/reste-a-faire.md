@@ -57,7 +57,9 @@ La liste courte et à jour des essais à faire est dans `Bug Noté.md`, *À vér
 
 ## 3. Contenu et données
 
-Plan détaillé, instruit avec les tables du client : `docs/plan-contenu-73.md` (2026-12-15).
+Plan détaillé, instruit avec les tables du client : `docs/plan-contenu-73.md` (2026-12-15). **Ses six lots sont faits**
+(Grâce de Gaïa et 1004, Cubric retiré, courbes du client et niveau 180, `raid_respawn` retirés, profils d'IA vérifiés
+inertes comme chez l'officiel, audit des marqueurs) ; restent les vérifications en jeu listées dans chaque lot.
 
 - **Épreuve des maîtres** : les quêtes 701 de niveau 148 3601, 3603, 3606 et 3608 ne sont citées par aucun script
   embarqué, contrairement aux 26 autres.

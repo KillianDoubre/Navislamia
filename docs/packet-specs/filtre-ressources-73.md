@@ -164,3 +164,47 @@ pas jouer. `tools/export_client_later_content.py` les relève dans le client lui
 `Game/Services/client-later-content.json`, que le serveur lit au démarrage (`ClientLaterContent`) : rien n'est supprimé
 d'Arcadia. Premier résultat : le Labyrinthe de Cubric (10 quêtes, 5 PNJ, l'instance 30000). Le Chaton Lydian, marqué
 7.4 par l'infobulle d'un état mais présent dans le client, est gardé (décision du 2026-12-15).
+
+## Audit des marqueurs de version (2026-12-15)
+
+`tools/audit_client_versions.py <tables extraites>` relève chaque ressource dont le texte client porte un marqueur
+`version` > 7.3 et dit si un joueur peut l'atteindre sur ce serveur (arbres de compétences des joueurs et des
+créatures, objets utilisables, marchés, butin, boutique, quêtes, PNJ). Résultat :
+
+| Ressource | Marqueur | Atteignable | Par |
+|---|---|---|---|
+| compétence 40512 (état —) | 7.4 | oui | arbre |
+| compétence 45134 (état —) | 7.4 | oui | arbre |
+| compétence 45135 (état —) | 8.2 | non | — |
+| compétence 45229 (état —) | 7.4 | oui | arbre |
+| compétence 45331 (état 6006) | 7.4 | oui | arbre |
+| compétence 45433 (état —) | 7.4 | oui | arbre |
+| compétence 45530 (état —) | 7.4 | oui | arbre |
+| compétence 45629 (état 145629) | 7.4 | oui | arbre |
+| compétence 45630 (état 145629) | 7.4 | non | — |
+| compétence 45631 (état 145629) | 7.4 | non | — |
+| compétence 45632 (état 145629) | 7.4 | non | — |
+| compétence 45829 (état —) | 7.4 | oui | arbre |
+| compétence 45929 (état —) | 7.4 | oui | arbre |
+| compétence 46032 (état 146001) | 7.4 | oui | arbre |
+| compétence 47030 (état 147026) | 7.4 | oui | arbre |
+| objet 691128 | 7.4 | non | — |
+| objet 601100285 | 8.1 | non | — |
+| objet 305758 | 7.4 | non | — |
+| objet 305764 | 7.4 | non | — |
+| objet 305770 | 7.4 | non | — |
+| objet 305776 | 7.4 | non | — |
+| quête 3600 | 7.4 | non | retirée (ClientLaterContent) |
+| quête 3601 | 7.4 | non | retirée (ClientLaterContent) |
+| quête 3602 | 7.4 | non | retirée (ClientLaterContent) |
+| quête 3603 | 7.4 | non | retirée (ClientLaterContent) |
+| quête 3604 | 7.4 | non | retirée (ClientLaterContent) |
+| quête 3605 | 7.4 | non | retirée (ClientLaterContent) |
+| quête 3606 | 7.4 | non | retirée (ClientLaterContent) |
+| quête 3607 | 7.4 | non | retirée (ClientLaterContent) |
+| quête 3608 | 7.4 | non | retirée (ClientLaterContent) |
+| quête 3609 | 7.4 | non | retirée (ClientLaterContent) |
+
+**Lecture** : tout ce qui est atteignable est l'arbre du Chaton Lydian (créatures 4601-4603), gardé par décision ;
+les quêtes marquées sont celles de Cubric, retirées ; le reste n'est atteignable par aucun chemin. Le marqueur date le
+texte, pas toujours le contenu (la table de chaînes du client est une reconstruction tardive).
