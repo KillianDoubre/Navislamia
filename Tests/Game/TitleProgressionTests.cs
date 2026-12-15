@@ -100,6 +100,71 @@ public class TitleProgressionTests
     private static TitleResource Resource(int id) => new(id, id, new short[] { 96 },
         new decimal[] { 512 }, new decimal[] { 40 }, false, "", "");
 
+    private sealed class SaveCounter : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        public int Saves;
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref Saves);
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    [Test]
+    public async Task A_kill_no_condition_counts_skips_the_evaluation_until_the_session_says_something_new()
+    {
+        var saves = new SaveCounter();
+        var options = new DbContextOptionsBuilder<TelecasterContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString(), o => o.EnableNullChecks(false)).AddInterceptors(saves).Options;
+        var world = MonsterProgressionTests.World(); world.TryGetInstance(0, out var monster).Should().BeTrue();
+        var resources = new ProgressionResources
+        {
+            Titles = new[] { Resource(1), Resource(2) },
+            ConditionTypes = new[]
+            {
+                new TitleConditionType(20, 9001, new[] { 1000, 0, 0 }, true),
+                new TitleConditionType(21, 1001, new[] { monster.MonsterId, 0, 0 }, false),
+                new TitleConditionType(22, 1001, new[] { monster.MonsterId + 1, 0, 0 }, false)
+            },
+            Conditions = new[] { new TitleCondition(1, 0, 20, 1, true), new TitleCondition(2, 0, 22, 1, true) }
+        };
+        var catalog = new TitleCatalog(resources);
+        var stats = new StatService(StatCatalogTestFactory.Create(), A.Fake<IItemStatCatalog>(),
+            A.Fake<ISkillPassiveCatalog>(), A.Fake<IStateCatalog>(), catalog);
+        var client = StorageTestHarness.NewGameClient(new StorageTestHarness.FrameConnection(Array.Empty<byte>()));
+        var info = StorageTestHarness.Session(client);
+        info.CharacterHandle = 1; info.CharacterName = "Titles";
+        info.CharacterJob = StatCatalogTestFactory.KnownJob; info.CharacterLevel = 5;
+        await using (var db = new TelecasterContext(options))
+        { db.Characters.Add(new CharacterEntity { Id = 1, CharacterName = "Titles" }); await db.SaveChangesAsync(); }
+        var service = new TitleService(options, new CharacterGate(), catalog, stats);
+        await service.RefreshAsync(client);
+        var afterLogin = saves.Saves;
+
+        // A monster no condition counts, nothing new in the session: no evaluation, no query, no save.
+        catalog.KilledMonsterIds.Should().Contain(monster.MonsterId);
+        var other = monster with { MonsterId = monster.MonsterId + 2, TamingId = 0 };
+        await service.RecordMonsterKillAsync(client, other);
+        saves.Saves.Should().Be(afterLogin);
+
+        // The gold crossed a title's threshold since: the next kill evaluates again and the title comes, as before.
+        info.CharacterGold = 1000;
+        await service.RecordMonsterKillAsync(client, other);
+        saves.Saves.Should().Be(afterLogin + 1);
+        (await service.GetOwnedAsync(client)).Should().Equal(1);
+
+        // A counted monster always evaluates and counts.
+        var counted = saves.Saves;
+        await service.RecordMonsterKillAsync(client, monster);
+        saves.Saves.Should().BeGreaterThan(counted);
+        await using var check = new TelecasterContext(options);
+        var state = await check.CharacterTitleStates.SingleAsync();
+        state.ConditionCounts[Array.IndexOf(state.ConditionIds, 21)].Should().Be(1);
+    }
+
     [Test]
     public void Title_effects_use_all_eight_options()
     {

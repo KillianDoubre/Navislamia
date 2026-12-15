@@ -32,6 +32,10 @@ public static class ServerMetrics
     public static readonly Histogram<double> SendDelay =
         Meter.CreateHistogram<double>("navislamia.send.delay", "ms", "Queue-to-socket delay of an outgoing batch");
 
+    /// <summary>The frames one socket write carried: what the send loop managed to coalesce.</summary>
+    public static readonly Histogram<int> FramesPerWrite =
+        Meter.CreateHistogram<int>("navislamia.send.frames", "{frame}", "Frames coalesced into one socket write");
+
     public static readonly Counter<long> BytesSent =
         Meter.CreateCounter<long>("navislamia.send.bytes", "By", "Bytes written to client and auth sockets");
 

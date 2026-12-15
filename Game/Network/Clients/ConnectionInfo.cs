@@ -641,6 +641,12 @@ public class ConnectionInfo
     /// <summary>Mark refreshes asked and not yet done: one runs at a time, a request during it runs it once more.</summary>
     public int NpcQuestMarkRequests;
     public Dictionary<int, byte> LearnedSkills { get; } = new();
+
+    /// <summary>
+    /// What the last title evaluation read from the session (<c>TitleService.Signature</c>): a kill that counts no title
+    /// condition skips the evaluation while the session still says the same. Null until the first evaluation.
+    /// </summary>
+    public volatile long[] TitleSignature;
     public float X { get; set; }
     public float Y { get; set; }
     public float Z { get; set; }
@@ -934,6 +940,7 @@ public class ConnectionInfo
         PassiveEffects = Array.Empty<StatEffect>();
         BuffEffects = Array.Empty<StatEffect>();
         MainTitleId = 0;
+        TitleSignature = null;
         TitleEffects = Array.Empty<StatEffect>();
         SubTitleIds = new int[Navislamia.Game.Services.Progression.TitleCatalog.SubTitleCount];
         MainTitleLockedUntil = 0;

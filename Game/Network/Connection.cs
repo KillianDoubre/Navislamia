@@ -56,6 +56,12 @@ public class Connection : IConnection
     /// <summary>A queued message and when it was queued (0 while nobody measures <see cref="ServerMetrics.SendDelay"/>).</summary>
     private readonly record struct Outgoing(byte[] Buffer, long QueuedAt, bool Sensitive = false);
 
+    /// <summary>
+    /// Below this many queued messages, the send loop yields once before draining so the rest of a run being queued
+    /// joins the same socket write (<see cref="SendLoop"/>). A deeper queue is drained at once: it is a burst already.
+    /// </summary>
+    private const int CoalesceBelow = 8;
+
     /// <summary>Caps how much of a burst is copied into one pooled buffer before it is flushed.</summary>
     private const int MaxSendBatchBytes = 64 * 1024;
 
@@ -326,10 +332,27 @@ public class Connection : IConnection
                     total += message.Buffer.Length;
                 }
 
+                // The loop wakes on the first message of what is usually a run of them: a synchronisation queues
+                // a peer's ENTER, its wear, its companions and the walk one after the other, a broadcast reaches
+                // every observer from one thread. With only a few messages in hand, yielding once lets the producer
+                // finish that run so it leaves in the same write — one system call instead of several, at the cost
+                // of one pass through the thread pool (microseconds), never a timer: nothing is held back waiting
+                // for traffic that is not coming. A larger batch is a burst already and leaves at once.
+                if (pending.Count > 0 && pending.Count < CoalesceBelow && total < MaxSendBatchBytes)
+                {
+                    await Task.Yield();
+                    while (total < MaxSendBatchBytes && _sendChannel.Reader.TryRead(out var message))
+                    {
+                        pending.Add(message);
+                        total += message.Buffer.Length;
+                    }
+                }
+
                 if (total > 0)
                 {
                     await SendBatchAsync(pending, total);
                     ServerMetrics.BytesSent.Add(total);
+                    if (ServerMetrics.FramesPerWrite.Enabled) ServerMetrics.FramesPerWrite.Record(pending.Count);
                     if (oldestQueuedAt != 0) ServerMetrics.SendDelay.Record(ServerMetrics.ElapsedMs(oldestQueuedAt));
                 }
             }

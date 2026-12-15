@@ -32,12 +32,31 @@ public sealed class TitleCatalog
         Titles = resources.Titles.ToDictionary(t => t.Id);
         Types = resources.ConditionTypes.ToDictionary(t => t.Id);
         Conditions = resources.Conditions.GroupBy(c => c.TitleId).ToDictionary(g => g.Key, g => g.ToArray());
+        _periods = Titles.Values.Where(t => t.Periodic).ToDictionary(t => t.Id, t =>
+            DateTime.TryParse(t.Begin, CultureInfo.InvariantCulture, DateTimeStyles.None, out var begin)
+            && DateTime.TryParse(t.End, CultureInfo.InvariantCulture, DateTimeStyles.None, out var end)
+                ? ((DateTime, DateTime)?)(begin, end)
+                : null);
+        PeriodicTitleIds = _periods.Keys.OrderBy(id => id).ToArray();
+        KilledMonsterIds = Types.Values.Where(t => t.Category == 1001 && t.Values is { Length: > 0 }).Select(t => t.Values[0]).ToHashSet();
+        KilledTamingIds = Types.Values.Where(t => t.Category == 1002 && t.Values is { Length: > 0 }).Select(t => t.Values[0]).ToHashSet();
     }
 
+    /// <summary>
+    /// The window of each periodic title, parsed once: an availability is asked at every title evaluation and every stat
+    /// computation. A title whose dates do not parse has no window, and is never available (as before).
+    /// </summary>
+    private readonly Dictionary<int, (DateTime Begin, DateTime End)?> _periods;
+
+    /// <summary>The monsters a kill condition counts (category 1001) and the taming ids a tame-kill one counts (1002).</summary>
+    public IReadOnlySet<int> KilledMonsterIds { get; }
+    public IReadOnlySet<int> KilledTamingIds { get; }
+
+    /// <summary>The periodic titles, whose availability depends on the date.</summary>
+    public IReadOnlyList<int> PeriodicTitleIds { get; }
+
     public bool IsAvailable(int id, DateTime now) => Titles.TryGetValue(id, out var title)
-        && (!title.Periodic || (DateTime.TryParse(title.Begin, CultureInfo.InvariantCulture, DateTimeStyles.None, out var begin)
-            && DateTime.TryParse(title.End, CultureInfo.InvariantCulture, DateTimeStyles.None, out var end)
-            && now >= begin && now <= end));
+        && (!title.Periodic || (_periods[id] is { } window && now >= window.Begin && now <= window.End));
 
     public IReadOnlyList<StatEffect> GetEffects(int id) => IsAvailable(id, DateTime.UtcNow)
         ? ItemStatCatalog.BuildEffects(new ItemEffectFields(id, ItemType.Etc,

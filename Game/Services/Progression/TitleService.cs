@@ -78,13 +78,78 @@ public sealed class TitleService : ITitleService
 
     public Task RefreshAsync(GameClient client) => UpdateAsync(client, null);
 
-    public Task RecordMonsterKillAsync(GameClient client, MonsterInstance monster) => UpdateAsync(client, counts =>
+    public Task RecordMonsterKillAsync(GameClient client, MonsterInstance monster)
     {
-        foreach (var type in _catalog.Types.Values)
-            if (type.Category == 1001 && type.Values[0] == monster.MonsterId
-                || type.Category == 1002 && monster.TamingId > 0 && type.Values[0] == monster.TamingId)
-                counts[type.Id] = type.Set ? 1 : CombatRewards.AddProgress(counts.GetValueOrDefault(type.Id), 1);
-    });
+        // A kill no condition counts changes no counter. The evaluation would then only re-read what the session can
+        // tell (gold, skills, PK, immorality, PC bang, cards, the date windows): when none of it moved since the last
+        // evaluation, the stored state is exactly what that evaluation produced, and running it again would open,
+        // acquire and save nothing. That re-reading — four queries and a save under the character's gate, at every
+        // kill — was the hot spot of the 500-client combat test (docs/packet-specs/test-de-charge.md).
+        var counted = _catalog.KilledMonsterIds.Contains(monster.MonsterId)
+                      || monster.TamingId > 0 && _catalog.KilledTamingIds.Contains(monster.TamingId);
+        if (!counted && client.ConnectionInfo.TitleSignature is { } last && Signature(client.ConnectionInfo) is { } now
+            && last.AsSpan().SequenceEqual(now))
+        {
+            return Task.CompletedTask;
+        }
+
+        return UpdateAsync(client, counts =>
+        {
+            foreach (var type in _catalog.Types.Values)
+                if (type.Category == 1001 && type.Values[0] == monster.MonsterId
+                    || type.Category == 1002 && monster.TamingId > 0 && type.Values[0] == monster.TamingId)
+                    counts[type.Id] = type.Set ? 1 : CombatRewards.AddProgress(counts.GetValueOrDefault(type.Id), 1);
+        });
+    }
+
+    /// <summary>
+    /// The value of a condition the session itself answers (gold, PC bang, PK, immorality, creature cards), or null for
+    /// one it does not. Shared by the evaluation and by <see cref="Signature"/>, so both read the session the same way.
+    /// </summary>
+    private static long? SessionValue(TitleConditionType type, ConnectionInfo info, IReadOnlyCollection<TitleEvents.Card> cards) =>
+        type.Category switch
+        {
+            9001 => info.CharacterGold >= type.Values[0] ? 1 : 0,
+            TitleEvents.PcBangMode => type.Values is { Length: >= 3 } && type.Values[0] == info.PcBangMode
+                && type.Values[1] == 0 && type.Values[2] == 0 ? 1 : 0,
+            6001 => info.PkMode ? 1 : 0,
+            6101 => info.ImmoralPoint >= type.Values[0] && info.ImmoralPoint <= type.Values[1] ? 1 : 0,
+            _ => TitleEvents.FromCards(type, cards)
+        };
+
+    /// <summary>
+    /// Everything an evaluation reads from outside the stored title state, except the quests (their start and end
+    /// refresh the titles themselves, <c>QuestService</c>): each session-answered condition, each skill condition
+    /// against the session's learned skills, and the date window of each periodic title. Null when the session cannot
+    /// be read safely, which forces a full evaluation.
+    /// </summary>
+    private long[] Signature(ConnectionInfo info)
+    {
+        try
+        {
+            var cards = CardsOf(info);
+            var now = DateTime.UtcNow;
+            var values = new long[_catalog.Types.Count + _catalog.PeriodicTitleIds.Count];
+            var i = 0;
+            foreach (var type in _catalog.Types.Values)
+            {
+                values[i++] = type.Category switch
+                {
+                    4001 or 4002 => 0,
+                    7001 => info.LearnedSkills.TryGetValue(type.Values[0], out var level) && level >= type.Values[1] ? 1 : 0,
+                    _ => SessionValue(type, info, cards) ?? long.MinValue
+                };
+            }
+
+            foreach (var id in _catalog.PeriodicTitleIds) values[i++] = _catalog.IsAvailable(id, now) ? 1 : 0;
+            return values;
+        }
+        catch (InvalidOperationException)
+        {
+            // The learned skills are being written by the client's thread: judge again, fully.
+            return null;
+        }
+    }
 
     public async Task<bool> SetConditionAsync(GameClient client, int conditionId, long count)
     {
@@ -117,6 +182,7 @@ public sealed class TitleService : ITitleService
                 var started = (await db.CharacterQuests.IgnoreQueryFilters().Where(q => q.CharacterId == character.Id)
                     .Select(q => q.Code).ToArrayAsync()).ToHashSet();
                 var cards = CardsOf(client.ConnectionInfo);
+                var signature = Signature(client.ConnectionInfo);
                 var ended = (await db.CharacterQuestCompletions.Where(q => q.CharacterId == character.Id)
                     .Select(q => q.Code).ToArrayAsync()).ToHashSet();
                 foreach (var type in _catalog.Types.Values)
@@ -126,13 +192,7 @@ public sealed class TitleService : ITitleService
                         4001 => started.Contains(type.Values[0]) || ended.Contains(type.Values[0]) ? 1 : 0,
                         4002 => ended.Contains(type.Values[0]) ? 1 : 0,
                         7001 => character.Skills?.Any(s => s.SkillId == type.Values[0] && s.Level >= type.Values[1]) == true ? 1 : 0,
-                        9001 => client.ConnectionInfo.CharacterGold >= type.Values[0] ? 1 : 0,
-                        TitleEvents.PcBangMode => type.Values is { Length: >= 3 } && type.Values[0] == client.ConnectionInfo.PcBangMode
-                            && type.Values[1] == 0 && type.Values[2] == 0 ? 1 : 0,
-                        6001 => client.ConnectionInfo.PkMode ? 1 : 0,
-                        6101 => client.ConnectionInfo.ImmoralPoint >= type.Values[0]
-                            && client.ConnectionInfo.ImmoralPoint <= type.Values[1] ? 1 : 0,
-                        _ => TitleEvents.FromCards(type, cards)
+                        _ => SessionValue(type, client.ConnectionInfo, cards)
                     };
                     if (value.HasValue) counters[type.Id] = value.Value;
                 }
@@ -165,6 +225,8 @@ public sealed class TitleService : ITitleService
                     if (subs[slot] != 0 && !_catalog.IsAvailable(subs[slot], DateTime.UtcNow)) subs[slot] = 0;
                 character.SubTitleIds = subs;
                 await db.SaveChangesAsync();
+                // What this evaluation read: a later kill that counts nothing skips it while the session says the same.
+                client.ConnectionInfo.TitleSignature = signature;
                 ApplySelection(client, character.MainTitleId, subs);
                 foreach (var id in acquired) client.Connection.Send(GameChatPackets.BuildChat("@SYSTEM", 2,
                     $"Title acquired: {id}. /titles, /title <id>"));

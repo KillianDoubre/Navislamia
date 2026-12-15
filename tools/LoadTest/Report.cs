@@ -216,7 +216,7 @@ public static class Report
             r.AppendLine();
         }
 
-        var other = srv.Histograms.Where(h => h.Key.StartsWith("navislamia.visibility") || h.Key.StartsWith("navislamia.send")).ToList();
+        var other = srv.Histograms.Where(h => h.Key.StartsWith("navislamia.visibility") || h.Key.StartsWith("navislamia.send.delay")).ToList();
         if (other.Count > 0)
         {
             r.AppendLine("| Mesure (serveur, ms) | n | p50 typique | p95 / p99 de la pire seconde |");
@@ -238,6 +238,9 @@ public static class Report
             r.AppendLine();
         }
 
+        if (srv.Histograms.TryGetValue("navislamia.send.frames", out var frames) && frames.Count > 0)
+            r.AppendLine($"Écritures sur les sockets : {N(frames.Count / s.Seconds)} par seconde, {N(frames.TypicalP50, "0.#")} trame(s) par écriture en médiane " +
+                         $"(p95 {N(frames.WorstP95, "0.#")} dans la pire seconde).");
         if (srv.Counters.TryGetValue("navislamia.send.bytes", out var bytes))
             r.AppendLine($"Le serveur a écrit {N(bytes / s.Seconds / 1024, "0.0")} Kio/s sur ses sockets ; {N(srv.Counters.GetValueOrDefault("navislamia.receive.frames") / s.Seconds)} trames de jeu reçues par seconde.");
         r.AppendLine();
@@ -253,7 +256,7 @@ public static class Report
     }
 
     private static string Label(string key) =>
-        key.StartsWith("navislamia.send") ? "Délai d'envoi (file → socket)"
+        key.StartsWith("navislamia.send.delay") ? "Délai d'envoi (file → socket)"
         : key.Contains("op=objects") ? "Visibilité des objets (PNJ, monstres, props, objets)"
         : key.Contains("op=players") ? "Visibilité entre joueurs (diffusion d'une marche)"
         : key;
@@ -280,7 +283,7 @@ public static class Report
                 yield return $"la boucle « {loop} » dépasse son intervalle ({h.WorstP99:0} ms pour {budget:0} ms).";
         }
 
-        if (srv.Histograms.FirstOrDefault(h => h.Key.StartsWith("navislamia.send")).Value is { WorstP99: > 50 } send)
+        if (srv.Histograms.FirstOrDefault(h => h.Key.StartsWith("navislamia.send.delay")).Value is { WorstP99: > 50 } send)
             yield return $"délai d'envoi du serveur : p99 {send.WorstP99:0} ms dans la pire seconde.";
     }
 }
