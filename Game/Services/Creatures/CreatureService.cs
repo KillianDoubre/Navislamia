@@ -156,7 +156,7 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
     private readonly IPartyService _parties;
     private readonly IBuffCatalog _skills;
     private readonly ICombatRandom _random;
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
     private readonly Dictionary<long, Taming> _tamings = new();
     private readonly Dictionary<uint, SummonMove> _moves = new();
     private readonly Dictionary<uint, SummonSwing> _swings = new();

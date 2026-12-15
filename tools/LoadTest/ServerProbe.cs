@@ -17,7 +17,7 @@ namespace Navislamia.LoadTest;
 public sealed class ServerProbe : IDisposable
 {
     private readonly Process _process;
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
     private readonly EventPipeSession? _session;
     private readonly Task? _reader;
     private readonly CancellationTokenSource _stop = new();

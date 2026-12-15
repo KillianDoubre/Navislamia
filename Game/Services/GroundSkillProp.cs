@@ -11,7 +11,7 @@ namespace Navislamia.Game.Services;
 /// <summary>The static world actor of a persistent skill, including late observers and LEAVE.</summary>
 public sealed class GroundSkillProp
 {
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<GameClient, uint> _seen = new();
     private readonly Func<IEnumerable<GameClient>> _clients;
     private readonly Func<GameClient, uint> _caster;

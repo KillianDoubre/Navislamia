@@ -76,7 +76,7 @@ public partial class SkillCastService : ISkillCastService
     /// <summary>How long past its casting time a prop stays held by a cast that never ended.</summary>
     private const uint PropCastGrace = 200;
     private readonly Compete.ICompeteService _compete;
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
     private readonly List<GameClient> _clients = new();
 
     public SkillCastService(IBuffCatalog catalog, IStatService statService, IStateCatalog stateCatalog,

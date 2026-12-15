@@ -20,7 +20,7 @@ public sealed class SecurityNoService
 {
     private sealed class State
     {
-        public readonly object Gate = new();
+        public readonly System.Threading.Lock Gate = new();
         public int Mode, AccountId;
         public uint Handle;
         public string Account = "", Character = "";

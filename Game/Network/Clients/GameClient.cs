@@ -1652,7 +1652,7 @@ public class GameClient : Client
         }
     }
 
-    private readonly object _saveLock = new();
+    private readonly System.Threading.Lock _saveLock = new();
     private Task _periodicSave = Task.CompletedTask;
     private bool _periodicSaveRunning;
     private bool _leavingWorld;

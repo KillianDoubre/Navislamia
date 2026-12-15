@@ -19,7 +19,7 @@ public class NpcSpawnService : INpcSpawnService
     private readonly GameRuleOptions _rules;
     private readonly Func<DateTime> _utcNow;
     private readonly IReadOnlyDictionary<long, int> _clientFlags;
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
     private SpatialIndex<NpcResourceEntity> _index;
 
     public NpcSpawnService(INpcResourceRepository repository, IOptions<GameRuleOptions> rules = null,

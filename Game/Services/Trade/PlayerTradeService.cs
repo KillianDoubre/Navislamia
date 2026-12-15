@@ -34,7 +34,7 @@ public sealed class PlayerTradeService : IPlayerTradeService
     private readonly ICharacterService _characters;
     private readonly IPlayerVisibilityService _players;
     private readonly Weight.ICarriedWeightService _weights;
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<uint, TradeSide> _trades = new();
     private readonly HashSet<(uint From, uint To)> _requests = new();
 

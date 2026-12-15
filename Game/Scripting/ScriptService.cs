@@ -13,7 +13,7 @@ namespace Navislamia.Game.Scripting;
 public class ScriptService : IScriptService
 {
     private readonly Script _luaVm = new();
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly ILogger<ScriptService> _logger;
     private MonsterScriptContext _monster;
     private QuestScriptContext _quest;

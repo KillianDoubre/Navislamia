@@ -25,7 +25,7 @@ public sealed class Bot
     private readonly CharacterTemplates _templates;
     private readonly RunMetrics _metrics;
     private readonly Random _random;
-    private readonly object _state = new();
+    private readonly System.Threading.Lock _state = new();
     private readonly Dictionary<uint, (float X, float Y)> _monsters = new();
 
     private PacketLink? _game;

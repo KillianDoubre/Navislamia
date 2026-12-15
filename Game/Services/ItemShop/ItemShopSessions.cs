@@ -16,7 +16,7 @@ public sealed record ItemShopSession(string Token, long AccountId, long Characte
 /// </summary>
 public sealed class ItemShopSessions
 {
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<int, Ticket> _tickets = new();
     private readonly Dictionary<string, Entry> _sessions = new(StringComparer.Ordinal);
     private readonly Func<DateTime> _now;

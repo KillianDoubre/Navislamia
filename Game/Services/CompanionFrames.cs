@@ -7,7 +7,7 @@ namespace Navislamia.Game.Services;
 /// <summary>A summon in the world: its handle, what it was entered with and where.</summary>
 public sealed record SummonPresence(uint Handle, SummonWorldEntry Entry, float X, float Y, byte Layer)
 {
-    public object BuffLock { get; } = new();
+    public System.Threading.Lock BuffLock { get; } = new();
     public List<Buffs.ActiveBuff> ActiveBuffs { get; } = new();
     public ushort NextStateHandle { get; set; }
     public int Hp { get; set; } = Entry.Hp;

@@ -10,7 +10,7 @@ namespace Navislamia.Game.Services;
 public sealed class SkillEffectScheduler : IDisposable
 {
     private sealed record Effect(uint Due, uint Interval, int Remaining, Func<uint, bool> Fire, Action Complete);
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly List<Effect> _pending = new();
     private readonly List<GroundSkillProp> _props = new();
     private readonly CancellationTokenSource _stop = new();

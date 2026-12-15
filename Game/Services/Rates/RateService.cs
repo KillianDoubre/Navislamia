@@ -28,7 +28,7 @@ public class RateService : IRateService
     private readonly Func<DateTime> _clock;
     private readonly RateEventBook _book = new();
     private readonly Random _random = new();
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
 
     public RateService(IOptionsMonitor<RatesOptions> options) : this(options, () => DateTime.UtcNow)
     {

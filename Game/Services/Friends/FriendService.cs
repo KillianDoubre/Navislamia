@@ -55,7 +55,7 @@ public sealed class FriendService : IFriendService
 
     private readonly ILogger _logger = Log.ForContext<FriendService>();
     private readonly IFriendStore _store;
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<long, Book> _books = new();
 
     public FriendService(IFriendStore store) => _store = store;

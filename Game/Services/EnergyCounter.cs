@@ -11,7 +11,7 @@ public sealed class EnergyCounter
     public const uint UpkeepTicks = 180000;
     public const int Maximum = 10;
     private readonly Queue<uint> _expires = new();
-    public object Gate { get; } = new();
+    public System.Threading.Lock Gate { get; } = new();
     public int Count { get { lock (Gate) return _expires.Count; } }
     public int Add(int amount, int capacity, uint now)
     {

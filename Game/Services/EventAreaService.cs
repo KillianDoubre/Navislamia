@@ -35,7 +35,7 @@ public class EventAreaService : IEventAreaService
         public HashSet<int> Present = new();
         public bool Closing;
         public byte Layer;
-        public readonly object Gate = new();
+        public readonly System.Threading.Lock Gate = new();
     }
 
     /// <summary>Side of a grid cell, in world units. A map is 16 128 units wide.</summary>

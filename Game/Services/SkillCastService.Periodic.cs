@@ -10,7 +10,7 @@ namespace Navislamia.Game.Services;
 
 public partial class SkillCastService
 {
-    private readonly object _periodicGate = new();
+    private readonly System.Threading.Lock _periodicGate = new();
 
     private SupportTarget StateCaster(GameClient owner, uint handle) => handle == 0
         ? new SupportTarget(owner) : SupportUnits(owner).FirstOrDefault(t => t.Handle == handle);

@@ -155,7 +155,7 @@ public sealed class EtherealWear : IEtherealWear
     private readonly ICreatureEvents _creatures;
     private readonly Dictionary<int, JobWearFields> _jobs;
     private readonly Dictionary<GameClient, Pending> _pending = new();
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
 
     private sealed class Pending
     {

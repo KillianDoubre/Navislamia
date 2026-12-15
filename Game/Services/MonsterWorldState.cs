@@ -39,8 +39,8 @@ public partial class MonsterWorldState
     private const int MoveIntervalMinMs = 6000;
     private const int MoveIntervalMaxMs = 12000;
 
-    private readonly object _loadLock = new();
-    private readonly object _stateLock = new();
+    private readonly System.Threading.Lock _loadLock = new();
+    private readonly System.Threading.Lock _stateLock = new();
 
     private readonly Dictionary<long, int> _currentHp = new();
     private readonly Dictionary<long, int> _currentMp = new();

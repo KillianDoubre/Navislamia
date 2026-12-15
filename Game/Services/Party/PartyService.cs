@@ -154,7 +154,7 @@ public sealed partial class PartyService : IPartyService
     private readonly IPlayerVisibilityService _players;
     private readonly IStatService _stats;
     private readonly IBannedWordsRepository _bannedWords;
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<int, PartyState> _parties = new();
     private readonly Dictionary<long, int> _partyOf = new();
     private int _nextPartyId;

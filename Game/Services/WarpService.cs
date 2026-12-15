@@ -139,7 +139,7 @@ public class WarpService : IWarpService
         }
     }
 
-    private static void LeaveAll(GameClient client, object visibilityLock, Dictionary<long, uint> spawned,
+    private static void LeaveAll(GameClient client, System.Threading.Lock visibilityLock, Dictionary<long, uint> spawned,
         Dictionary<uint, long> idsByHandle = null)
     {
         lock (visibilityLock)

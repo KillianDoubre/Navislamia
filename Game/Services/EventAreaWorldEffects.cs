@@ -25,7 +25,7 @@ public sealed class EventAreaWorldEffects : IEventAreaWorldEffects, IDisposable
     private readonly IFieldPropCatalog _catalog;
     private readonly IFieldPropService _stream;
     private readonly Dictionary<long,uint> _expires = new();
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly Timer _timer;
     public EventAreaWorldEffects(MonsterWorldState world, IMonsterSpawnService monsters, IPlayerVisibilityService players,
         IDynamicFieldProps props, IFieldPropCatalog catalog, IFieldPropService stream)

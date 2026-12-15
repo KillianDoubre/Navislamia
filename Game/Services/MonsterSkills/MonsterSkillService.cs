@@ -48,7 +48,7 @@ public class MonsterSkillService : IMonsterSkillService
     private readonly ICharacterService _characters;
     private readonly IMonsterSpawnService _spawns;
     private readonly IQuestService _quests;
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly HashSet<(long Id, int Life)> _casting = new();
 
     public MonsterSkillService(IMonsterSkillCatalog catalog, MonsterWorldState world, ICombatService combat,

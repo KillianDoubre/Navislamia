@@ -35,7 +35,7 @@ public sealed class DungeonRoom
 /// <summary>Shared with WarpService so every departure releases a lease, including resurrection and teleports.</summary>
 public sealed class DungeonRooms
 {
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<DungeonRoomKey, DungeonRoom> _rooms = new();
     private readonly Dictionary<GameClient, (DungeonRoom Room, float X, float Y, byte Layer)> _visits = new();
     private readonly MonsterWorldState _monsters;

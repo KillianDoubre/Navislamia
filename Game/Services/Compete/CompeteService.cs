@@ -107,7 +107,7 @@ public sealed class CompeteService : ICompeteService
     private readonly ILogger _logger = Log.ForContext<CompeteService>();
     private readonly IPlayerVisibilityService _players;
     private readonly Func<DateTime> _clock;
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
     private readonly List<CompeteInfo> _competes = new();
     private readonly HashSet<GameClient> _losers = new();
 

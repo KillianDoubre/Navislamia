@@ -24,7 +24,7 @@ public sealed class SecretPortals
     private readonly IMonsterSpawnService _monsterSpawn;
     private readonly IPlayerVisibilityService _players;
     private readonly Random _random;
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
 
     /// <summary>Per respawn entry: the living key monsters and the respawns due.</summary>
     private readonly Dictionary<KeyMonsterRespawn, (List<long> Alive, List<(uint Due, long Dead)> Due)> _respawns = new();

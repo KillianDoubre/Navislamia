@@ -72,7 +72,7 @@ public sealed class HuntaholicService : IHuntaholicService, IHuntaholicEventList
     private readonly Random _random;
     private readonly Auction.IAuctionCatalog _names;
     private readonly IItemUseCatalog _useFlags;
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
     private readonly List<Room> _rooms = new();
     private readonly Dictionary<long, Room> _roomOfMonster = new();
 

@@ -282,7 +282,7 @@ public sealed class VulcanusScenario
 /// </summary>
 public sealed class DungeonEvents
 {
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private Action<long> _monsterKilled;
 
     /// <summary>Adds a listener: the Vulcanus scenario and the secret portals both hear a death.</summary>

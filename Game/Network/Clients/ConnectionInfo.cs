@@ -46,7 +46,7 @@ public class ConnectionInfo
         Array.Empty<Navislamia.Game.Services.Stats.StatEffect>();
 
     /// <summary>Guards <see cref="ActiveBuffs"/>: the expiry tick and the client thread both touch it.</summary>
-    public object BuffLock { get; } = new();
+    public System.Threading.Lock BuffLock { get; } = new();
 
     public List<ActiveBuff> ActiveBuffs { get; } = new();
     public Dictionary<uint, List<ActiveBuff>> StoredSummonBuffs { get; } = new();
@@ -76,7 +76,7 @@ public class ConnectionInfo
     public int CharacterJob { get; set; }
     public int CharacterJobLevel { get; set; }
     public long CharacterExp { get; set; }
-    public object ProgressLock { get; } = new();
+    public System.Threading.Lock ProgressLock { get; } = new();
     public long CharacterJp { get; set; }
 
     /// <summary>The talent points (<c>tp</c>): granted by the master class, spent on talent skills, given back by a reset.</summary>
@@ -93,7 +93,7 @@ public class ConnectionInfo
         set { lock (GoldLock) { _characterGold = value; } }
     }
 
-    public readonly object GoldLock = new();
+    public readonly System.Threading.Lock GoldLock = new();
 
     private long _characterGold;
 
@@ -292,7 +292,7 @@ public class ConnectionInfo
     /// </summary>
     public uint TurnOnPkAt { get; set; }
     public uint TurnOffPkAt { get; set; }
-    public object PkModeLock { get; } = new();
+    public System.Threading.Lock PkModeLock { get; } = new();
 
     /// <summary>
     /// The pet the character has out, called by its cage (<c>PetSummonService</c>), or null. Guarded by
@@ -302,7 +302,7 @@ public class ConnectionInfo
     /// </summary>
     public Navislamia.Game.Services.Pets.ActivePet ActivePet { get; set; }
 
-    public object PetLock { get; } = new();
+    public System.Threading.Lock PetLock { get; } = new();
 
     /// <summary>
     /// The pet handle of each cage, given with its <c>TS_SC_ADD_PET_INFO</c> (351) at world entry or on the first call:
@@ -322,7 +322,7 @@ public class ConnectionInfo
     public Navislamia.Game.Services.SummonPresence[] Summons { get; set; } =
         Array.Empty<Navislamia.Game.Services.SummonPresence>();
 
-    public object SummonLock { get; } = new();
+    public System.Threading.Lock SummonLock { get; } = new();
 
     /// <summary>
     /// The value of the last <c>TM_CS_SET_PET_FILTER</c> (355): the item types the pet collects
@@ -349,7 +349,7 @@ public class ConnectionInfo
     /// <summary>The cast between its <c>ST_Casting</c> and its fire, under <see cref="CastLock"/>.</summary>
     public Navislamia.Game.Services.Casting.PendingCast PendingCast { get; set; }
 
-    public readonly object CastLock = new();
+    public readonly System.Threading.Lock CastLock = new();
 
     /// <summary>
     /// The experience the last death took (<c>StructPlayer</c> <c>+0x1d0</c>): a resurrection gives a share of it
@@ -458,7 +458,7 @@ public class ConnectionInfo
     /// <summary>The tick of the last location check, for the periodic one.</summary>
     public uint LastLocationCheck { get; set; }
 
-    public object LocationLock { get; } = new();
+    public System.Threading.Lock LocationLock { get; } = new();
     public decimal ImmoralPoint { get; set; }
 
     /// <summary>The ethereal stone's durability (<c>Characters.EtherealStoneDurability</c>), seeded at world entry.</summary>
@@ -538,9 +538,9 @@ public class ConnectionInfo
     /// (which always sends 0) nor Navislamia can resolve a position to a location id today.
     /// </summary>
     public int CurrentLocationId { get; set; }
-    public readonly object NpcVisibilityLock = new();
-    public readonly object MonsterVisibilityLock = new();
-    public readonly object PropVisibilityLock = new();
+    public readonly System.Threading.Lock NpcVisibilityLock = new();
+    public readonly System.Threading.Lock MonsterVisibilityLock = new();
+    public readonly System.Threading.Lock PropVisibilityLock = new();
     public Dictionary<long, uint> SpawnedNpcs { get; } = new();
     public Dictionary<uint, long> SpawnedNpcIdsByHandle { get; } = new();
     public Dictionary<long, uint> SpawnedMonsters { get; } = new();
@@ -563,10 +563,10 @@ public class ConnectionInfo
     /// </summary>
     public Dictionary<long, uint> SpawnedPlayers { get; } = new();
 
-    public readonly object GroundItemVisibilityLock = new();
+    public readonly System.Threading.Lock GroundItemVisibilityLock = new();
     public HashSet<uint> SpawnedGroundItems { get; } = new();
 
-    public readonly object PlayerVisibilityLock = new();
+    public readonly System.Threading.Lock PlayerVisibilityLock = new();
 
     /// <summary>
     /// The fixed physical traits of this character, captured at world entry from the entity the local
@@ -674,7 +674,7 @@ public class ConnectionInfo
     public bool StorageSecurityCheck { get; set; } = false;
 
     /// <summary>Guards <see cref="Booth"/>: the receiving thread writes it, readers may not race it.</summary>
-    public readonly object BoothLock = new();
+    public readonly System.Threading.Lock BoothLock = new();
 
     private StartBoothRequest _booth;
 
@@ -746,7 +746,7 @@ public class ConnectionInfo
     /// the same regime as <see cref="BoothLock"/> applies — no reader may race a writer
     /// (docs/packet-specs/socle-booths-visibilite.md §5.2 point 6).
     /// </summary>
-    public readonly object BoothWatchLock = new();
+    public readonly System.Threading.Lock BoothWatchLock = new();
 
     private uint? _watchedBoothHandle;
 
@@ -830,7 +830,7 @@ public class ConnectionInfo
     public uint SummonNameChangeTarget { get; set; }
     public string ScriptWindowTrigger { get; set; } = string.Empty;
     public Navislamia.Game.Services.ScriptWindow ScriptWindow { get; set; }
-    public object NameChangeLock { get; } = new();
+    public System.Threading.Lock NameChangeLock { get; } = new();
     public System.Threading.Tasks.Task NameChangeCompletion { get; set; } = System.Threading.Tasks.Task.CompletedTask;
     public bool IsInvisible { get; set; }
     public uint ChatBlockUntil { get; set; }

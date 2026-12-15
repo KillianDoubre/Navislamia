@@ -28,7 +28,7 @@ public partial class SkillCastService
         public uint GroundStart;
     }
 
-    private readonly object _summonCastGate = new();
+    private readonly System.Threading.Lock _summonCastGate = new();
     private readonly Dictionary<(GameClient, uint), SummonCast> _summonCasts = new();
 
     private bool SummonCasterAlive(SummonCast cast)

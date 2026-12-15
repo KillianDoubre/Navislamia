@@ -33,7 +33,7 @@ public static class WorldObjectStreamer
     /// socle-etats-monstre-entree.md).</param>
     public static void Stream<T>(
         GameClient client,
-        object visibilityLock,
+        System.Threading.Lock visibilityLock,
         IReadOnlyList<T> inRange,
         Func<T, long> getId,
         Func<T, uint, byte[]> buildEnter,

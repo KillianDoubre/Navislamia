@@ -47,7 +47,7 @@ public sealed class FieldPropStates : IFieldPropStates
         public uint CastUntil;
     }
 
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
     private readonly Dictionary<long, State> _states = new();
     private readonly Func<uint> _clock;
 

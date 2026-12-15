@@ -13,7 +13,7 @@ public sealed class Counter
 /// <summary>Every sample of one latency, kept for exact percentiles (a run holds a few hundred thousand at most).</summary>
 public sealed class Recorder
 {
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
     private List<double> _samples = new();
 
     public void Record(double ms)

@@ -520,7 +520,7 @@ public class GroundItemService : IGroundItemService
             var locked = 0;
             try
             {
-                foreach (var member in members) { Monitor.Enter(member.ConnectionInfo.GoldLock); locked++; }
+                foreach (var member in members) { member.ConnectionInfo.GoldLock.Enter(); locked++; }
                 for (var i = 0; i < members.Length; i++)
                     if (!GoldRules.Fits(members[i].ConnectionInfo.CharacterGold,
                         CombatRewards.Share(item.Count, members.Length, i), GoldRules.MaxCarried))
@@ -531,7 +531,7 @@ public class GroundItemService : IGroundItemService
             }
             finally
             {
-                while (locked > 0) Monitor.Exit(members[--locked].ConnectionInfo.GoldLock);
+                while (locked > 0) members[--locked].ConnectionInfo.GoldLock.Exit();
             }
             // Consume before notifying: a network failure must never make credited gold available again.
             _items.TryRemove(item.Handle, out _);

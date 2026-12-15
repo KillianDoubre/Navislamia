@@ -53,7 +53,7 @@ public partial class CombatService : ICombatService
     private readonly Progression.ITitleService _titles;
     private readonly Guilds.GuildRuntime _guilds;
     private readonly Guilds.GuildCombatEvents _guildEvents;
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
     private readonly Dictionary<GameClient, AttackSession> _sessions = new();
     private readonly Dictionary<long, GameClient> _lastAttacker = new();
     private readonly List<PendingLeave> _pendingLeaves = new();

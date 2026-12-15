@@ -49,7 +49,7 @@ public sealed class DynamicFieldProps : IDynamicFieldProps
     /// <summary>Far above the world props' indexes (3 189 today).</summary>
     public const long FirstInstanceId = 1L << 40;
 
-    private readonly object _gate = new();
+    private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<long, DynamicFieldProp> _props = new();
     private long _nextInstanceId = FirstInstanceId;
 

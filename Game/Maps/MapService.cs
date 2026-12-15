@@ -27,11 +27,11 @@ namespace Navislamia.Game.Maps
         private readonly IScriptService _scriptService;
 
         private readonly QuadTree _qtLocationInfo;
-        private readonly object _locationSync = new();
+        private readonly System.Threading.Lock _locationSync = new();
         private static Dictionary<int, PropContactScriptInfo> _propScriptInfo;
         private static Dictionary<int, List<EventAreaInfo>> _eventAreaInfo;
         private static EventAreaInfo[] _eventAreaSnapshot = Array.Empty<EventAreaInfo>();
-        private static readonly object EventAreaSync = new();
+        private static readonly System.Threading.Lock EventAreaSync = new();
 
         /// <summary>
         /// Set when an area was added since the snapshot was taken. The snapshot used to be rebuilt after
