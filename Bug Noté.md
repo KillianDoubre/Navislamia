@@ -31,6 +31,7 @@
 - Marqueurs « ! » et « ? » au-dessus des PNJ de quête
 - Formation de créatures avec Creature Control 3 et les cartes 170 + 173
 - Portraits des créatures dans la fenêtre de formation (se reconnecter une fois pour que les cartes existantes reçoivent leur code)
+- Numéro de sécurité (après activation, voir Décisions) : coffre avec code faux puis bon, fermeture/réouverture du coffre, suppression d'un personnage au lobby avec code faux puis bon (résultat 18 attendu sur un code faux)
 
 ## Ferme de créatures — restes
 
@@ -54,7 +55,7 @@
 
 ## Décisions (2026-10-06)
 
-- Numéro de sécurité (9002-9011) : oui, à faire (stockage et vérification du code, transport vers le serveur d'authentification)
+- ~~Numéro de sécurité (9002-9011) : oui, à faire (stockage et vérification du code, transport vers le serveur d'authentification)~~ — fusionné le 2026-12-15 (branche codex/securite-boutique-instances) : coffre et suppression de personnage demandent le code (9004) et le font vérifier par l'AuthServer (40001/40000). Désactivé par défaut : poser le code d'un compte avec `dotnet run --project AuthServer -c Release -- --security-no-set <compte>`, puis activer GameRules:UseSecurityNo, UseSecurityNoForStorage et UseSecurityNoForDeletingCharacter (docs/packet-specs/socle-numero-securite.md). Au premier démarrage, l'AuthServer applique sa migration (colonne Accounts.SecurityNoHash) au lieu de EnsureCreated
 - ~~Boutique payante et coffre commercial (10001 et suivants) : à faire~~ — livré le 2026-10-11 : `/cshop` (bouton de boutique) ouvre la page servie par le serveur (http://127.0.0.1:4680), 52 objets « cash » payés en points de compte (`/addcash <points> [nom]` en MJ, `/cash` pour le solde), les achats arrivent dans l'« Item Box » de l'inventaire ; le retrait répond comme l'officiel. Relancer le client avec `launch-client.ps1` (il passe désormais `/cash` et `/shop.url`). Fiche 10000-open-item-shop.md, *Boutique livrée* — à vérifier en jeu
 - ~~Instances 50000, 60000 et 70000 sans monstre après le filtre 7.3 : à vérifier~~ — vérifié le 2026-10-07 : 40000 à 70000 sont des instances 9.4, absentes des tables Epic 7 ; la carte de 50000 et les libellés du menu des Vanguards manquent au client. Retirées ; en 7.3 il ne reste que Vulcanus et Cubric, et les Vanguards ne proposent plus ces téléportations (socle-donjons-instances-secrets.md, fin)
 - Anti-triche 54, 57 et 59 : à prendre en charge si besoin, utilité à trouver

@@ -1,157 +1,112 @@
-# Reste à faire — état au 4 octobre 2026
+# Reste à faire — état au 15 décembre 2026
 
 Liste de ce qui n'est pas fini sur `master`, par priorité. Le détail de chaque point est dans la fiche citée
-(`docs/packet-specs/`) ou dans `CLAUDE.md` (*Current limitations*).
+(`docs/packet-specs/`), dans `inventaire-client-73.md` (*Trous connus*) ou dans `CLAUDE.md` (*Current limitations*).
+Les bugs constatés en jeu et les décisions de Killian vivent dans `Bug Noté.md` à la racine.
 
-Dernière validation du lot guildes/titres/classements/zones : **3 554 tests ordinaires réussis**,
-compilation Release du serveur sans erreur. Les essais PostgreSQL en schémas isolés vérifient les
-guildes, l'annulation complète d'un don en échec, les dons concurrents, le classement et les 187
-ressources de zones. Ces essais n'appliquent pas les migrations aux schémas de jeu en production.
+**Validation** : 4 222 tests ordinaires réussis (2 ignorés sans `NAVISLAMIA_TEST_POSTGRES`, réussis eux aussi sur
+PostgreSQL 18 avec la variable), compilation Release sans erreur, après la fusion du numéro de sécurité.
+**Couverture du protocole** : le client 7.3 aiguille 131 ids ; 18 ne sont pas déclarés côté serveur (voir §4).
+
+## 0. Livré depuis le 4 octobre
+
+- Numéro de sécurité 9004/9005, vérifié par l'AuthServer (40001/40000), fusionné le 2026-12-15, **désactivé par
+  défaut** (`socle-numero-securite.md`).
+- Ferme de créatures complète : 6000-6008, coût en tickets, dépôt, reprise, soin et cadeau, marché (`socle-ferme-creatures-officielle.md`).
+- Boutique d'objets `/cshop` et coffre `/cstorage` (`10000-open-item-shop.md`).
+- Changement de race, remise à zéro de la classe maître et compétences de talent (`socle-changement-metier.md` §8).
+- Contrôle officiel des déplacements, marqueurs de quête, PNJ et props d'événement filtrés par période, spawns
+  remis à l'échelle officielle, épouvantails d'entraînement, objets à sort incantés pour de vrai, monture par
+  objet, ramassage officiel, persistance des groupes et équipes d'attaque, test de charge à 100 clients.
 
 ## 1. À vérifier en jeu (livré, jamais essayé avec le client)
 
-- **Guildes : emblèmes, annonces et classement** (`socle-guildes-emblemes-annonces-classement.md`) :
-  upload officiel, notices, `/glist`, `/granking`. Les URL publiques d'emblème/bannière sont à configurer.
-- **Titres de siège, meurtre PK et PC bang** (`socle-titres-siege-pk-pcbang.md`).
-- **Classement des dons 5000/5001** (`socle-classement-dons-persistant.md`) : vrais dons du mois,
-  seuil du top, score/rang personnels. Migration `Version0022_DonationScores`, testée sur PostgreSQL temporaire.
-- **Zones d'événement Lua** (`socle-zones-evenement-lua.md`) : migration Arcadia `EventAreaResources`,
-  187 lignes importées et testées sur PostgreSQL ; entrée/sortie, conditions, objectifs, recouvrements.
-  Restent 18 noms de handlers absents des copies officielles ; voir la fiche pour les identifiants.
-- **Usure, chute 9001, lignes d'objet obtenu et PNJ** (`socle-usure-chute-scripts-pnj.md`) : livrés.
+C'est le plus gros chantier : presque tout ce qui suit n'est validé que par les tests automatiques.
+La liste courte et à jour des essais à faire est dans `Bug Noté.md`, *À vérifier en jeu*.
 
-- **Combat réel** (`socle-combat-reel.md`) : dégâts, esquive, blocage, critique, cadence, des deux côtés.
-- **Récompenses des monstres** (`socle-recompenses-monstres.md`) : EXP/JP importés, or au sol et
-  ramassage en groupe, chaos avec capacité et animation, sauvegarde au retour en jeu.
-- **Progression** (`socle-progression-monstres-quetes-titres.md`) : dégâts contributifs, stamina,
-  bonus de donjon configurable, raid, états à l'entrée en vue, 52 offres Lua et titres persistants.
-- **Compétences des monstres** (`socle-competences-monstres.md`) : dégâts, états, soin sur soi.
-- **Buffs et soins alliés** (`socle-buffs-groupe-invocations.md`) : reconnexion et retour au lobby,
-  durée hors ligne, groupe, invocations présentes en monde, auras et soins HP/MP de zone.
-- **Zones, multi-coups et déclencheurs Lua** (`socle-competences-zone-multi-coups.md`) : familles demandées,
-  cadence, zone persistante 271, sélection des victimes, renforts Lua, marquage anti-bot,
-  dégâts hors visibilité, portées (cible et arme), positions interpolées et diffusion à deux clients.
-- **Mécaniques de combat** (`socle-mecaniques-combat.md`) : double attaque, deux armes, arc (visée, flèches),
-  dégâts additionnels, renvoi, bouclier de mana ; portée réelle des armes et des monstres à distance.
-- **Résistances élémentaires** (`socle-resistances-elementaires.md`) : objets, passifs et états,
-  compétences des joueurs et monstres, zones, multi-coups, dégâts additionnels et renvoi.
-- **PvP** (`socle-pvp-terrains-competences-immoralite.md`) : terrains et villes protégées,
-  compétences entre joueurs, zones persistantes, immoralité, PKC/DKC, Nemesis et reconnexion.
-- **Lancer** (`socle-lancer-competences.md`) : `TooFar`, annulation par Échap, recul sous les coups,
-  empilement des états (refus 9), résistance des monstres aux malus.
-- **Haine** (`socle-haine.md`) : changement de cible au soin et aux compétences, retour à la cible suivante.
-- **Mort et résurrection** (`socle-mort-joueur.md`) : potions de résurrection, résurrection par un autre joueur
-  (animation `HIT_REBIRTH`), expérience rendue.
-- **Duel** (`socle-competition-joueurs.md` §10) : invitation, compte à rebours, fin, résurrection type 3,
-  à deux clients.
-- **Exigences d'équipement** (`socle-exigences-equipement.md`) : refus `NotActable` d'un objet de rang trop
-  élevé ou interdit à la race, la classe ou la profondeur de métier, à 200 comme à 281.
-- **Artisanat des cartes de compétence** (`socle-artisanat-cartes-competences.md`) : deux cartes de même
-  compétence et amélioration, cube normal ou spécial, piles partagées, réussite et échec.
-- **Récompenses des monstres** : malus d'écart de niveau, portée de 500, trame 282 avant chaque objet et tas
-  d'or, propriété `chaos` (`socle-recompenses-monstres.md` §15).
-- **Changement de métier** (`socle-changement-metier.md`) : PNJ de métier, tutoriel 3019, classe maître 11555,
-  textes `sconv`, fenêtre de compétences et JLv au-delà de 10.
-- **Vitesse d'écho** (`socle-vitesse-echo.md`) : marche du joueur et du familier vue par les autres.
-- **Diffusion** (`socle-diffusion-combat.md`, `socle-diffusion-compagnons.md`) : à deux clients, coups, mort,
-  assis, PK, familier, invocations, icônes d'états.
-- **Déplacement des monstres** (`socle-deplacement-monstres.md`) : vitesse réelle, contournement des obstacles
-  (les cartes `.nfa` se chargent enfin : `Map:SkipLoading = false`).
-- **Perte d'expérience à la mort** (`socle-perte-experience.md`), y compris la perte d'un niveau.
-- **Quêtes** (`socle-cycle-quete.md` §11-12) : offre, acceptation, objectifs, remise, faveur, plafond d'or.
-- **Entrepôt** (`socle-entrepot-or.md`) : dépôt et retrait d'or, entrepôt plein.
-- **Aggro de groupe** (`socle-aggro-groupe.md`).
-- **Migrations Telecaster** : `QuestLifecycle`, `Version0011_StorageGoldAndFavors` et
-  `Version0012_CharacterStates`, `Version0013_CharacterTitles` n'ont pas encore tourné
-  sur la base réelle (PostgreSQL arrêté pendant le travail) ; elles s'appliquent au démarrage du serveur.
-- **Invocations, suite** (`socle-invocations-progression.md`, `socle-equipement-invocation.md`) : expérience
-  partagée et montées de niveau, coups reçus et mort, compétences (402 sur l'invocation, 452), `/ride`,
-  évolution au gardien, miroir d'apprivoisement, équipement en forme de carte (200/201 sur l'invocation, 287
-  après la 301 à la connexion).
-- **Compte à rebours PK** (`socle-pk-compte-a-rebours.md`), **autel** (258/259), **bonus PC bang**.
-- **Équipement de rechange et 223**, **revérification à la connexion** (`socle-exigences-equipement.md` §12).
-- **Titres secondaires et événements** (`socle-titres-secondaires-evenements.md`), **création d'objets 601**.
-- **Migration Telecaster** `Version0014_SummonSkills` et `Version0015_SubTitles` au prochain démarrage.
-- **Commande `/speed`**.
-- **Migration Arcadia** : `BackfillItemWearRestrictions` remplit les masques de race/classe et la
-  profondeur pour les 29 647 objets Epic 7. Testée sur PostgreSQL temporaire ; elle attend le prochain
-  démarrage sur la base réelle.
+- **Multijoueur, à deux clients au moins** : échange (280), étals (700-710), enchères et coffre, groupe et partage
+  du butin, guildes, alliances, emblèmes et classement, sièges et raids, duel, PvP et immoralité, buffs et soins de
+  groupe, diffusion des combats, des compagnons et des états.
+- **Contenus** : quêtes (offre, objectifs, remise, faveur), épreuve des maîtres (26 quêtes Lua de niveau 148 et la
+  classe maître au PNJ 11555), Vulcanus, donjons secrets et portails, HuntaHolic, artisanat (tous les types du
+  `MixManager` officiel, cartes de compétence), zones d'événement Lua (zone 10101 avec la quête 3217).
+- **Créatures** : apprivoisement, formation (Creature Control 3, cartes 170 + 173), marche et attaque de la
+  créature, expérience, évolution, équipement, `/ride`, compétences actives et `/hold`, ferme chez Sonya (PNJ 11467).
+- **Combat et progression** : combat réel des deux côtés, mécaniques (double attaque, arc, renvoi, bouclier de
+  mana), résistances élémentaires, compétences de zone et multi-coups, haine, perte d'expérience, mort et
+  résurrection, changement de métier, exigences d'équipement, équipement de rechange (223).
+- **Divers** : titres (siège, PK, PC bang), classement des dons 5000/5001, usure éthérée, chute 9001, monture par
+  objet, `/battle` et `/normal`, portraits des créatures, boutique, numéro de sécurité une fois activé.
+- **Migrations jamais passées sur la vraie base** : celles de Telecaster, l'Arcadia `BackfillItemWearRestrictions`
+  et la nouvelle migration auth `Version0001_SecurityNo` (l'AuthServer appelle désormais `Migrate()` au lieu de
+  `EnsureCreated()` ; testée sur une base neuve et sur l'ancien schéma). Sauvegarder les trois bases avant le
+  prochain démarrage (`tools/Backup-PostgreSql.ps1`).
 
-## 2. Cartes Trello confiées à la pipeline (lot « rapide et utile »)
+## 2. Systèmes encore absents
 
-Lot initial : cartes `jPLdNuge`, `XPItUChw` et `WF2LPAb1`. Les états actifs sont maintenant envoyés
-à l'entrée en vue (`socle-progression-monstres-quetes-titres.md`).
+- **Match à mort (Deathmatch)** : 160 lieux de type 11 dans `WorldLocations` (120500-120604), résurrection
+  `RT_Deathmatch` (513 type 4) et compteurs de la 4253 prévus par le protocole, aucun service. À confirmer d'abord :
+  le client 7.3 donne-t-il accès à ce mode ? (`inventaire-client-73.md`, relecture du 2026-12-15)
+- **`TM_SC_BONUS_EXP_JP` (1004)** : le client l'affiche, l'officiel l'envoie à la mort d'un monstre ; ici les
+  bonus PC bang et premium sont appliqués mais jamais affichés (`socle-recompenses-monstres.md`).
+- **Rôles MOD / MJ / ADMIN** : un seul seuil (`Permission >= 100`) pour toutes les commandes privilégiées.
+- **Gestion du numéro de sécurité par le joueur (9006-9012)** : refusée (`NotActable`), le code se pose avec l'outil
+  de l'AuthServer. L'officiel 2012 n'a pas ces handlers ; à rouvrir seulement si une source les établit.
+- **Titres** : restent l'objet obtenu (2001), la ceinture de cartes (3801) et l'amélioration des cartes de créature
+  (3201/3202, à revoir : les mélanges 104/105 sont livrés depuis).
 
-Les récompenses de `MonsterResource` sont désormais branchées et testées localement
-(`socle-recompenses-monstres.md`). Le statut externe des cartes n'a pas été modifié.
+## 3. Contenu et données
 
-## 3. Combat et monstres
+- **Épreuve des maîtres** : les quêtes 701 de niveau 148 3601, 3603, 3606 et 3608 ne sont citées par aucun script
+  embarqué, contrairement aux 26 autres.
+- **Monstres** : `raid_respawn` du Lua posés dans le monde ouvert, ce que l'officiel ne fait jamais (filtre à
+  ajouter à l'import des spawns, `docs/world-spawning.md`) ; 19 des 148 profils Lua reconstruits n'ont aucune
+  compétence configurée.
+- **Courbe d'expérience** : `LevelResources` vient de la 9.4 et peut différer de la table du client 7.3.
+- **Icônes d'états** : le lien état → icône du client n'est pas établi ; un état 9.4 s'applique mais reste
+  invisible (41102536 observé).
+- **Cubric (30000)** : instance et monstres présents dans les tables Epic 7 et dans le client, scénarios
+  `cubric_*` non portés (postérieurs au client 7.3, Epic 7.4 selon les sources en ligne). Savoir si un joueur 7.3
+  peut y entrer reste à vérifier (`socle-donjons-instances-secrets.md`).
+- **« Gaia's Grace »** : nouveauté 7.3 citée par les sites de fans, pas par les notes officielles ; non identifiée.
+- **Faveur** : aucun paquet connu ne l'affiche côté client.
 
-- Lua des monstres : 148 profils reconstruits depuis les ressources avec accord de l'utilisateur
-  (105 alias officiels, 24 profils de compétences, 19 sans compétence configurée). Ces 19 profils
-  nécessitent des données supplémentaires pour reconstruire une action. Raid et états à l'entrée
-  en vue sont livrés (`socle-progression-monstres-quetes-titres.md`, `socle-etats-monstre-entree.md`).
-- Résistances élémentaires : livrées (`socle-resistances-elementaires.md`). **À trancher** : l'officiel
-  divise la résistance par 300 en entiers (son propre TODO le signale comme un bug), donc une résistance
-  sous 300 n'y a aucun effet ; le dépôt applique la formule voulue, proportionnelle.
-- Récompenses : pondération, stamina, bonus de donjon configurable et bonus PC bang livrés. Le partage égal à l'intérieur de chaque groupe est conservé.
-- Équipement : lot 3 livré (rechange et 223, revérification à la connexion, invocation). Écart : la 223 refuse
-  tout l'échange si un objet ne passe pas, l'officiel peut laisser un objet déséquipé ; le codage réel de
-  `JobResources.JobDepth` (index ou bit) est à confirmer par une requête en base (`JobDepths` sait lire
-  les deux).
-- Titres : principal et secondaires, événements d'invocation, d'artisanat, de siège, de meurtre PK et de
-  PC bang livrés. Restent l'objet obtenu (2001) et la ceinture de cartes (3801).
-- Artisanat : tous les types Epic 7 livrés sur le `MixManager` officiel (`socle-artisanat-objets-officiel.md`),
-  avec l'usure éthérée et les lignes « objet obtenu » (`@253`/`@254`, `socle-usure-chute-scripts-pnj.md`),
-  **à vérifier en jeu**.
-- PvP : l'arène reste à traiter ; sièges et alliances, compte à rebours PK et autel livrés ; terrains PK, compétences et immoralité sont livrés et testés
-  (`socle-pvp-terrains-competences-immoralite.md`).
-- Mort du joueur : objets lâchés seulement sur un serveur PK, comme l'officiel ; à trancher si on le veut
-  ailleurs.
+## 4. Protocole : ids aiguillés par le client et non déclarés
 
-## 4. Systèmes absents
+`tools/client73_packets.py` sur `Epic_7_3/SFrame.exe` (2026-12-15) :
 
-- Changement de métier : livré (`socle-changement-metier.md`) ; restent le changement de race, la réinitialisation des
-  compétences de classe maître et les compétences de talent.
-- Invocations et apprivoisement : apprivoisement, formation, invocation, renvoi, marche et attaque de
-  l'invocation livrés (`socle-apprivoisement-invocation.md` §15), puis la suite (`socle-invocations-progression.md`)
-  et l'équipement, puis les compétences actives et le maintien `/hold`
-  (`socle-invocations-competences-actives.md`), **à vérifier en jeu**. Chute 9001 et amélioration des cartes
-  de créature livrées avec l'artisanat (`socle-usure-chute-scripts-pnj.md`).
-- Guildes : création, alliances, équipes d'attaque, raids, sièges, taxes, emblèmes, annonces et classement
-  livrés (`socle-guildes-alliances-sieges.md`, `socle-guildes-emblemes-annonces-classement.md`),
-  **à vérifier en jeu**, notamment les formats `@GUILD`/`@ALLIANCE` et l'upload HTTP réel.
-  Le classement de guilde et la gestion des annonces sont accessibles par commandes du dépôt.
-- Donjons : accès aux 20 choix d'instance livré, salles isolées par groupe ou personnage, niveaux/difficultés,
-  clés de Vulcanus, sorties et nettoyage ; accès public, raid et siège distingués, horaires régionaux et guilde
-  contrôlés. Pages d'information des donjons secrets et raccourci de la guilde propriétaire raccordés
-  (`socle-donjons-instances-secrets.md`), **à vérifier en jeu**. Le scénario Vulcanus (salles, récompenses,
-  portes d'étage et clés) est porté (2026-10-04) ; les portails secrets s'ouvrent à la mort de leurs monstres clés,
-  revenus toutes les 10 minutes (2026-10-04). Reste Cubric (postérieur au client 7.3).
-- ~~HuntaHolic (lobby 4001/4002, marché, points), hôtel des ventes~~ : livrés (`socle-huntaholic.md`,
-  `socle-encheres-mecanique.md`). Props de soin de Bear Road, états `EraseOnQuitHuntaholic`, objets réservés/interdits
-  et sortie au point de retour livrés (`socle-huntaholic.md` §7-8, 2026-10-04). Enchères automatiques et essai PostgreSQL livrés
-  (`socle-encheres-mecanique.md` §5–6), **à vérifier en jeu** : 39 définitions importées, 3 compatibles et actives
-  avec le client 7.3 et la région actuelle ; 35 lignes utilisent des objets absents du client, 1 est exclue par région.
-- Ferme de créatures : non implémentée par décision (2026-09-30).
-- Dialogues PNJ : timbres, événements, durabilité, `tp_skill`, cadeaux et `random_item_change_menu` livrés
-  (`socle-usure-chute-scripts-pnj.md`). Les fonctions et récompenses incompatibles avec les données 7.3
-  disponibles sont refusées sans consommation ; à vérifier en jeu.
-- Quêtes 701 : les 52 offres et le contrôle Lua des objectifs sont livrés. Les scénarios de donjon
-  sont raccordés aux donjons et zones d'événement importés ; les 18 handlers de zone absents des sources
-  restent à compléter. Faveur côté client : aucun paquet
-  connu n'affiche la faveur.
+| ids | état |
+|---|---|
+| 53, 55, 58, 504 | cas vides du client, rien à envoyer |
+| 1004 | à faire (§2) |
+| 2004 | liste des personnages, envoyée par le chemin du lobby |
+| 9000, 9001 | inutiles : le client bâtit l'URL de la boutique lui-même |
+| 9002, 9004, 9009, 9011 | numéro de sécurité : 9004 émis depuis la fusion ; 9002/9009/9011 (gestion) non émis |
+| 103, 506, 10002, 10022, 10024, 10025 | rôle non établi |
 
-## 5. Données
+## 5. Décisions à prendre (écarts assumés)
 
-- Une partie des ressources 9.4 n'est pas filtrée contre le client 7.3.
-- Le lien état → icône du client n'est pas établi : un état 9.4 s'applique mais reste invisible.
+- **Résistances élémentaires** : l'officiel divise la résistance par 300 en entiers (son propre TODO le signale comme
+  un bug), donc une résistance sous 300 n'y a aucun effet ; le dépôt applique la formule voulue, proportionnelle.
+- **Échange d'équipement (223)** : refus en bloc si un objet ne passe pas ; l'officiel peut laisser un objet déséquipé.
+- **Mort du joueur** : objets lâchés seulement sur un serveur PK, comme l'officiel ; à trancher si on le veut ailleurs.
+- **Anti-triche 54, 57, 59** : lus et ignorés, à prendre en charge si une utilité est trouvée.
+- **Codage de `JobResources.JobDepth`** (index ou bit) : `JobDepths` lit les deux, à confirmer par une requête.
+- **Tri d'inventaire** : l'ordre est un choix du dépôt, le comparateur officiel est irrécupérable.
 
 ## 6. Écarts connus, petits
 
-- Entrepôt : un dépôt ne rejoint jamais une pile existante (l'exception de capacité de l'officiel n'a donc pas
-  de cas) ; messages système `@575`/`@576` de l'officiel non envoyés.
+- Entrepôt : un dépôt ne rejoint jamais une pile existante ; messages système `@575`/`@576` de l'officiel non envoyés.
 - Quête refusée au plafond d'or : la 605 répond `TooMuchMoney`, code non relu chez l'officiel.
 - `GetFirstAttackRange` (portée du ralliement de groupe) supposée égale à la portée de vue.
-- Le plafond d'or porté est désormais l'officiel (10 000 000 000) partout ; l'ancien (100 000 000 000, NGemity)
-  ne sert plus qu'à l'or stocké.
+- Numéro de sécurité : opération en attente limitée à une minute (choix local) ; une réponse d'auth qui n'arrive
+  jamais bloque le compte jusqu'au redémarrage du serveur de jeu (`socle-numero-securite.md`).
+- Le déplacement applique encore `ClientClockOffset` à la main au lieu de se fier à la synchronisation d'horloge.
+
+## 7. Avant d'ouvrir à de vrais joueurs
+
+- La campagne de tests en jeu du §1.
+- Un test de charge au-delà de 100 clients, avec compétences, groupes et plusieurs zones, sur une machine dédiée
+  (`test-de-charge.md`).
+- Activer le numéro de sécurité après avoir posé les codes des comptes concernés.
+- Ménage : une soixantaine de branches locales et distantes déjà fusionnées.

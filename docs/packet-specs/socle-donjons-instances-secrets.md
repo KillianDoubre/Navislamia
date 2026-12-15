@@ -187,7 +187,7 @@ Les libellés du menu qui y mène (`NPC_Teleport_instanceDuneGeon_contact`, PNJ 
 If you are not at least level 160… ») y sont. Le Lua 2015 n'ouvre ce menu qu'au niveau 160 ; il vient du Lua 9.4, qui a
 servi au catalogue des dialogues. Le PNJ 13000 n'est pas dans le client.
 
-Décision : 7.3 n'a que Vulcanus et Cubric. `tools/export_dungeon_resources.py` lisait les tables d'instance de l'export
+Décision : 7.3 n'a que Vulcanus et Cubric. (Précision du 2026-12-15 : les sources en ligne datent Cubric de l'Epic 7.4, juin 2012, et ce document dit plus haut que ses scénarios `cubric_*` sont postérieurs au client 7.3. Les deux constats tiennent ensemble : l'instance 30000 et ses 32 monstres sont dans les tables Epic 7 et dans le client, mais ses scénarios ne sont pas portés. Savoir si un joueur 7.3 peut y entrer reste à vérifier en jeu.) `tools/export_dungeon_resources.py` lisait les tables d'instance de l'export
 9.4 ; il ne garde plus que les ids de l'`InstanceDungeonResource` Epic 7 (7 instances, 22 difficultés, 188 réapparitions
 et 152 props retirés de `dungeon-resources.json`, rien d'autre ne change). `NpcDialogService` n'annonce plus une entrée de
 menu qui mène à une instance absente du catalogue : les Vanguards parlent (titre, avertissement, « Goodbye ») sans

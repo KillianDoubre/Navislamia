@@ -21,6 +21,10 @@ dotnet test Tests/Tests.csproj -c Release
 
 dotnet run --project AuthServer
 dotnet run --project DevConsole
+
+# security number (off by default, see socle-numero-securite.md): set or clear an account's code
+dotnet run --project AuthServer -c Release -- --security-no-set <account>
+dotnet run --project AuthServer -c Release -- --security-no-clear <account>
 ```
 
 AuthServer must be listening before DevConsole. `-Watch` (Debug only) patches method-body edits into the

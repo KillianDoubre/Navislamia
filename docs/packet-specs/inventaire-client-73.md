@@ -35,8 +35,10 @@ Trois sources ont été croisées.
 | 9002-9011 | numéro de sécurité | création, changement, effacement (le client envoie aussi 9006-9012) | **vérification livrée, fusionnée le 2026-12-15** (`socle-numero-securite.md`) ; gestion 9006-9012 refusée, code posé par l'outil local de l'AuthServer |
 | 10001 | `TS_SC_OPEN_ITEM_SHOP` | ouverture de la boutique | **livré le 2026-10-11** (`10000-open-item-shop.md`, *Boutique livrée*) |
 | 10002 | `TS_SC_OPEN_PAID_STORAGE` | sens non établi | non émis |
-| 6003/6005/6007 | résultats de la ferme | ferme non implémentée (décision) | — |
+| 6003/6005/6007 | résultats de la ferme | dépôt, reprise et soin | **livrés le 2026-10-07** (`6002-foster-creature.md`, `6004-retrieve-creature.md`, `6006-nurse-creature.md`) |
 | 103, 506 | sans nom (`TM_SC_HAVOC` pour 506) | non établi | — |
+| 1004 | `TM_SC_BONUS_EXP_JP` | bonus d'EXP/JP affichés à la mort d'un monstre (officiel `StructMonster::onDead`, 13 o à vide, `socle-recompenses-monstres.md`) | **à faire** (relevé le 2026-12-15) : les bonus PC bang/premium sont appliqués mais jamais affichés |
+| 10022 / 10024 / 10025 | sans nom | aiguillés par le client (`0x67edd9`, `0x67eecc`, `0x67ee9c`), absents d'`op_codes.md` | non établi |
 
 ## Systèmes absents
 
@@ -115,9 +117,25 @@ Manquent :
 - ~~Les groupes vivent en mémoire et disparaissent au redémarrage du serveur~~ : persistés depuis le 2026-10-05
   (`socle-groupe.md` §6) ; ~~les équipes d'attaque ne le sont pas encore~~ : types 1/2 et guilde restaurés (`socle-equipes-attaque-persistance.md`).
 - ~~`EventAreaInfo` n'a que ses polygones pour les zones hors `EventAreaResources`~~ : 167 zones actives ; les polygones sans ligne (1000, 9000, 9001, 120101-120113) restent sans effet (`socle-zones-evenement-lua.md`, relecture du 2026-10-05).
-- `/passist` envoie aussi `TS_SC_TARGET` (512), que l'officiel n'envoie jamais (`SendTargetMsg` sans appelant) : ajout
-  de Codex, gardé car sans danger, à confirmer en jeu (`512-target.md`).
+- ~~`/passist` envoie aussi `TS_SC_TARGET` (512), que l'officiel n'envoie jamais~~ : retiré le 2026-10-07, seule la
+  ligne ASSIST part (`512-target.md`).
 - ~~`docs/gm-commands.md` (français) dépassé~~ : supprimé le 2026-10-05, la seule liste est `docs/gm-commands.en.md`.
+
+### Relecture du 2026-12-15
+
+Point d'avancement croisé avec les notes de patch officielles 7.1, 7.2 et 7.3 (archives Webzen) et l'outil
+`tools/client73_packets.py` relancé sur `Epic_7_3/SFrame.exe` (131 ids aiguillés, 18 non déclarés). Trous qui ne
+figuraient nulle part :
+
+- **Match à mort (Deathmatch)** : `WorldLocations` porte 160 lieux de type 11 (ids 120500-120604), le protocole prévoit
+  la résurrection `RT_Deathmatch` (513 type 4) et les compteurs de la 4253, mais aucun service ne l'implémente. À
+  confirmer d'abord : le client 7.3 y donne-t-il accès (PNJ, sort d'entrée, carte) ?
+- **`TM_SC_BONUS_EXP_JP` (1004)** : voir le tableau ci-dessus.
+- **Quêtes 701 de niveau 148 sans script** : 3601, 3603, 3606 et 3608 ne sont citées par aucun script embarqué
+  (`Game/Scripting/Scripts/*.json`), alors que les 26 autres quêtes de l'épreuve des maîtres le sont
+  (`master_region_level_*`, `quest_prop_warp_master*`).
+- **« Gaia's Grace »** : nouveauté 7.3 citée par les sites de fans, pas par les notes officielles ; rien ne permet encore
+  de dire ce que c'est ni si le dépôt la couvre.
 
 ### Données après le filtre 7.3 (`filtre-ressources-73.md`)
 
