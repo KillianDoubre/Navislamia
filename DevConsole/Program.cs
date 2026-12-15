@@ -126,6 +126,7 @@ public class Program
         ConfigurePetCatalog(services, context);
         ConfigureCreatureFarmTicketCosts(services, context);
         ConfigureJobLevelCosts(services, context);
+        ConfigureLevelCurve(services, context);
         ConfigureCreatureCatalog(services, context);
         ConfigureHuntaholicCatalog(services, context);
         ConfigureAuctionCatalog(services, context);
@@ -208,6 +209,22 @@ public class Program
     /// master-class tier overflows the database's <c>integer[]</c>). Without the file only the base tier works,
     /// from the database.
     /// </summary>
+    /// <summary>The 7.3 client's experience curve (<c>level-curve.73.json</c>); without it the database curve.</summary>
+    private static void ConfigureLevelCurve(IServiceCollection services, HostBuilderContext context)
+    {
+        var catalogPath = Path.Combine(context.HostingEnvironment.ContentRootPath, "level-curve.73.json");
+        if (!File.Exists(catalogPath))
+        {
+            services.Configure<LevelCurveOptions>(_ => { });
+            return;
+        }
+
+        using var stream = File.OpenRead(catalogPath);
+        using var document = JsonDocument.Parse(stream);
+        var curve = document.RootElement.GetProperty("LevelCurve").Deserialize<LevelCurveOptions>() ?? new LevelCurveOptions();
+        services.Configure<LevelCurveOptions>(options => options.Exp = curve.Exp);
+    }
+
     private static void ConfigureJobLevelCosts(IServiceCollection services, HostBuilderContext context)
     {
         var catalogPath = Path.Combine(context.HostingEnvironment.ContentRootPath, "job-level-costs.73.json");

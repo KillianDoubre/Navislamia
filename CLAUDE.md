@@ -431,8 +431,7 @@ once levels up several times. A level-up recomputes stats with `StatService`, se
 maximum, and sends `TS_SC_LEVEL_UPDATE` (`1002`), stat info and the hp/mp properties. There is no
 client level-up packet; `TM_CS_QUERY` (`13`), which the client sends when its exp bar is full, is
 consumed without a response because the server has already applied the level. The new level persists
-through `CharacterService.SaveProgressAsync`. The exp curve comes from 9.4 data and may differ slightly
-from the 7.3 client's own table.
+through `CharacterService.SaveProgressAsync`. The exp curve is the 7.3 client's own (`DevConsole/level-curve.73.json`, `tools/export_client_exp.py` from `db_exp.rdb`, read by `LevelingService` over the 9.4 `LevelResources`, which differ from level 173 on), and the level cap is `GameRules:MaxLevel` (180).
 
 Job level is server-driven too. The JLv-up button sends `TM_CS_JOB_LEVEL_UP` (`410`); the server spends
 JP and raises `CharacterJobLevel` by one. The per-JLv JP cost is `LevelResource.JLvs[0]` (the `jp_0`
@@ -451,7 +450,7 @@ entry: the JLv/stat dependency arrived with the stat work while this trigger kep
 equip/unequip, skill learn).
 **The tier is the job depth** (the number of jobs left behind, `ConnectionInfo.PreviousJobs.Count`): the four
 `jp_0..jp_3` columns come from `DevConsole/job-level-costs.73.json` (`tools/export_job_level_costs.py`, 64-bit —
-`jp_3` overflows the database's `integer[]`), capped at JLv 10, 50, 50 and 60. The job level persists through
+`jp_3` overflows the database's `integer[]`), capped at JLv 10, 50, 50 and 50 — the 7.3 client's own `db_exp.rdb` (`tools/export_client_exp.py`, 2026-12-15; the 9.4 table went to 60). The job level persists through
 `SaveProgressAsync`.
 
 **Job change** (`docs/packet-specs/socle-changement-metier.md`): the official Epic 7 Lua (`NPC_JobChange.lua`,

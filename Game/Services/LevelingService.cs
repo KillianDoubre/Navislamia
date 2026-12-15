@@ -22,6 +22,9 @@ public class LevelingService : ILevelingService
 
     /// <summary>The four job depths' costs from the catalogue; null when it is absent (depth 0 then reads the database).</summary>
     private readonly long[][] _jobJpCostByDepth;
+
+    /// <summary>The 7.3 client's experience curve (<c>db_exp.rdb</c>), index = level; null: the database's.</summary>
+    private readonly long[] _clientCurve;
     /// <summary>The last level the table gives a threshold for (300 rows).</summary>
     private int _tableMaxLevel;
 
@@ -38,8 +41,10 @@ public class LevelingService : ILevelingService
     public LevelingService(ILevelResourceRepository repository, IStatService statService, IRateService rates,
         Microsoft.Extensions.Options.IOptionsMonitor<Navislamia.Configuration.Options.GameRuleOptions> rules = null,
         Microsoft.Extensions.Options.IOptions<Navislamia.Configuration.Options.JobLevelCostOptions> jobLevelCosts = null,
-        ReturnPoints.IReturnPointService returnPoints = null)
+        ReturnPoints.IReturnPointService returnPoints = null,
+        Microsoft.Extensions.Options.IOptions<Navislamia.Configuration.Options.LevelCurveOptions> levelCurve = null)
     {
+        _clientCurve = levelCurve?.Value?.Exp is { Length: > 1 } curve ? curve : null;
         _returnPoints = returnPoints;
         _rules = rules;
         var depths = jobLevelCosts?.Value?.Depths;
@@ -295,6 +300,15 @@ public class LevelingService : ILevelingService
 
                 cumulativeExp[level.Level] = level.NormalExp;
                 jobJpCost[level.Level] = level.JLvs is { Length: > 0 } ? level.JLvs[0] : 0;
+            }
+
+            // The 7.3 client's own curve wins over the 9.4 one where it has a value (they part from level 173 on).
+            if (_clientCurve is not null)
+            {
+                for (var level = 1; level < _clientCurve.Length && level <= maxLevel; level++)
+                {
+                    if (_clientCurve[level] > 0) cumulativeExp[level] = _clientCurve[level];
+                }
             }
 
             _cumulativeExp = cumulativeExp;

@@ -84,6 +84,23 @@ public partial class DeathResurrectionTests
     }
 
     [Test]
+    public void The_client_curve_replaces_the_database_thresholds_it_has()
+    {
+        var levels = A.Fake<ILevelResourceRepository>();
+        A.CallTo(() => levels.GetAll()).Returns(Enumerable.Range(1, 10)
+            .Select(level => new LevelResourceEntity { Level = level, NormalExp = level * 100L, JLvs = new int[4] })
+            .ToList());
+        var curve = new long[11];
+        for (var level = 1; level <= 10; level++) curve[level] = level * 100L;
+        curve[3] = 1_000;
+        var leveling = new LevelingService(levels, A.Fake<IStatService>(), A.Fake<IRateService>(),
+            levelCurve: Options.Create(new LevelCurveOptions { Exp = curve }));
+
+        leveling.TryGetExperienceFor(4, out var exp).Should().BeTrue();
+        exp.Should().Be(1_000, "reaching level 4 takes the client's threshold of level 3 (db_exp.rdb)");
+    }
+
+    [Test]
     public void The_death_keeps_its_loss_and_a_resurrection_gives_a_share_back_once()
     {
         var (leveling, client, info, connection) = Leveling();

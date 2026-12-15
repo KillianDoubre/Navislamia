@@ -113,6 +113,8 @@ en jeu, plus de Mollok en ville.
 
 ## Lot 3 — Les courbes d'EXP et de JP du client 7.3 (`db_exp.rdb`)
 
+**Fait le 2026-12-15** : `tools/export_client_exp.py` → `DevConsole/level-curve.73.json` (lu par `LevelingService`, prioritaire sur `LevelResources`) et `job-level-costs.73.json` (la classe maître s'arrête à JLv 50) ; niveau maximum 180. Reste : vérifier en jeu que le client grise le bouton JLv au coût 0.
+
 ### Constat
 
 - `db_exp.rdb` du client : 300 enregistrements de 24 octets, `exp` int64 puis les coûts JLv `jp_0…jp_3` int32.
