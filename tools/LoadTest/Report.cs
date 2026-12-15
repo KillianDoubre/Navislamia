@@ -11,7 +11,7 @@ public static class Report
     {
         ["combat"] = 100, ["creatures"] = 100, ["monster-ai"] = 300, ["monster-movement"] = 500,
         ["ground-items"] = 1000, ["buffs"] = 500, ["casts"] = 50, ["skill-effects"] = 50, ["pets"] = 250,
-        ["regeneration"] = 3000,
+        ["regeneration"] = 3000, ["autosave"] = 1000,
     };
 
     public static string Write(LoadOptions o, DateTime started, ServerProbe? probe, List<StageResult> stages,

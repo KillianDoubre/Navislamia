@@ -838,8 +838,12 @@ public class ConnectionInfo
 
     public Navislamia.Game.Services.EnergyCounter Energy { get; } = new();
 
+    /// <summary>The tick of the last periodic save (<c>m_nLastSaveTime</c>); 0 until the save loop first sees the character.</summary>
+    public uint LastSaveTick { get; set; }
+
     public void ClearCharacterSession()
     {
+        LastSaveTick = 0;
         LocationId = 0;
         Energy.Clear();
         SummonNameChangeTarget = 0; ScriptWindowTrigger = string.Empty; ScriptWindow = null;

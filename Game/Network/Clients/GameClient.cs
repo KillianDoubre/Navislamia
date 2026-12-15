@@ -1647,18 +1647,68 @@ public class GameClient : Client
         }
         finally
         {
+            lock (_saveLock) _leavingWorld = false;
             Volatile.Write(ref _returnToLobbyInProgress, 0);
+        }
+    }
+
+    private readonly object _saveLock = new();
+    private Task _periodicSave = Task.CompletedTask;
+    private bool _periodicSaveRunning;
+    private bool _leavingWorld;
+
+    /// <summary>
+    /// The periodic save (<see cref="Navislamia.Game.Services.PeriodicSaveService"/>, official <c>StructPlayer::Save</c>
+    /// from <c>onProcess</c>): states and progress, while the character stays in the world. One at a time; none while
+    /// the character leaves, whose own save waits for the one in flight so an older snapshot never lands last.
+    /// </summary>
+    public Task SavePeriodicallyAsync()
+    {
+        lock (_saveLock)
+        {
+            if (_leavingWorld || _periodicSaveRunning || ConnectionInfo.CharacterHandle == 0) return Task.CompletedTask;
+            _periodicSaveRunning = true;
+            // It yields at once, so the lock only covers its start: the exit save cannot miss it.
+            return _periodicSave = RunPeriodicSaveAsync();
+        }
+    }
+
+    private async Task RunPeriodicSaveAsync()
+    {
+        try
+        {
+            await Task.Yield();
+            await SaveStateAsync("periodically");
+        }
+        finally
+        {
+            lock (_saveLock) _periodicSaveRunning = false;
         }
     }
 
     private async Task SaveProgressSafelyAsync(string operation)
     {
+        Task periodic;
+        lock (_saveLock)
+        {
+            _leavingWorld = true;
+            periodic = _periodicSave;
+        }
+
+        try { await periodic; }
+        catch (Exception exception) { _logger.Error(exception, "Periodic save failed before saving {clientTag}", ClientTag); }
         var info = ConnectionInfo;
         Task renaming; lock (info.NameChangeLock) renaming = info.NameChangeCompletion;
         try { await renaming; }
         catch (Exception exception) { _logger.Error(exception, "Name change failed before saving {clientTag}", ClientTag); }
         if (_networkService.EventAreaService is { } areas) await areas.LeaveWorldAsync(this);
         if (_networkService.EtherealWear is { } wear) await wear.FlushAsync(this);
+        await SaveStateAsync(operation);
+    }
+
+    private async Task SaveStateAsync(string operation)
+    {
+        var info = ConnectionInfo;
         try
         {
             await _networkService.SkillCastService.SaveBuffsAsync(this);

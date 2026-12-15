@@ -14,16 +14,22 @@ public class GameRuleOptions
     public bool CheckStorageSecurityAlways { get; set; } = true;
 
     /// <summary>
-    /// <c>GameRule::bIsPKServer</c>: a death costs twice the experience and may drop an item
-    /// (docs/packet-specs/socle-mort-joueur.md §4). Off by default, like a regular server.
-    /// </summary>
-    /// <summary>
     /// <c>GameRule::nMaxLevel</c>: the highest character level. The official 2015 server sets 180
     /// (<c>GameRule.cpp:132</c>); the 7.3 value is not established, and 180 is the decision of 2026-12-15. The level
     /// table holds 300 rows: experience past this level is kept, the level does not rise.
     /// </summary>
     public int MaxLevel { get; set; } = 180;
 
+    /// <summary>
+    /// The periodic save of a character in the world, in seconds: <c>StructPlayer::onProcess</c> calls <c>Save()</c>
+    /// once <c>m_nLastSaveTime + 30000</c> ticks have passed (official <c>StructPlayer.cpp:3984</c>), 300 s. 0 disables it.
+    /// </summary>
+    public int AutoSaveSeconds { get; set; } = 300;
+
+    /// <summary>
+    /// <c>GameRule::bIsPKServer</c>: a death costs twice the experience and may drop an item
+    /// (docs/packet-specs/socle-mort-joueur.md §4). Off by default, like a regular server.
+    /// </summary>
     public bool PkServer { get; set; }
 
     /// <summary>

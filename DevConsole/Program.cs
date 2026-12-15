@@ -1,3 +1,4 @@
+using Navislamia.Game.DataAccess.Maintenance;
 ﻿using System.Threading.Tasks;
 using System.Linq;
 using System.IO;
@@ -57,6 +58,19 @@ public class Program
                 Log.Logger.Information("Filled the ethereal durability of {Count} items made before the wear", filled);
             }
 
+            // Rows only marked deleted go for good once the retention is over (docs/database-maintenance.md),
+            // before the parties are read back below.
+            var maintenance = host.Services.GetRequiredService<IOptions<MaintenanceOptions>>().Value;
+            if (maintenance.PurgeDeletedAfterDays >= 0)
+            {
+                var purged = await DeletedRowPurge.RunAsync(telecaster,
+                    System.DateTime.UtcNow.AddDays(-maintenance.PurgeDeletedAfterDays),
+                    (table, exception) => Log.Logger.Warning(exception, "Could not purge the deleted rows of {Table}", table));
+                foreach (var result in purged)
+                    Log.Logger.Information("Purged {Rows} rows of {Table} deleted more than {Days} days ago",
+                        result.Rows, result.Table, maintenance.PurgeDeletedAfterDays);
+            }
+
             Log.Logger.Verbose("Applied Arcadia migrations: {Migrations}\n", await arcadia.Database.GetAppliedMigrationsAsync());
             Log.Logger.Verbose("Applied Telecaster migrations: {Migrations}\n", await telecaster.Database.GetAppliedMigrationsAsync());
         }
@@ -109,6 +123,7 @@ public class Program
         services.Configure<AuthOptions>(context.Configuration.GetSection("Network:Auth"));
         services.Configure<GameOptions>(context.Configuration.GetSection("Network:Game"));
         services.Configure<GameRuleOptions>(context.Configuration.GetSection("GameRules"));
+        services.Configure<MaintenanceOptions>(context.Configuration.GetSection("Maintenance"));
         services.Configure<DungeonOptions>(context.Configuration.GetSection("Dungeons"));
         services.Configure<UploadOptions>(context.Configuration.GetSection("Network:Upload"));
         services.Configure<ScriptOptions>(context.Configuration.GetSection("Script"));
@@ -586,6 +601,7 @@ public class Program
         services.AddSingleton<IBoothWatchService, BoothWatchService>();
         services.AddSingleton<IPlayerVisibilityService, PlayerVisibilityService>();
         services.AddSingleton<PlayerRegenerationService>();
+        services.AddSingleton<PeriodicSaveService>();
         services.AddSingleton<Navislamia.Game.Services.Weight.IInventoryChangeFeed, Navislamia.Game.Services.Weight.InventoryChangeFeed>();
         services.AddSingleton<Navislamia.Game.Services.Weight.IItemWeightCatalog, Navislamia.Game.Services.Weight.ItemWeightCatalog>();
         services.AddSingleton<Navislamia.Game.Services.Weight.ICarriedWeightService, Navislamia.Game.Services.Weight.CarriedWeightService>();

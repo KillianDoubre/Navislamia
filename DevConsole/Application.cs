@@ -16,16 +16,18 @@ public class Application : IHostedService
     private readonly IGameModule _gameModule;
     private readonly NetworkOptions _networkOptions;
     private readonly PlayerRegenerationService _regeneration;
+    private readonly PeriodicSaveService _periodicSave;
 
     private readonly ILogger<Application> _logger;
 
     public Application(IGameModule gameModule,
         IOptions<NetworkOptions> networkOptions, ILogger<Application> logger,
-        PlayerRegenerationService regeneration)
+        PlayerRegenerationService regeneration, PeriodicSaveService periodicSave)
     {
         _gameModule = gameModule;
         _networkOptions = networkOptions.Value;
         _regeneration = regeneration;
+        _periodicSave = periodicSave;
 
         _logger = logger;
     }
@@ -45,6 +47,7 @@ public class Application : IHostedService
                 
             _gameModule.Start();
             _regeneration.Start();
+            _periodicSave.Start();
             _logger.LogInformation("Press {combination} to stop", "CTRL + C");
         }
         catch (Exception e)
@@ -59,6 +62,7 @@ public class Application : IHostedService
         // To stuff here required to gracefully stop the server
         _logger.LogWarning("Stopping Navislamia");
         _regeneration.Stop();
+        _periodicSave.Stop();
         return Task.CompletedTask;
     }
 

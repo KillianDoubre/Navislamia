@@ -1735,6 +1735,11 @@ the `/rate` event running on that type. A x5 server in a x2 event runs at x10. `
 - Whether the 7.3 client accepts a learn or a job-level request priced **below its own table** is not
   established: it may grey the button on its own figure, and it always displays its own price.
 
+**Periodic save and purge** (`docs/database-maintenance.md`): every character in the world is saved each
+`GameRules:AutoSaveSeconds` (300, the official 30 000 ticks) by `PeriodicSaveService`; the exit save waits for one in
+flight. At startup `DeletedRowPurge` removes the rows soft-deleted more than `Maintenance:PurgeDeletedAfterDays` (30) ago,
+statements built from the EF model, quest history kept.
+
 **One Telecaster per server.** `Database:TelecasterCatalog` (default `Telecaster`) and
 `Database:ArcadiaCatalog` (default `Arcadia`) replace the two names `Program.ConfigureDataAccess` used to
 hard-code; `InitialCatalog` is still overridden by them. A second game server sets its own
