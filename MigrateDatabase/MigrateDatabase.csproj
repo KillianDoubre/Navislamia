@@ -30,7 +30,8 @@
         <Link>appsettings.Dev.json</Link>
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </Content>
-      <Content Include="..\DevConsole\appsettings.json">
+      <!-- Local only (not in git): copied when present, so a fresh clone still builds. -->
+      <Content Include="..\DevConsole\appsettings.json" Condition="Exists('..\DevConsole\appsettings.json')">
         <Link>appsettings.json</Link>
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </Content>
