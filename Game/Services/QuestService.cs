@@ -238,7 +238,7 @@ public sealed class QuestService : IQuestService, IDisposable
                 var active = await db.CharacterQuests.Where(q => q.CharacterId == character.Id).ToArrayAsync();
                 if (!CanStart(resource, client.ConnectionInfo, active, await Completions(db, character.Id),
                     favor: await FavorAsync(db, character.Id, resource, npcId))) return false;
-                var last = await db.CharacterQuests.IgnoreQueryFilters().Where(q => q.CharacterId == character.Id && q.Code == code)
+                var last = await db.CharacterQuests.IgnoreQueryFilters(new[] { Navislamia.Game.DataAccess.Contexts.SoftDeletionContext.SoftDeleteFilter }).Where(q => q.CharacterId == character.Id && q.Code == code)
                     .OrderByDescending(q => q.CreatedOn).FirstOrDefaultAsync();
                 if (last is not null && _time.GetUtcNow().UtcDateTime < last.CreatedOn.AddSeconds(Math.Max(0, resource.AcceptCoolTime))) return false;
                 var quest = new CharacterQuestEntity
@@ -606,7 +606,7 @@ public sealed class QuestService : IQuestService, IDisposable
     }
     private static async Task<Dictionary<int, DateTime>> Completions(TelecasterContext db, long id) => await db.CharacterQuestCompletions.AsNoTracking().Where(q => q.CharacterId == id).ToDictionaryAsync(q => q.Code, q => q.CompletedAt);
     private static async Task<Dictionary<int, DateTime>> Acceptances(TelecasterContext db, long id) =>
-        await db.CharacterQuests.IgnoreQueryFilters().AsNoTracking().Where(q => q.CharacterId == id)
+        await db.CharacterQuests.IgnoreQueryFilters(new[] { Navislamia.Game.DataAccess.Contexts.SoftDeletionContext.SoftDeleteFilter }).AsNoTracking().Where(q => q.CharacterId == id)
             .GroupBy(q => q.Code).Select(g => new { Code = g.Key, Last = g.Max(q => q.CreatedOn) })
             .ToDictionaryAsync(q => q.Code, q => q.Last);
     private static IEnumerable<KeyValuePair<int, long>> Requirements(QuestResourceEntity r)

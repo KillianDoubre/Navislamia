@@ -179,7 +179,7 @@ public sealed class TitleService : ITitleService
                     .ToDictionary(c => c.id, c => c.count);
                 var opened = state.OpenedTitleIds.ToHashSet();
                 var owned = state.OwnedTitleIds.ToHashSet();
-                var started = (await db.CharacterQuests.IgnoreQueryFilters().Where(q => q.CharacterId == character.Id)
+                var started = (await db.CharacterQuests.IgnoreQueryFilters(new[] { Navislamia.Game.DataAccess.Contexts.SoftDeletionContext.SoftDeleteFilter }).Where(q => q.CharacterId == character.Id)
                     .Select(q => q.Code).ToArrayAsync()).ToHashSet();
                 var cards = CardsOf(client.ConnectionInfo);
                 var signature = Signature(client.ConnectionInfo);

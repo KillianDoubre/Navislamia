@@ -31,6 +31,21 @@ public class PlayerMoveTests
 
     private static readonly (float X, float Y)[] East = { (1080, 1000) };
 
+    /// <summary>
+    /// A NaN or infinite coordinate in a request is refused before it reaches any integer conversion: since .NET 9 a
+    /// NaN converts to 0 rather than int.MinValue (docs/plan-migration-net10.md, 3.2), and neither must ever be a
+    /// position.
+    /// </summary>
+    [TestCase(float.NaN, 1010f)]
+    [TestCase(1010f, float.NaN)]
+    [TestCase(float.PositiveInfinity, 1010f)]
+    public void A_non_finite_position_is_refused(float x, float y)
+    {
+        PlayerMoveRules.Judge(1000, 1000, x, y, East, null).Should().Be(MoveVerdict.Refuse);
+        PlayerMoveRules.Judge(1000, 1000, 1010, 1000, new[] { (x, y) }, null).Should().Be(MoveVerdict.Refuse);
+        PlayerMoveRules.Trusted(1000, 1000, x, y).Should().Be((1000f, 1000f));
+    }
+
     [Test]
     public void A_walk_from_where_the_server_has_the_player_is_accepted()
     {

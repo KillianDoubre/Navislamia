@@ -12,6 +12,9 @@ namespace Navislamia.Game.DataAccess.Contexts;
 
 public abstract class SoftDeletionContext : DbContext
 {
+    /// <summary>The named query filter hiding the rows marked deleted: <c>IgnoreQueryFilters(new[] { SoftDeleteFilter })</c>.</summary>
+    public const string SoftDeleteFilter = "SoftDelete";
+
     protected SoftDeletionContext()
     {
     }
@@ -41,7 +44,7 @@ public abstract class SoftDeletionContext : DbContext
 
     private static void ConfigureSoftDeletionQueryFilter(ModelBuilder modelBuilder)
     {
-        modelBuilder.SetQueryFilterOnAllEntities<ISoftDeletableEntity>(e => e.DeletedOn == null);
+        modelBuilder.SetQueryFilterOnAllEntities<ISoftDeletableEntity>(SoftDeleteFilter, e => e.DeletedOn == null);
     }
 
     private void SetSoftDeleteStatus()

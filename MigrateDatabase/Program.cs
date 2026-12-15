@@ -11,7 +11,6 @@ using Navislamia.Game.DataAccess.Contexts;
 using Navislamia.Game.DataAccess.Extensions;
 using Serilog;
 using Serilog.Exceptions;
-using SqlConnectionStringBuilder = System.Data.SqlClient.SqlConnectionStringBuilder;
 
 
 var path = Assembly.GetEntryAssembly()!.Location;

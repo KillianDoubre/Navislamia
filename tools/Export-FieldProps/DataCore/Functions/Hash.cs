@@ -16,7 +16,7 @@ namespace DataCore.Functions
         /// <returns></returns>
         public static string GetSHA1Hash(string filePath)
         {
-            using (var sha1 = new SHA1CryptoServiceProvider())
+            using (var sha1 = SHA1.Create())
                 return GetHash(filePath, sha1);
         }
 
@@ -27,7 +27,7 @@ namespace DataCore.Functions
         /// <returns></returns>
         public static string GetSHA1Hash(Stream s)
         {
-            using (var sha1 = new SHA1CryptoServiceProvider())
+            using (var sha1 = SHA1.Create())
                 return GetHash(s, sha1);
         }
 
@@ -38,7 +38,7 @@ namespace DataCore.Functions
         /// <returns></returns>
         public static string GetMD5Hash(string filePath)
         {
-            using (var md5 = new MD5CryptoServiceProvider())
+            using (var md5 = MD5.Create())
                 return GetHash(filePath, md5);
         }
 
@@ -49,7 +49,7 @@ namespace DataCore.Functions
         /// <returns></returns>
         public static string GetMD5Hash(Stream s)
         {
-            using (var md5 = new MD5CryptoServiceProvider())
+            using (var md5 = MD5.Create())
                 return GetHash(s, md5);
         }
 
@@ -61,7 +61,7 @@ namespace DataCore.Functions
         /// <returns></returns>
         public static string GetMD5Hash(byte[] data, int count)
         {
-            using (var md5 = new MD5CryptoServiceProvider())
+            using (var md5 = MD5.Create())
                 return GetHash(data, count, md5);
         }
 
@@ -72,7 +72,7 @@ namespace DataCore.Functions
         /// <returns></returns>
         public static string GetSHA512Hash(string filePath)
         {
-            using (var sha512 = new SHA512CryptoServiceProvider())
+            using (var sha512 = SHA512.Create())
                 return GetHash(filePath, sha512);
         }
 
@@ -83,7 +83,7 @@ namespace DataCore.Functions
         /// <returns></returns>
         public static string GetSHA512Hash(Stream s)
         {
-            using (var sha512 = new SHA512CryptoServiceProvider())
+            using (var sha512 = SHA512.Create())
                 return GetHash(s, sha512);
         }
 
@@ -95,7 +95,7 @@ namespace DataCore.Functions
         /// <returns></returns>
         public static string GetSHA512Hash(byte[] data, int count)
         {
-            using (var sha512 = new SHA512CryptoServiceProvider())
+            using (var sha512 = SHA512.Create())
                 return GetHash(data, count, sha512);
         }
 

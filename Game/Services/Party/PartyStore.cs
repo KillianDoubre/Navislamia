@@ -46,7 +46,7 @@ public sealed class PartyStore : IPartyStore
     public async Task<(IReadOnlyList<StoredParty> Parties, int MaxId)> LoadAsync()
     {
         await using var db = new TelecasterContext(_options);
-        var maxId = await db.Parties.IgnoreQueryFilters().MaxAsync(p => (long?)p.Id) ?? 0;
+        var maxId = await db.Parties.IgnoreQueryFilters(new[] { Navislamia.Game.DataAccess.Contexts.SoftDeletionContext.SoftDeleteFilter }).MaxAsync(p => (long?)p.Id) ?? 0;
         var parties = await db.Parties.AsNoTracking().OrderBy(p => p.Id).ToListAsync();
         // The query filter drops a deleted character, as the official join on Character does.
         var members = (await db.Characters.AsNoTracking().Where(c => c.PartyId != null)
@@ -86,7 +86,7 @@ public sealed class PartyStore : IPartyStore
     public async Task SaveAsync(PartySnapshot snapshot)
     {
         await using var db = new TelecasterContext(_options);
-        var row = await db.Parties.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == snapshot.Id);
+        var row = await db.Parties.IgnoreQueryFilters(new[] { Navislamia.Game.DataAccess.Contexts.SoftDeletionContext.SoftDeleteFilter }).FirstOrDefaultAsync(p => p.Id == snapshot.Id);
         var members = (snapshot.Members ?? Array.Empty<long>()).ToArray();
         var linked = await db.Characters.Where(c => c.PartyId == snapshot.Id || members.Contains(c.Id)).ToListAsync();
 

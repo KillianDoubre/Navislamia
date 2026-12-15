@@ -69,7 +69,7 @@ public class ReturnPointTests
     [TestCase("rx:6650")]
     [TestCase("rx:0|ry:7001")]
     [TestCase("rx:abc|ry:7001")]
-    public void a_missing_or_zero_coordinate_is_no_return_point(string joined)
+    public void a_missing_or_zero_coordinate_is_no_return_point(string? joined)
     {
         var flags = joined is null ? null : joined.Split('|', StringSplitOptions.RemoveEmptyEntries);
 

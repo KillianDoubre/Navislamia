@@ -49,7 +49,7 @@ public class PropScriptTests
     [TestCase("1")]
     [TestCase("")]
     [TestCase(null)]
-    public void an_unsupported_script_resolves_to_nothing(string script)
+    public void an_unsupported_script_resolves_to_nothing(string? script)
     {
         PropScript.Parse(script).Should().Be(PropAction.None);
     }

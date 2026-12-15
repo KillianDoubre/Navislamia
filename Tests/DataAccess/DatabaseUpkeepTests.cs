@@ -58,4 +58,24 @@ public class DatabaseUpkeepTests
         PeriodicSaveService.IsDue(uint.MaxValue - 100, 29901, 30000).Should().BeTrue("the tick wraps");
     }
 
+    [Test]
+    public void The_models_match_their_last_migration()
+    {
+        // EF Core 9+ refuses to migrate at startup while the model differs from the last snapshot.
+        using var telecaster = Context();
+        using var arcadia = new ArcadiaContext(new DbContextOptionsBuilder<ArcadiaContext>()
+            .UseNpgsql("Host=localhost;Database=arcadia;Username=navislamia;Password=navislamia").Options);
+
+        telecaster.Database.HasPendingModelChanges().Should().BeFalse();
+        arcadia.Database.HasPendingModelChanges().Should().BeFalse();
+    }
+
+    [Test]
+    public void The_soft_delete_filter_is_named_so_it_can_be_turned_off_alone()
+    {
+        using var db = Context();
+        var party = db.Model.FindEntityType(typeof(Navislamia.Game.DataAccess.Entities.Telecaster.PartyEntity))!;
+
+        party.GetDeclaredQueryFilters().Should().ContainSingle(f => f.Key == SoftDeletionContext.SoftDeleteFilter);
+    }
 }
