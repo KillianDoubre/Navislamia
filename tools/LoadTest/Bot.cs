@@ -47,8 +47,13 @@ public sealed class Bot
     private long _pendingPartyChat;
     private string _characterName = "";
 
-    public Bot(int index, LoadOptions options, CharacterTemplates templates, RunMetrics metrics)
+    private readonly HuntingGrounds? _grounds;
+    private (float X, float Y)? _chaseTo;
+
+    public Bot(int index, LoadOptions options, CharacterTemplates templates, RunMetrics metrics,
+        HuntingGrounds? grounds = null)
     {
+        _grounds = grounds;
         _index = index;
         _options = options;
         _templates = templates;
@@ -76,6 +81,7 @@ public sealed class Bot
             inWorld = true;
 
             var receive = ReceiveAsync(stop);
+            if (_grounds is not null) await GoHuntingAsync(stop);
             var act = ActAsync(stop);
             await Task.WhenAny(receive, act);
             if (!stop.IsCancellationRequested) _metrics.Problem("monde : déconnecté par le serveur");
@@ -219,6 +225,8 @@ public sealed class Bot
                     else if (_monsters.ContainsKey(mover))
                     {
                         _monsters[mover] = to;
+                        // The client chases its target itself: it walks again to where the monster goes.
+                        if (mover == _target) _chaseTo = to;
                     }
 
                     break;
@@ -465,6 +473,12 @@ public sealed class Bot
                     _attackAt = 0;
                 }
 
+                if (_target != 0 && _chaseTo is { } chase && _attackAt == 0)
+                {
+                    WalkTo(game, now, chase.X, chase.Y, keepDistance: 10);
+                    _chaseTo = null;
+                }
+
                 if (_target != 0)
                 {
                     if (now > attackUntil)
@@ -497,6 +511,24 @@ public sealed class Bot
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The combat scenario: the bot makes itself immortal and raises its level with the GM commands a tester types,
+    /// then warps to its hunting ground, a few dozen units from its party mates. Its home becomes that ground.
+    /// </summary>
+    private async Task GoHuntingAsync(CancellationToken stop)
+    {
+        var (x, y) = _grounds!.For(_index, _options.PartySize);
+        x += (float)(_random.NextDouble() * 100 - 50);
+        y += (float)(_random.NextDouble() * 100 - 50);
+        await Task.Delay(TimeSpan.FromSeconds(_random.NextDouble() * 2), stop);
+        var game = _game!;
+        game.Send(Frames.ChatFrame("/immortal on"));
+        game.Send(Frames.ChatFrame($"/level {_options.HuntLevel}"));
+        game.Send(Frames.ChatFrame(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"/warp {x:0} {y:0}")));
+        _metrics.Warps.Increment();
+        await Task.Delay(TimeSpan.FromSeconds(1), stop);
     }
 
     /// <summary>Sends one straight walk and returns how long it takes, in seconds. The caller holds the state lock.</summary>

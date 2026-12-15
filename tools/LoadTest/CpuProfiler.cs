@@ -1,35 +1,44 @@
-using System.Diagnostics;
 using System.Diagnostics.Tracing;
 using Microsoft.Diagnostics.NETCore.Client;
 using Microsoft.Diagnostics.Symbols;
+using Microsoft.Diagnostics.Tracing;
 using Microsoft.Diagnostics.Tracing.Etlx;
 using Microsoft.Diagnostics.Tracing.EventPipe;
 using Microsoft.Diagnostics.Tracing.Parsers;
+using Microsoft.Diagnostics.Tracing.Parsers.Clr;
+using Microsoft.Diagnostics.Tracing.Parsers.Kernel;
+using Microsoft.Diagnostics.Tracing.Session;
 
 namespace Navislamia.LoadTest;
 
 /// <summary>
-/// CPU sampling of the game server over EventPipe, with no setting on the server: the runtime's sample profiler takes
-/// every managed thread's stack each millisecond, and the JIT/loader events (plus the rundown at the end) let TraceEvent
-/// name each frame and map it to a source line through the server's own PDBs.
-/// <para>
-/// <see cref="CaptureAsync"/> only writes the <c>.nettrace</c> while the bots play; <see cref="Analyze"/> reads it after
-/// the run, so the analysis — CPU heavy — never runs on the machine during a measured stage.
-/// </para>
+/// CPU sampling of the game server, two ways.
+/// <list type="bullet">
+/// <item><b>EventPipe</b> (<see cref="CaptureAsync"/>), no setting and no right needed: the runtime's sample profiler
+/// takes every managed thread's stack each millisecond, and the JIT/loader events plus the rundown let TraceEvent name
+/// each frame and map it to a source line through the server's own PDBs. It only sees managed code that is running.</item>
+/// <item><b>ETW</b> (<see cref="CaptureEtwAsync"/>, <c>--etw</c>), the full CPU: the kernel samples every processor
+/// each millisecond with the whole stack — kernel, native runtime (GC, JIT, locks) and managed — exactly what PerfView
+/// records. It needs an elevated (administrator) process; native frames are named from the Microsoft symbol server.</item>
+/// </list>
+/// The capture only writes a file while the bots play; the analysis — CPU heavy — runs after the run.
 /// </summary>
 public static class CpuProfiler
 {
     private const string SampleProvider = "Microsoft-DotNETCore-SampleProfiler";
+    private const string EtwSessionName = "NavislamiaLoadTest";
 
-    /// <summary>Records <paramref name="duration"/> of samples into <paramref name="path"/>.</summary>
+    private static readonly ClrTraceEventParser.Keywords ClrKeywords =
+        ClrTraceEventParser.Keywords.Jit | ClrTraceEventParser.Keywords.Loader
+        | ClrTraceEventParser.Keywords.JittedMethodILToNativeMap | ClrTraceEventParser.Keywords.NGen;
+
+    /// <summary>Records <paramref name="duration"/> of EventPipe samples into <paramref name="path"/>.</summary>
     public static async Task<bool> CaptureAsync(int pid, TimeSpan duration, string path, CancellationToken token)
     {
-        var keywords = ClrTraceEventParser.Keywords.Jit | ClrTraceEventParser.Keywords.Loader
-                       | ClrTraceEventParser.Keywords.JittedMethodILToNativeMap | ClrTraceEventParser.Keywords.NGen;
         var providers = new[]
         {
             new EventPipeProvider(SampleProvider, EventLevel.Informational),
-            new EventPipeProvider("Microsoft-Windows-DotNETRuntime", EventLevel.Verbose, (long)keywords),
+            new EventPipeProvider("Microsoft-Windows-DotNETRuntime", EventLevel.Verbose, (long)ClrKeywords),
         };
 
         try
@@ -38,13 +47,7 @@ public static class CpuProfiler
             using var session = client.StartEventPipeSession(providers, requestRundown: true, circularBufferMB: 1024);
             await using var file = File.Create(path);
             var copy = session.EventStream.CopyToAsync(file, CancellationToken.None);
-            try
-            {
-                await Task.Delay(duration, token);
-            }
-            catch (OperationCanceledException)
-            {
-            }
+            await Delay(duration, token);
 
             // Stop asks the runtime for its rundown (every method still loaded, with its IL map), then ends the stream.
             await session.StopAsync(CancellationToken.None);
@@ -58,25 +61,173 @@ public static class CpuProfiler
         }
     }
 
+    public static bool IsElevated => TraceEventSession.IsElevated() == true;
+
     /// <summary>
-    /// Reads a capture: hot lines (the first frame of the server's own code from the leaf, as file:line), self and
-    /// inclusive time per method, the hottest paths through the server's code, and a folded-stack file next to the
-    /// trace for a flame graph (speedscope.app, or flamegraph.pl).
+    /// Records <paramref name="duration"/> of kernel CPU samples with their stacks, plus the CLR events that name the
+    /// managed frames (method loads during the window, then a rundown of every method already loaded). Writes
+    /// <paramref name="path"/> and <c>.rundown.etl</c> next to it.
     /// </summary>
+    public static async Task<bool> CaptureEtwAsync(int pid, TimeSpan duration, string path, CancellationToken token)
+    {
+        if (!IsElevated)
+        {
+            Console.WriteLine("Profil ETW : le test doit tourner en administrateur (élevé) pour lire les échantillons du noyau.");
+            return false;
+        }
+
+        var rundownPath = Path.ChangeExtension(path, ".rundown.etl");
+        try
+        {
+            // A session left behind by an interrupted run would make the new one fail.
+            TraceEventSession.GetActiveSession(EtwSessionName)?.Stop(true);
+
+            using (var session = new TraceEventSession(EtwSessionName, path) { StopOnDispose = true })
+            {
+                session.CpuSampleIntervalMSec = 1f;
+                // Since Windows 8 a private session takes the kernel provider beside the user ones.
+                session.EnableKernelProvider(
+                    KernelTraceEventParser.Keywords.Profile | KernelTraceEventParser.Keywords.ImageLoad
+                    | KernelTraceEventParser.Keywords.Process | KernelTraceEventParser.Keywords.Thread,
+                    KernelTraceEventParser.Keywords.Profile);
+                // The CLR events of the server only: every .NET process of the machine would otherwise write its own.
+                session.EnableProvider(ClrTraceEventParser.ProviderGuid, TraceEventLevel.Verbose, (ulong)ClrKeywords,
+                    new TraceEventProviderOptions { ProcessIDFilter = new List<int> { pid } });
+                await Delay(duration, token);
+            }
+
+            using (var rundown = new TraceEventSession(EtwSessionName + "Rundown", rundownPath) { StopOnDispose = true })
+            {
+                rundown.EnableProvider(ClrRundownTraceEventParser.ProviderGuid, TraceEventLevel.Verbose,
+                    (ulong)(ClrRundownTraceEventParser.Keywords.Default | ClrRundownTraceEventParser.Keywords.ForceEndRundown),
+                    new TraceEventProviderOptions { ProcessIDFilter = new List<int> { pid } });
+                await Task.Delay(TimeSpan.FromSeconds(5), CancellationToken.None);
+            }
+
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine($"Profil ETW : capture impossible ({exception.GetType().Name} : {exception.Message}).");
+            return false;
+        }
+    }
+
+    private static async Task Delay(TimeSpan duration, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(duration, token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>Reads an EventPipe capture (managed code that is running only).</summary>
     public static ProfileResult Analyze(string label, string path, double seconds, string? symbolDirectory, int top = 25)
     {
-        var result = new ProfileResult(label, path, seconds);
         var etlx = TraceLog.CreateFromEventPipeDataFile(path);
-        using var log = new TraceLog(etlx);
-        using var symbols = new SymbolReader(TextWriter.Null, symbolDirectory ?? string.Empty)
+        var result = new ProfileResult(label, path, seconds, "EventPipe");
+        try
         {
-            SecurityCheck = _ => true,
-        };
+            using var log = new TraceLog(etlx);
+            using var symbols = NewSymbolReader(symbolDirectory, server: false);
+            // External = blocked or in native code: a waiting thread is not CPU (PerfView's own approximation).
+            Aggregate(result, log, symbols, data => data.ProviderName == SampleProvider
+                && (data is not ClrThreadSampleTraceData sample || sample.Type == ClrThreadSampleType.Managed), top);
+        }
+        finally
+        {
+            TryDelete(etlx);
+        }
 
+        return result;
+    }
+
+    /// <summary>
+    /// Reads an ETW capture: every CPU sample of the server process, whatever the code it was in. Native modules that
+    /// weigh are named from the Microsoft symbol server (cached in <c>%TEMP%\NavislamiaSymbols</c>).
+    /// </summary>
+    public static ProfileResult AnalyzeEtw(string label, string path, double seconds, int pid, string? symbolDirectory,
+        int top = 25)
+    {
+        // One file for TraceLog: the samples and the rundown merged, with the image identities the native symbols need
+        // (KernelTraceControl, shipped with TraceEvent). TraceLog over a multi-file source fails in TraceEvent 3.2.8.
+        var rundownPath = Path.ChangeExtension(path, ".rundown.etl");
+        var merged = Path.ChangeExtension(path, ".merged.etl");
+        if (!File.Exists(merged))
+            TraceEventSession.Merge(File.Exists(rundownPath) ? new[] { path, rundownPath } : new[] { path }, merged);
+        var etlx = Path.ChangeExtension(path, ".etlx");
+        TraceLog.CreateFromEventTraceLogFile(merged, etlx, new TraceLogOptions { ConversionLog = TextWriter.Null });
+
+        var result = new ProfileResult(label, path, seconds, "ETW");
+        try
+        {
+            using var log = new TraceLog(etlx);
+            using var symbols = NewSymbolReader(symbolDirectory, server: true);
+            bool IsSample(TraceEvent data) => data is SampledProfileTraceData && data.ProcessID == pid;
+
+            // The native modules worth naming: those the stacks of the server's samples run through most.
+            var weight = new Dictionary<TraceModuleFile, long>();
+            foreach (var data in log.Events)
+            {
+                if (!IsSample(data)) continue;
+                for (var s = data.CallStack(); s is not null; s = s.Caller)
+                {
+                    var file = s.CodeAddress.ModuleFile;
+                    if (file is null || s.CodeAddress.Method is not null) continue;
+                    weight[file] = weight.GetValueOrDefault(file) + 1;
+                }
+            }
+
+            foreach (var (file, _) in weight.OrderByDescending(w => w.Value).Take(12))
+            {
+                try
+                {
+                    log.CodeAddresses.LookupSymbolsForModule(symbols, file);
+                }
+                catch (Exception exception)
+                {
+                    Console.WriteLine($"  symboles de {file.Name} indisponibles ({exception.Message})");
+                }
+            }
+
+            Aggregate(result, log, symbols, IsSample, top);
+        }
+        finally
+        {
+            TryDelete(etlx);
+        }
+
+        return result;
+    }
+
+    private static SymbolReader NewSymbolReader(string? symbolDirectory, bool server)
+    {
+        var path = symbolDirectory ?? string.Empty;
+        if (server)
+        {
+            var cache = Path.Combine(Path.GetTempPath(), "NavislamiaSymbols");
+            path = $"{path};SRV*{cache}*https://msdl.microsoft.com/download/symbols";
+        }
+
+        return new SymbolReader(TextWriter.Null, path) { SecurityCheck = _ => true };
+    }
+
+    /// <summary>
+    /// Hot lines (the first frame of the server's own code from the leaf, as file:line), self and inclusive time per
+    /// method, time per module, the hottest paths through the server's code, and a folded-stack file next to the trace
+    /// for a flame graph (speedscope.app, or flamegraph.pl).
+    /// </summary>
+    private static void Aggregate(ProfileResult result, TraceLog log, SymbolReader symbols, Func<TraceEvent, bool> isSample,
+        int top)
+    {
         var lineCache = new Dictionary<CodeAddressIndex, string>();
         var hotLines = new Dictionary<string, Hot>();
         var self = new Dictionary<string, long>();
         var inclusive = new Dictionary<string, long>();
+        var modules = new Dictionary<string, long>();
         var paths = new Dictionary<string, long>();
         var folded = new Dictionary<string, long>();
         var frames = new List<TraceCodeAddress>(64);
@@ -84,9 +235,7 @@ public static class CpuProfiler
 
         foreach (var data in log.Events)
         {
-            if (data.ProviderName != SampleProvider) continue;
-            // External = blocked or in native code: a waiting thread is not CPU (PerfView's own approximation).
-            if (data is ClrThreadSampleTraceData sample && sample.Type != ClrThreadSampleType.Managed) continue;
+            if (!isSample(data)) continue;
 
             var stack = data.CallStack();
             if (stack is null) continue;
@@ -97,6 +246,8 @@ public static class CpuProfiler
             result.Samples++;
             var leafName = Name(frames[0]);
             self[leafName] = self.GetValueOrDefault(leafName) + 1;
+            var module = ModuleOf(frames[0]);
+            modules[module] = modules.GetValueOrDefault(module) + 1;
 
             seen.Clear();
             var ownIndex = -1;
@@ -143,30 +294,39 @@ public static class CpuProfiler
             .ToList();
         result.Self = self.OrderByDescending(m => m.Value).Take(top).Select(m => (m.Key, m.Value)).ToList();
         result.Inclusive = inclusive.OrderByDescending(m => m.Value).Take(top).Select(m => (m.Key, m.Value)).ToList();
+        result.Modules = modules.OrderByDescending(m => m.Value).Take(15).Select(m => (m.Key, m.Value)).ToList();
         result.Paths = paths.OrderByDescending(p => p.Value).Take(15).Select(p => (p.Key, p.Value)).ToList();
 
-        result.FoldedPath = Path.ChangeExtension(path, ".folded");
+        result.FoldedPath = Path.ChangeExtension(result.TracePath, ".folded");
         File.WriteAllLines(result.FoldedPath, folded.OrderByDescending(f => f.Value).Select(f => $"{f.Key} {f.Value}"));
+    }
+
+    private static void TryDelete(string path)
+    {
         try
         {
-            File.Delete(etlx);
+            File.Delete(path);
         }
         catch (IOException)
         {
         }
-
-        return result;
     }
 
     /// <summary>The server's own code: every assembly of the solution sits under the <c>Navislamia</c> namespace.</summary>
     private static bool IsOwn(TraceCodeAddress address) =>
         address.FullMethodName?.StartsWith("Navislamia.", StringComparison.Ordinal) == true;
 
+    private static string ModuleOf(TraceCodeAddress address) =>
+        string.IsNullOrEmpty(address.ModuleName) ? "?" : address.ModuleName;
+
     private static string Name(TraceCodeAddress address)
     {
         var method = address.FullMethodName;
-        if (!string.IsNullOrEmpty(method)) return method;
-        return $"{(string.IsNullOrEmpty(address.ModuleName) ? "?" : address.ModuleName)}!0x{address.Address:x}";
+        if (!string.IsNullOrEmpty(method))
+            return address.Method is null && !string.IsNullOrEmpty(address.ModuleName) && !method.Contains('!')
+                ? $"{address.ModuleName}!{method}"
+                : method;
+        return $"{ModuleOf(address)}!0x{address.Address:x}";
     }
 
     /// <summary>Type.Method without namespace or signature, for a readable path.</summary>
@@ -222,19 +382,24 @@ public sealed record HotLine(string Location, string Method, long Samples, List<
 
 public sealed class ProfileResult
 {
-    public ProfileResult(string label, string tracePath, double seconds)
+    public ProfileResult(string label, string tracePath, double seconds, string kind)
     {
         Label = label;
         TracePath = tracePath;
         Seconds = seconds;
+        Kind = kind;
     }
 
     public string Label { get; }
     public string TracePath { get; }
     public double Seconds { get; }
+
+    /// <summary>"EventPipe" (managed code running only) or "ETW" (every CPU sample of the process).</summary>
+    public string Kind { get; }
+
     public string? FoldedPath { get; set; }
 
-    /// <summary>Managed samples (≈ milliseconds of CPU spent in managed code, the profiler samples each millisecond).</summary>
+    /// <summary>Samples: one per millisecond of CPU (EventPipe: of managed code running; ETW: of anything).</summary>
     public long Samples { get; set; }
 
     /// <summary>Samples with at least one frame of the server's own code on the stack.</summary>
@@ -243,5 +408,6 @@ public sealed class ProfileResult
     public List<HotLine> HotLines { get; set; } = new();
     public List<(string Method, long Samples)> Self { get; set; } = new();
     public List<(string Method, long Samples)> Inclusive { get; set; } = new();
+    public List<(string Module, long Samples)> Modules { get; set; } = new();
     public List<(string Path, long Samples)> Paths { get; set; } = new();
 }

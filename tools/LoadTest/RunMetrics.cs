@@ -76,6 +76,7 @@ public sealed class RunMetrics
     public readonly Counter Deaths = new();
     public readonly Counter PartyJoins = new();
     public readonly Counter PartyChatsSent = new();
+    public readonly Counter Warps = new();
 
     private int _connecting;
     private int _inWorld;

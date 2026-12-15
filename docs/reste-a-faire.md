@@ -100,6 +100,16 @@ Restent ouverts :
 - **Tri d'inventaire** : l'ordre est un choix du dépôt, le comparateur officiel est irrécupérable.
 - **Numéro de sécurité** : l'activer ou non (désactivé par défaut).
 
+## 5 bis. Performances (tests de charge du 2026-12-15, `test-de-charge.md`)
+
+- **Envois réseau** : à 500 joueurs en foule, ≈ 60 % du CPU du serveur est dans la pile réseau du noyau, sous
+  `Connection.cs:376` (un `WSASend` par lot et par connexion). Piste : regrouper davantage les envois par connexion
+  (fenêtre de coalescence de quelques millisecondes, envoi vectorisé), à mesurer avec `heavy --etw`.
+- **Titres à chaque meurtre** : `TitleService.UpdateAsync` relit le personnage, ses compétences et ses quêtes en base à
+  chaque monstre tué ; à garder en mémoire de session comme les autres compteurs.
+- Points 1-3 du premier passage (diffusion des marches, verrou de l'index, alertes de refus) : faits, sans gain
+  mesurable côté client.
+
 ## 6. Écarts connus, petits
 
 - Entrepôt : un dépôt ne rejoint jamais une pile existante ; messages système `@575`/`@576` de l'officiel non envoyés.

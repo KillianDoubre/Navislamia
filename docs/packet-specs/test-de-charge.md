@@ -154,3 +154,62 @@ Rapport : [`load-tests/2026-12-15-heavy-100-250-500.md`](load-tests/2026-12-15-h
   verrous). Il classe les lignes du serveur entre elles ; il ne dit pas tout le CPU.
 - Côté bots, sans incidence sur le serveur : 2 719 marches refusées (`ACCESS_DENIED`, des lignes droites à travers les
   obstacles), et presque aucun combat (le point de départ de l'île n'a pas de monstres à portée).
+
+## Combat simulé et profil CPU complet (2026-12-15, suite)
+
+```powershell
+# Combat : 250 puis 500 bots répartis par groupe sur 25 terrains de monstres, CPU complet (administrateur).
+dotnet run --project tools/LoadTest -c Release -- combat --etw --report artifacts/loadtest/combat.md
+# Foule de 100/250/500 avec le profil complet (administrateur).
+dotnet run --project tools/LoadTest -c Release -- heavy --etw --report artifacts/loadtest/heavy.md
+# Relire une capture ETW après coup (sans droits) : fichier, pid du serveur, dossier des PDB, rapport.
+dotnet run --project tools/LoadTest -c Release -- analyze-etw artifacts/loadtest/x-traces/500-clients.etl <pid> DevConsole/bin/Release/net8.0 profil.md
+```
+
+**Combat (`combat`, `--hunt N`)** : les terrains sont les zones les plus denses du catalogue du serveur
+(`monster-spawns.73.json`), au niveau moyen de monstres demandé (`--hunt-monster-levels 1-60`, lu dans Arcadia),
+espacées d'au moins 1 000 unités ; un groupe de 8 par terrain. Chaque bot tape ce qu'un testeur taperait :
+`/immortal on`, `/level 60` (`--hunt-level`) et `/warp` vers son terrain, puis chasse ce qu'il voit à 400 unités et
+**poursuit** sa cible (il remarche vers la destination de chaque `TS_SC_MOVE` du monstre, comme le client). Les
+commandes MJ demandent la permission 100 : l'outil la donne aux personnages du préfixe (`heavy001`…, trois chiffres
+exactement) au début et **la retire à la fin**, même sur une erreur. **À ne lancer que sur un serveur de test** : pendant
+le test, ces comptes au mot de passe connu sont MJ. `/level` est persistant (les personnages restent niveau 60) ;
+`/immortal` ne l'est pas.
+
+**Placement (`--place x,y`)** : une position est sauvegardée, donc après un test de combat les personnages restent sur
+les terrains. Le préréglage `heavy` les remet au point de départ Gaïa de l'île des apprentis (164335, 49510) avant
+de jouer, pour que la foule soit la même d'un passage à l'autre.
+
+**Profil complet (`--etw`)** : une session ETW échantillonne le noyau chaque milliseconde avec la pile entière —
+noyau, runtime natif (GC, JIT, attente active des verrous) et code managé —, limitée aux évènements CLR du serveur,
+puis une seconde session fait le *rundown* CLR ; `TraceEventSession.Merge` (KernelTraceControl, fourni avec
+TraceEvent) les réunit avec l'identité des images, et les modules natifs qui pèsent sont nommés depuis le serveur de
+symboles Microsoft (cache `%TEMP%\NavislamiaSymbols`). Le rapport ajoute le temps par module. **Il faut un
+processus élevé** (administrateur) ; sans, l'outil le dit et n'enregistre rien. EventPipe reste le défaut (`--profile`).
+
+**Piège de mesure** : l'arrêt d'une capture, EventPipe comme ETW, déclenche le *rundown* du CLR dans le serveur, qui
+énumère toutes les méthodes chargées et bloque brièvement le runtime. La seconde qui suit montre alors des boucles à
+~500 ms et des attentes de verrous de plus d'une seconde (vu sur un essai à 24 clients) : un artefact de la mesure,
+pas du serveur. Les pires secondes d'un palier profilé sont à lire avec cette réserve.
+
+### Passages du 2026-12-15 après les points 1-3, profil complet
+
+Rapports : [`2026-12-15-heavy-etw-100-250-500.md`](load-tests/2026-12-15-heavy-etw-100-250-500.md) (foule) et
+[`2026-12-15-combat-etw-250-500.md`](load-tests/2026-12-15-combat-etw-250-500.md) (combat). Même machine, capture ETW.
+
+- **Foule à 500, après les points 1-3** (une seule interrogation de l'index et un verrou par pair à chaque marche,
+  index en lecteurs/écrivains, alertes de refus limitées) : écho de marche p95 10,2 ms (9,5 avant), chat p95 9,2 ms,
+  attente de verrous 113 ms/s (80 avant), CPU 9 % de la machine. **Aucun gain visible côté client** : la diffusion
+  n'était pas le vrai coût, et la mesure diffère (capture ETW, personnages niveau 60).
+- **Ce que le profil complet montre enfin** : à 500 en foule, ≈ 860 ms de CPU par seconde pour le serveur, dont
+  **≈ 60 % dans la pile réseau du noyau** (`ntoskrnl`, `tcpip.sys`, `netio.sys`, `afd.sys`) et **68 % sous une seule
+  ligne, `Connection.cs:376`** (`WSASend`, un appel système par lot et par connexion, ≈ 88 000 trames/s) ; le code du
+  serveur lui-même pèse ≈ 8 %. Le goulet est le **nombre d'envois**, pas la logique de visibilité.
+- **Combat à 500** (25 terrains, groupes de 8) : 500/500 en jeu, 16 785 coups portés, 286 monstres tués, 2 433
+  attaques ; écho de marche p95 4,1 ms, CPU 4 % de la machine (≈ 410 ms/s pour le serveur, 49 % sous `WSASend`),
+  attente de verrous 5 ms/s, boucles sous leur intervalle (combat 87 ms au pire pour 100). Le premier coup reste lent
+  côté bots (p50 93 ms, p95 16,5 s) : les bots marchent vers un monstre qui bouge et le serveur retient le coup tant
+  qu'il n'est pas à portée. Ligne chaude propre au combat : `TitleService.UpdateAsync` (`TitleService.cs:105-120`),
+  qui relit le personnage, ses compétences, ses quêtes et ses quêtes finies **en base à chaque monstre tué**.
+- Un bot sur 500 n'est pas entré au premier palier de la foule : `TS_AC_RESULT` jamais reçu en 30 s de l'AuthServer
+  (une fois sur 500 connexions simultanées ; à suivre si cela se répète).

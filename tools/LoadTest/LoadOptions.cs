@@ -46,6 +46,21 @@ public sealed class LoadOptions
     /// <summary>Seconds between two party chat lines of a party member (0 = none).</summary>
     public double PartyChatInterval { get; private set; } = 15;
 
+    /// <summary>Combat scenario: the bots are sent (GM <c>/warp</c>, <c>/immortal</c>, <c>/level</c>) to this many hunting grounds; 0 = none.</summary>
+    public int Hunt { get; private set; }
+
+    /// <summary>The level the hunters raise themselves to (<c>/level</c>), so they kill what they hit.</summary>
+    public int HuntLevel { get; private set; } = 60;
+
+    public int HuntMinLevel { get; private set; } = 1;
+
+    /// <summary>Where the test characters are put back before the run (<c>--place x,y</c>), or null.</summary>
+    public (float X, float Y)? Place { get; private set; }
+    public int HuntMaxLevel { get; private set; } = 60;
+
+    /// <summary>Full CPU sampling over ETW (kernel samples with native and managed stacks); needs an elevated process.</summary>
+    public bool Etw { get; private set; }
+
     /// <summary>CPU sampling of the server during each stage (EventPipe), analysed into hot lines and paths after the run.</summary>
     public bool Profile { get; private set; }
 
@@ -57,6 +72,8 @@ public sealed class LoadOptions
     public string? ReportPath { get; private set; }
 
     public string? AuthDatabase { get; private set; }
+    public string? ArcadiaDatabase { get; private set; }
+    public string? RepositoryRoot { get; private set; }
     public string? TelecasterDatabase { get; private set; }
 
     public static string AccountName(string prefix, int index) => $"{prefix}{index:000}";
@@ -72,6 +89,7 @@ public sealed class LoadOptions
         if (args.Length == 0) return options;
 
         options.Command = args[0].ToLowerInvariant();
+        if (options.Command == "analyze-etw") return options;
         if (options.Command == "heavy")
         {
             // The heavy preset: a crowd on one point (every bot sees every other one), parties of eight, fast walks and
@@ -86,8 +104,30 @@ public sealed class LoadOptions
             options.WalkRadius = 200;
             options.HuntRange = 500;
             options.Crowd = true;
+            // The Gaia starting point of the Island of Trainees, where the first heavy run stood.
+            options.Place = (164335, 49510);
             options.PartySize = 8;
             options.PartyChatInterval = 10;
+            options.Profile = true;
+            options.ProfileSeconds = 20;
+        }
+        else if (options.Command == "combat")
+        {
+            // The combat preset: 500 bots spread over 25 hunting grounds by party, immortal, level 60, hunting what
+            // they see (combat, monster AI and skills, deaths, drops, rewards, party sharing), CPU sampled.
+            options.Command = "run";
+            options.Prefix = "heavy";
+            options.Stages = new[] { 250, 500 };
+            options.HoldSeconds = 120;
+            options.RampPerSecond = 20;
+            options.MoveInterval = 3;
+            options.ChatInterval = 15;
+            options.WalkRadius = 150;
+            options.HuntRange = 400;
+            options.AttackSeconds = 20;
+            options.PartySize = 8;
+            options.PartyChatInterval = 15;
+            options.Hunt = 25;
             options.Profile = true;
             options.ProfileSeconds = 20;
         }
@@ -125,6 +165,23 @@ public sealed class LoadOptions
                 case "--no-crowd": options.Crowd = false; break;
                 case "--parties": options.PartySize = int.Parse(Next()); break;
                 case "--party-chat-interval": options.PartyChatInterval = Number(); break;
+                case "--hunt": options.Hunt = int.Parse(Next()); break;
+                case "--hunt-level": options.HuntLevel = int.Parse(Next()); break;
+                case "--hunt-monster-levels":
+                {
+                    var range = Next().Split('-');
+                    options.HuntMinLevel = int.Parse(range[0]);
+                    options.HuntMaxLevel = int.Parse(range[^1]);
+                    break;
+                }
+                case "--etw": options.Etw = true; options.Profile = true; break;
+                case "--place":
+                {
+                    var xy = Next().Split(',');
+                    options.Place = (float.Parse(xy[0], CultureInfo.InvariantCulture), float.Parse(xy[1], CultureInfo.InvariantCulture));
+                    break;
+                }
+                case "--no-place": options.Place = null; break;
                 case "--profile": options.Profile = true; break;
                 case "--no-profile": options.Profile = false; break;
                 case "--profile-seconds": options.ProfileSeconds = int.Parse(Next()); break;
@@ -155,6 +212,7 @@ public sealed class LoadOptions
     private void ReadRepositoryDefaults()
     {
         var root = FindRepository();
+        RepositoryRoot = root;
         if (root is null) return;
 
         var auth = Load(Path.Combine(root, "AuthServer", "appsettings.json"));
@@ -184,6 +242,10 @@ public sealed class LoadOptions
                 Username = game["Database:User"] ?? "postgres",
                 Password = game["Database:Password"] ?? "",
                 Database = game["Database:TelecasterCatalog"] ?? "Telecaster"
+            }.ConnectionString;
+            ArcadiaDatabase = new NpgsqlConnectionStringBuilder(TelecasterDatabase)
+            {
+                Database = game["Database:ArcadiaCatalog"] ?? "Arcadia"
             }.ConnectionString;
         }
     }

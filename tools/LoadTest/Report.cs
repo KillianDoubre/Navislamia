@@ -15,7 +15,7 @@ public static class Report
     };
 
     public static string Write(LoadOptions o, DateTime started, ServerProbe? probe, List<StageResult> stages,
-        List<ProfileResult>? profiles = null)
+        List<ProfileResult>? profiles = null, HuntingGrounds? grounds = null)
     {
         var r = new StringBuilder();
         var c = CultureInfo.GetCultureInfo("fr-FR");
@@ -29,6 +29,9 @@ public static class Report
         if (o.Crowd || o.PartySize > 1)
             r.AppendLine($"- Charge : {(o.Crowd ? "foule — tous les personnages créés de la même race, sur le même point de départ (chacun voit tous les autres)" : "bots répartis sur les trois points de départ")}" +
                          (o.PartySize > 1 ? $", groupes de {o.PartySize} (création, invitations, chat de groupe toutes les ~{N(o.PartyChatInterval, "0.#")} s)" : ""));
+        if (grounds is not null)
+            r.AppendLine($"- Chasse : {grounds.Spots.Count} terrains de monstres ({grounds.Spots.Sum(s => s.Monsters)} monstres, niveau moyen {N(grounds.Spots.Average(s => s.Level))}), " +
+                         $"un groupe par terrain ; chaque bot devient immortel, niveau {o.HuntLevel}, et s'y téléporte (/immortal, /level, /warp)");
         if (o.Profile)
             r.AppendLine($"- Profil CPU : {o.ProfileSeconds} s échantillonnées au milieu de chaque étape (EventPipe, 1 échantillon par ms et par thread actif)");
         r.AppendLine($"- Serveur observé : {(probe is null ? "aucun (mesures côté client seulement)" : probe.ProcessDescription + (probe.EventPipeAvailable ? ", EventPipe actif" : ", sans EventPipe"))}");
@@ -93,6 +96,15 @@ public static class Report
         return r.ToString();
     }
 
+    /// <summary>A profile alone, for <c>analyze-etw</c>.</summary>
+    public static string WriteProfileOnly(ProfileResult profile)
+    {
+        var r = new StringBuilder();
+        var c = CultureInfo.GetCultureInfo("fr-FR");
+        WriteProfile(r, profile, (v, f) => v.ToString(f, c));
+        return r.ToString();
+    }
+
     /// <summary>The CPU profile of a stage: hot lines, hot paths and the methods they spend their time in.</summary>
     private static void WriteProfile(StringBuilder r, ProfileResult p, Func<double, string, string> n)
     {
@@ -101,13 +113,23 @@ public static class Report
         string Ms(long samples) => N(samples / p.Seconds, "0");
         static string Cell(string text) => text.Replace("|", "\\|");
 
-        r.AppendLine($"### Profil CPU du serveur ({N(p.Seconds)} s échantillonnées)");
+        r.AppendLine($"### Profil CPU du serveur ({N(p.Seconds)} s échantillonnées, {p.Kind})");
         r.AppendLine();
-        r.AppendLine($"{p.Samples} échantillons de code managé en cours d'exécution, soit ≈ {Ms(p.Samples)} ms de CPU par seconde " +
+        r.AppendLine((p.Kind == "ETW"
+                         ? $"Profil **complet (ETW)** : {p.Samples} échantillons du noyau pour le processus du serveur — noyau, runtime natif (GC, JIT, verrous) et code managé —, "
+                         : $"{p.Samples} échantillons de code managé en cours d'exécution (EventPipe), ") +
+                     $"soit ≈ {Ms(p.Samples)} ms de CPU par seconde " +
                      $"(≈ {N(p.Samples / p.Seconds / 10.0, "0.0")} % d'un cœur) ; {Pct(p.OwnSamples)} passent par le code du serveur. " +
                      $"Trace : `{Path.GetFileName(p.TracePath)}` (PerfView, Visual Studio), piles repliées : `{Path.GetFileName(p.FoldedPath ?? "")}` " +
                      "(https://www.speedscope.app ou flamegraph.pl).");
         r.AppendLine();
+
+        if (p.Modules.Count > 0)
+        {
+            r.AppendLine("**Temps par module** (module de la feuille de chaque pile) : " +
+                         string.Join(" · ", p.Modules.Take(10).Select(m => $"{m.Module} {Pct(m.Samples)}")) + ".");
+            r.AppendLine();
+        }
 
         if (p.HotLines.Count > 0)
         {

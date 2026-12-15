@@ -16,6 +16,16 @@ switch (options.Command)
 {
     case "seed":
         return await Seeder.RunAsync(options);
+    case "analyze-etw" when args.Length >= 3:
+    {
+        // Re-reads an ETW capture after the run: analyze-etw <file.etl> <server pid> [symbol folder] [report.md].
+        var profile = CpuProfiler.AnalyzeEtw(Path.GetFileNameWithoutExtension(args[1]), Path.GetFullPath(args[1]), 20,
+            int.Parse(args[2]), args.Length > 3 ? args[3] : null);
+        var text = Report.WriteProfileOnly(profile);
+        if (args.Length > 4) await File.WriteAllTextAsync(args[4], text);
+        Console.WriteLine(text);
+        return 0;
+    }
     case "run":
         return await RunAsync(options);
     default:
@@ -36,7 +46,8 @@ switch (options.Command)
             Options de run : --auth ip:port, --game ip:port, --auth-key, --game-key, --server-index n,
               --prefix, --password, --no-combat, --move-interval s, --chat-interval s, --walk-radius u,
               --hunt-range u, --attack-seconds s, --crowd | --no-crowd, --parties n, --party-chat-interval s,
-              --profile | --no-profile, --profile-seconds s, --server-process DevConsole | --server-pid n,
+              --profile | --no-profile, --profile-seconds s, --etw (profil CPU complet, en administrateur),
+              --hunt n, --hunt-level l, --hunt-monster-levels a-b, --server-process DevConsole | --server-pid n,
               --report fichier.md
             AuthServer et DevConsole doivent tourner ; les adresses et les clés XRC4 sont lues dans leurs appsettings.
             """);
@@ -50,6 +61,30 @@ static async Task<int> RunAsync(LoadOptions options)
         ? $"Apparence copiée de {templates.Count} personnage(s) de Telecaster."
         : "Apparence par défaut (aucun personnage dans Telecaster).");
 
+    if (options.Place is { } place)
+        Console.WriteLine($"Placement : {await HuntingGrounds.PlaceAsync(options, place.X, place.Y)} personnage(s) {options.Prefix}… remis en ({place.X:0}, {place.Y:0}).");
+
+    HuntingGrounds? grounds = null;
+    if (options.Hunt > 0)
+    {
+        grounds = await HuntingGrounds.LoadAsync(options);
+        if (grounds is not null)
+            Console.WriteLine($"Chasse : permission MJ donnée à {await HuntingGrounds.GrantAsync(options)} personnage(s) {options.Prefix}…, retirée à la fin.");
+    }
+
+    try
+    {
+        return await RunStagesAsync(options, templates, grounds);
+    }
+    finally
+    {
+        if (grounds is not null)
+            Console.WriteLine($"Chasse : permission MJ retirée à {await HuntingGrounds.RevokeAsync(options)} personnage(s).");
+    }
+}
+
+static async Task<int> RunStagesAsync(LoadOptions options, CharacterTemplates templates, HuntingGrounds? grounds)
+{
     using var probe = ServerProbe.Attach(options);
     if (probe is not null) Console.WriteLine($"Sonde attachée à {probe.ProcessDescription}.");
 
@@ -71,6 +106,8 @@ static async Task<int> RunAsync(LoadOptions options)
     var captures = new List<(string Label, string Path, double Seconds)>();
     if (options.Profile && probe is null)
         Console.WriteLine("Profil : aucun serveur observé sur cette machine, pas d'échantillonnage CPU.");
+    if (options.Etw && !CpuProfiler.IsElevated)
+        Console.WriteLine("Profil ETW : ce processus n'est pas élevé, la capture échouera (lancer le test en administrateur).");
 
     foreach (var target in options.Stages)
     {
@@ -80,7 +117,7 @@ static async Task<int> RunAsync(LoadOptions options)
 
         while (bots.Count < target && !stop.IsCancellationRequested)
         {
-            var bot = new Bot(bots.Count + 1, options, templates, metrics);
+            var bot = new Bot(bots.Count + 1, options, templates, metrics, grounds);
             bots.Add(Task.Run(() => bot.RunAsync(stop.Token)));
             await Task.Delay(TimeSpan.FromSeconds(1 / options.RampPerSecond));
         }
@@ -97,11 +134,15 @@ static async Task<int> RunAsync(LoadOptions options)
             var delay = Math.Max(0, (options.HoldSeconds - window) / 2.0);
             var label = $"{target}-clients";
             var path = Path.Combine(traceDirectory, label + ".nettrace");
+            if (options.Etw) path = Path.ChangeExtension(path, ".etl");
             capture = Task.Run(async () =>
             {
                 await Task.Delay(TimeSpan.FromSeconds(delay), stop.Token);
-                Console.WriteLine($"  profil CPU : {window} s d'échantillons → {path}");
-                if (await CpuProfiler.CaptureAsync(probe.Pid, TimeSpan.FromSeconds(window), path, stop.Token))
+                Console.WriteLine($"  profil CPU ({(options.Etw ? "ETW, complet" : "EventPipe")}) : {window} s d'échantillons → {path}");
+                var captured = options.Etw
+                    ? await CpuProfiler.CaptureEtwAsync(probe.Pid, TimeSpan.FromSeconds(window), path, stop.Token)
+                    : await CpuProfiler.CaptureAsync(probe.Pid, TimeSpan.FromSeconds(window), path, stop.Token);
+                if (captured)
                     lock (captures) captures.Add((label, path, window));
             });
         }
@@ -142,15 +183,17 @@ static async Task<int> RunAsync(LoadOptions options)
         Console.WriteLine($"Analyse du profil {label}…");
         try
         {
-            profiles.Add(CpuProfiler.Analyze(label, tracePath, window, probe?.SymbolDirectory));
+            profiles.Add(options.Etw
+                ? CpuProfiler.AnalyzeEtw(label, tracePath, window, probe!.Pid, probe.SymbolDirectory)
+                : CpuProfiler.Analyze(label, tracePath, window, probe?.SymbolDirectory));
         }
         catch (Exception exception)
         {
-            Console.WriteLine($"Profil {label} illisible : {exception.Message}");
+            Console.WriteLine($"Profil {label} illisible : {exception}");
         }
     }
 
-    await File.WriteAllTextAsync(reportPath, Report.Write(options, started, probe, results, profiles));
+    await File.WriteAllTextAsync(reportPath, Report.Write(options, started, probe, results, profiles, grounds));
     Console.WriteLine($"Rapport : {Path.GetFullPath(reportPath)}");
     return 0;
 }
