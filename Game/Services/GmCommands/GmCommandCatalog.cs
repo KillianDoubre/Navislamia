@@ -44,7 +44,9 @@ public enum GmCommand
     SubTitle, ChangeName, BlockChat, CheckAutoUser, ForceWarp, Invisible, Kick, Rebirth, Lv,
     Job, Race, MaxSkills,
     CShop, CStorage, Cash, AddCash,
-    SetRole
+    SetRole,
+    GrantTitle,
+    RevokeTitle
 }
 
 /// <summary>
@@ -90,7 +92,9 @@ public static class GmCommandCatalog
             FromRepository),
         new GmCommandDefinition(GmCommand.Help, "help", StaffRole.Player, "/help", FromRepository),
         new GmCommandDefinition(GmCommand.Hold, "hold", StaffRole.Player, "/hold [summon handle] [on|off]", FromRepository),
-        new GmCommandDefinition(GmCommand.Titles, "titles", StaffRole.Player, "/titles", FromRepository),
+        new GmCommandDefinition(GmCommand.Titles, "titles", StaffRole.Player, "/titles [progress|<id>]", FromRepository),
+        new GmCommandDefinition(GmCommand.GrantTitle, "granttitle", StaffRole.Admin, "/granttitle <name> <id>", FromRepository),
+        new GmCommandDefinition(GmCommand.RevokeTitle, "revoketitle", StaffRole.Admin, "/revoketitle <name> <id>", FromRepository),
         new GmCommandDefinition(GmCommand.Title, "title", StaffRole.Player, "/title <id|0>", FromRepository),
         new GmCommandDefinition(GmCommand.SubTitle, "subtitle", StaffRole.Player, "/subtitle <slot 1-5> <id|0>", FromOfficial),
         new GmCommandDefinition(GmCommand.Position, "position", StaffRole.Player, "/position", FromNgemity),

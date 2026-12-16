@@ -265,7 +265,7 @@ public class NpcDialogService : INpcDialogService
             _ = SelectDungeonAsync(client, action, confirm: OpensConfirmation(trigger, action));
             return;
         }
-        if (_quests is not null && ReadFunctionName(trigger) is "set_quest_status" or "set_title_condition")
+        if (_quests is not null && ReadFunctionName(trigger) is "set_quest_status" or "update_title_condition")
         {
             // Only an exact action from the current server-authored menu reaches Lua.
             _ = _quests.RunScriptAsync(client, trigger);

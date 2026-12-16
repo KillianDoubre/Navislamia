@@ -28,6 +28,24 @@ public interface ITitleService
 
     /// <summary><c>StructPlayer::SetSubTitle</c>: slot 0..4, 0 empties it.</summary>
     Task<TitleChoice> ChooseSubAsync(GameClient client, int slot, int titleId) => Task.FromResult(TitleChoice.Failed);
+
+    /// <summary>The titles of the character after an evaluation: owned, opened and the condition counters.</summary>
+    Task<TitleSheet> GetSheetAsync(GameClient client) => Task.FromResult(TitleSheet.Empty);
+
+    /// <summary>A staff grant: the title is owned at once, and so is every title it completes.</summary>
+    Task<TitleChoice> GrantAsync(GameClient target, int titleId) => Task.FromResult(TitleChoice.Failed);
+
+    /// <summary>A staff revoke: the title is no longer owned, and taken off if it was worn.</summary>
+    Task<TitleChoice> RevokeAsync(GameClient target, int titleId) => Task.FromResult(TitleChoice.Failed);
+
+    /// <summary>The definitions, for the names and the conditions the commands show.</summary>
+    TitleCatalog Catalog => null;
+}
+
+/// <summary>What <see cref="ITitleService.GetSheetAsync"/> reads.</summary>
+public sealed record TitleSheet(IReadOnlyList<int> Owned, IReadOnlyList<int> Opened, IReadOnlyDictionary<int, long> Counters)
+{
+    public static TitleSheet Empty { get; } = new(Array.Empty<int>(), Array.Empty<int>(), new Dictionary<int, long>());
 }
 
 /// <summary>The answer to a title choice; everything but <see cref="Done"/> leaves the titles as they were.</summary>
@@ -39,6 +57,7 @@ public enum TitleChoice
     CoolingDown,
     RateTooHigh,
     InvalidSlot,
+    AlreadyOwned,
     Failed
 }
 
@@ -50,6 +69,9 @@ public sealed class TitleService : ITitleService
     private readonly IStatService _stats;
     private readonly Creatures.ICreatureCatalog _creatures;
     private readonly ILogger _logger = Log.ForContext<TitleService>();
+
+    /// <summary>The system chat line every server answer uses (<c>CHAT_EXP</c>), not <c>CHAT_ADV</c> (2).</summary>
+    private const byte SystemLine = 0x1E;
 
     public TitleService(DbContextOptions<TelecasterContext> options, CharacterGate gate, TitleCatalog catalog,
         IStatService stats, Creatures.ICreatureCatalog creatures = null)
@@ -109,7 +131,8 @@ public sealed class TitleService : ITitleService
     private static long? SessionValue(TitleConditionType type, ConnectionInfo info, IReadOnlyCollection<TitleEvents.Card> cards) =>
         type.Category switch
         {
-            9001 => info.CharacterGold >= type.Values[0] ? 1 : 0,
+            // StructTitleManager: nValue[0] <= gold / 10000 (Millionaire is 100, a million pieces).
+            9001 => info.CharacterGold / 10000 >= type.Values[0] ? 1 : 0,
             TitleEvents.PcBangMode => type.Values is { Length: >= 3 } && type.Values[0] == info.PcBangMode
                 && type.Values[1] == 0 && type.Values[2] == 0 ? 1 : 0,
             6001 => info.PkMode ? 1 : 0,
@@ -158,7 +181,10 @@ public sealed class TitleService : ITitleService
             ? count : CombatRewards.AddProgress(counts.GetValueOrDefault(conditionId), count));
     }
 
-    private async Task<bool> UpdateAsync(GameClient client, Action<Dictionary<int, long>> update)
+    /// <param name="grant">A staff grant, given the owned and opened titles and the list of titles acquired by this
+    /// evaluation, before the evaluation runs (so the titles the grant completes come with it).</param>
+    private async Task<bool> UpdateAsync(GameClient client, Action<Dictionary<int, long>> update,
+        Action<HashSet<int>, HashSet<int>, List<int>> grant = null)
     {
         var name = client.ConnectionInfo.CharacterName;
         if (client.ConnectionInfo.CharacterHandle == 0 || string.IsNullOrEmpty(name)) return false;
@@ -198,6 +224,7 @@ public sealed class TitleService : ITitleService
                 }
                 update?.Invoke(counters);
                 var acquired = new List<int>();
+                grant?.Invoke(owned, opened, acquired);
                 bool changed;
                 do
                 {
@@ -219,7 +246,6 @@ public sealed class TitleService : ITitleService
                 state.ConditionCounts = state.ConditionIds.Select(id => counters[id]).ToArray();
                 if (character.MainTitleId != 0 && !_catalog.IsAvailable(character.MainTitleId, DateTime.UtcNow))
                     character.MainTitleId = 0;
-                if (character.MainTitleId == 0 && acquired.Count > 0) character.MainTitleId = acquired[0];
                 var subs = SubTitlesOf(character);
                 for (var slot = 0; slot < subs.Length; slot++)
                     if (subs[slot] != 0 && !_catalog.IsAvailable(subs[slot], DateTime.UtcNow)) subs[slot] = 0;
@@ -228,21 +254,73 @@ public sealed class TitleService : ITitleService
                 // What this evaluation read: a later kill that counts nothing skips it while the session says the same.
                 client.ConnectionInfo.TitleSignature = signature;
                 ApplySelection(client, character.MainTitleId, subs);
-                foreach (var id in acquired) client.Connection.Send(GameChatPackets.BuildChat("@SYSTEM", 2,
-                    $"Title acquired: {id}. /titles, /title <id>"));
+                // onTitleAchieved tells the player and wears nothing: the choice of a main title is the player's.
+                foreach (var id in acquired) client.Connection.Send(GameChatPackets.BuildChat("@SYSTEM", SystemLine,
+                    $"Title acquired: {TitleTexts.Label(_catalog, id)}. /title {id} to wear it."));
                 return true;
             });
         }
         catch (Exception ex) { _logger.Error(ex, "Could not update titles for {Character}", name); return false; }
     }
 
-    public async Task<IReadOnlyList<int>> GetOwnedAsync(GameClient client)
+    public async Task<IReadOnlyList<int>> GetOwnedAsync(GameClient client) => (await GetSheetAsync(client)).Owned;
+
+    public async Task<TitleSheet> GetSheetAsync(GameClient client)
     {
         await RefreshAsync(client);
+        var name = client.ConnectionInfo.CharacterName;
+        if (string.IsNullOrEmpty(name)) return TitleSheet.Empty;
         await using var db = new TelecasterContext(_options);
-        var state = await db.CharacterTitleStates.SingleOrDefaultAsync(s => s.CharacterId == client.ConnectionInfo.CharacterHandle);
-        return state?.OwnedTitleIds ?? Array.Empty<int>();
+        var state = await (from character in db.Characters
+                           where character.CharacterName == name
+                           join s in db.CharacterTitleStates on character.Id equals s.CharacterId
+                           select s).SingleOrDefaultAsync();
+        if (state is null) return TitleSheet.Empty;
+        var counters = new Dictionary<int, long>();
+        for (var i = 0; i < state.ConditionIds.Length && i < state.ConditionCounts.Length; i++)
+            counters[state.ConditionIds[i]] = state.ConditionCounts[i];
+        return new TitleSheet(state.OwnedTitleIds, state.OpenedTitleIds, counters);
     }
+
+    public async Task<TitleChoice> GrantAsync(GameClient target, int titleId)
+    {
+        if (!_catalog.IsAvailable(titleId, DateTime.UtcNow)) return TitleChoice.Failed;
+        var choice = TitleChoice.Failed;
+        var saved = await UpdateAsync(target, null, (owned, opened, acquired) =>
+        {
+            if (!owned.Add(titleId)) { choice = TitleChoice.AlreadyOwned; return; }
+            opened.Add(titleId);
+            acquired.Add(titleId);
+            choice = TitleChoice.Done;
+        });
+        // The grant is decided inside the evaluation, which logs and answers false when its save fails.
+        return saved ? choice : TitleChoice.Failed;
+    }
+
+    public async Task<TitleChoice> RevokeAsync(GameClient target, int titleId)
+    {
+        var name = target.ConnectionInfo.CharacterName;
+        if (target.ConnectionInfo.CharacterHandle == 0 || string.IsNullOrEmpty(name)) return TitleChoice.Failed;
+        return await _gate.RunAsync(name, async () =>
+        {
+            await using var db = new TelecasterContext(_options);
+            var character = await db.Characters.SingleOrDefaultAsync(c => c.CharacterName == name);
+            if (character is null) return TitleChoice.Failed;
+            var state = await db.CharacterTitleStates.SingleOrDefaultAsync(s => s.CharacterId == character.Id);
+            if (state?.OwnedTitleIds.Contains(titleId) != true) return TitleChoice.NotOwned;
+            state.OwnedTitleIds = state.OwnedTitleIds.Where(id => id != titleId).ToArray();
+            if (character.MainTitleId == titleId) character.MainTitleId = 0;
+            var subs = SubTitlesOf(character);
+            for (var slot = 0; slot < subs.Length; slot++)
+                if (subs[slot] == titleId) subs[slot] = 0;
+            character.SubTitleIds = subs;
+            await db.SaveChangesAsync();
+            ApplySelection(target, character.MainTitleId, subs);
+            return TitleChoice.Done;
+        });
+    }
+
+    public TitleCatalog Catalog => _catalog;
 
     public async Task<bool> SelectAsync(GameClient client, int titleId) =>
         await ChooseMainAsync(client, titleId) == TitleChoice.Done;

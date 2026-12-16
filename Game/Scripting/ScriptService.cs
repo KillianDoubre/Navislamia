@@ -36,7 +36,8 @@ public class ScriptService : IScriptService
                 && (c.SetStatus?.Invoke((int)args[0].Number, (int)args[1].Number, (int)args[2].Number) ?? false) ? 1 : -1));
         _luaVm.Globals["get_monster_id"] = DynValue.NewCallback((_, args) =>
             DynValue.NewNumber(_monster is { } c && args.Count > 0 && args[0].Number == c.MonsterHandle ? c.MonsterId : 0));
-        _luaVm.Globals["set_title_condition"] = DynValue.NewCallback((_, args) =>
+        // SCRIPT_UpdateTitleCondition, registered as update_title_condition (CaptainHerlockServer.cpp:932).
+        _luaVm.Globals["update_title_condition"] = DynValue.NewCallback((_, args) =>
             DynValue.NewNumber(_quest is { } c && args.Count >= 2
                 && (args.Count == 2 || args[2].Number == c.PlayerHandle)
                 && (c.SetTitleCondition?.Invoke((int)args[0].Number, (long)args[1].Number) ?? false) ? 1 : -1));

@@ -67,16 +67,22 @@ def client_ids(directory):
 
 
 def string_ids(path):
-    """db_string: u32 name/text byte lengths, NUL strings, code i32 + five i32.
+    """The codes of db_string's declared records (see string_texts)."""
+    return set(string_texts(path))
+
+
+def string_texts(path):
+    """db_string: u32 name/text byte lengths, NUL strings, code i32 + five i32; {code: text}.
 
     Only the header's declared records are read by the client. The pinned community
     table has an ignored trailing 2804-byte fragment; it is not another client record.
+    A code declared twice keeps its first text.
     """
     data = pathlib.Path(path).read_bytes()
     if len(data) < 132:
         raise ValueError("Truncated db_string header")
     count = struct.unpack_from("<I", data, 128)[0]
-    offset, result = 132, set()
+    offset, result = 132, {}
     for _ in range(count):
         if offset + 8 > len(data):
             raise ValueError("Truncated db_string lengths")
@@ -86,6 +92,7 @@ def string_ids(path):
             raise ValueError("Invalid db_string record lengths")
         if data[start + name_len - 1] != 0 or data[code_at - 1] != 0:
             raise ValueError("db_string strings must end with NUL")
-        result.add(struct.unpack_from("<i", data, code_at)[0])
+        code = struct.unpack_from("<i", data, code_at)[0]
+        result.setdefault(code, data[start + name_len:code_at - 1].decode("latin-1"))
         offset = code_at + 24
     return result

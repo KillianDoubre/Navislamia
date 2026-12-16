@@ -185,12 +185,7 @@ public partial class GmCommandService : IGmCommandService
                 Reply(client, heldCount == 0 ? "No available summon." : hold ? "Summon hold enabled." : "Summon hold disabled.");
                 break;
             case GmCommand.Titles:
-                if (_titles is not null)
-                {
-                    Reply(client, "Titles: " + string.Join(", ", await _titles.GetOwnedAsync(client)));
-                    Reply(client, $"Main: {info.MainTitleId}. Secondary: {string.Join(", ", info.SubTitleIds)}.");
-                }
-
+                await ShowTitlesAsync(client, definition, line.Args);
                 break;
             case GmCommand.Title:
                 if (line.Args.Length != 1 || !int.TryParse(line.Args[0], out var titleId) || titleId < 0)

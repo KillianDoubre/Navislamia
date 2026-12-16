@@ -150,8 +150,9 @@ public class TitleProgressionTests
         await service.RecordMonsterKillAsync(client, other);
         saves.Saves.Should().Be(afterLogin);
 
-        // The gold crossed a title's threshold since: the next kill evaluates again and the title comes, as before.
-        info.CharacterGold = 1000;
+        // The gold crossed a title's threshold since (1000 is ten million: gold / 10000): the next kill evaluates again
+        // and the title comes, as before.
+        info.CharacterGold = 1000 * 10000;
         await service.RecordMonsterKillAsync(client, other);
         saves.Saves.Should().Be(afterLogin + 1);
         (await service.GetOwnedAsync(client)).Should().Equal(1);
@@ -220,6 +221,8 @@ public class TitleProgressionTests
             await db.SaveChangesAsync();
         }
         await service.RefreshAsync(client);
+        StorageTestHarness.Session(client).MainTitleId.Should().Be(0, "a new title is announced, never worn on its own");
+        (await service.SelectAsync(client, 1)).Should().BeTrue();
         StorageTestHarness.Session(client).MainTitleId.Should().Be(1);
         stats.Compute(StorageTestHarness.Session(client)).Total.Defence.Should().Be(before + 40);
         stats.Compute(StorageTestHarness.Session(client)).ByItem.Defence.Should().Be(0);
@@ -230,6 +233,7 @@ public class TitleProgressionTests
         service = new TitleService(options, new CharacterGate(), catalog, stats);
         await service.RecordMonsterKillAsync(client, monster);
         (await service.GetOwnedAsync(client)).Should().Equal(1, 2, 3);
+        StorageTestHarness.Session(client).MainTitleLockedUntil = 0; // the 5 minutes since wearing title 1 have passed
         (await service.SelectAsync(client, 2)).Should().BeTrue();
         await using (var db = new TelecasterContext(options))
         {
@@ -264,9 +268,12 @@ public class TitleProgressionTests
         var expired = Resource(1) with { Periodic = true, Begin = "2000-01-01", End = "2001-01-01" };
         var catalog = new TitleCatalog(new ProgressionResources { Titles = new[] { expired } });
         catalog.GetEffects(1).Should().BeEmpty(); catalog.GetEffects(999).Should().BeEmpty();
-        ProgressionResources.Official.Titles.Should().HaveCount(258);
-        ProgressionResources.Official.ConditionTypes.Should().HaveCount(292);
-        ProgressionResources.Official.Conditions.Should().HaveCount(601);
+        // tools/export_progression_resources.py leaves out the 73 titles no 7.3 player can earn.
+        ProgressionResources.Official.Titles.Should().HaveCount(185);
+        ProgressionResources.Official.ConditionTypes.Should().HaveCount(217);
+        ProgressionResources.Official.Conditions.Should().HaveCount(431);
+        ProgressionResources.Official.Titles.Single(t => t.Id == 1).Name.Should().Be("Slayer of Vulcanus");
+        ProgressionResources.Official.Titles.Should().NotContain(t => t.Id == 48 || t.Id == 259);
         ProgressionResources.Official.DungeonCells.Should().HaveCount(81);
     }
 }

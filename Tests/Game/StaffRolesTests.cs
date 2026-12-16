@@ -58,7 +58,7 @@ public class StaffRolesTests
         Names(StaffRole.GameMaster).Should().BeEquivalentTo("warp", "force_warp", "home", "invisible", "rebirth",
             "heal", "buff", "speed", "immortal", "target", "die", "save", "pk", "doit");
         Names(StaffRole.Admin).Should().BeEquivalentTo("item", "gold", "chaos", "exp", "jp", "level", "lv", "joblevel",
-            "job", "race", "learn", "maxskills", "rate", "gametime", "addcash", "setrole");
+            "job", "race", "learn", "maxskills", "rate", "gametime", "addcash", "setrole", "granttitle", "revoketitle");
     }
 
     [Test]

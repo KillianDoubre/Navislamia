@@ -169,11 +169,11 @@ public class SubTitleAndCraftEventTests
         var service = new TitleService(options, new CharacterGate(), catalog, stats);
 
         await service.RecordAsync(client, TitleEvents.SummonTame(2101, 3, true));
-        info.MainTitleId.Should().Be(0, "one taming of two");
+        (await service.GetOwnedAsync(client)).Should().BeEmpty("one taming of two");
         await service.RecordAsync(client, TitleEvents.SummonTame(2101, 3, false));
-        info.MainTitleId.Should().Be(0, "a failed draw is another condition");
+        (await service.GetOwnedAsync(client)).Should().BeEmpty("a failed draw is another condition");
         await service.RecordAsync(client, TitleEvents.SummonTame(2101, 3, true));
-        info.MainTitleId.Should().Be(1);
+        (await service.GetOwnedAsync(client)).Should().Equal(1);
     }
 
     private static MixResolution CreateRule(int item, int percent, int min, int max, params MixMaterial[] subs) =>

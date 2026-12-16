@@ -134,6 +134,10 @@ public partial class GmCommandService
             case GmCommand.SetRole:
                 await SetRoleAsync(client, definition, args, everyone);
                 return true;
+            case GmCommand.GrantTitle:
+            case GmCommand.RevokeTitle:
+                await ChangeTitleAsync(client, definition, args, everyone, definition.Command == GmCommand.GrantTitle);
+                return true;
             default: return false;
         }
     }

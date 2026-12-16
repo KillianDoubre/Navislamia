@@ -1711,7 +1711,7 @@ The `&`-prefixed command lists found online do not exist in this client: none of
 `/rate` and `/rates` read and drive the server rates; see *Rates* below. `/speed [value]` (privileged) replaces
 the session's stat move speed (`ConnectionInfo.MoveSpeedOverride`, read by `StatService.Compute(info)`, so the
 client's own walk, the echo and the peers follow; bounded by the wire byte, 255 × 7); no value resets it.
-`/ride`, `/unride`, `/titles`, `/title` and `/subtitle` are player commands.
+`/ride`, `/unride`, `/titles`, `/title` and `/subtitle` are player commands; `/granttitle` and `/revoketitle` are ADMIN.
 `/job <id>` and `/race <name>` go through `IJobChangeService.ForceJobAsync`/`ForceRaceAsync` (the NPC's saves and
 frames; `/race` is `SetRace` with a stone id of 0, which `ApplySkillResetAsync` reads as "no stone"), and `/maxskills`
 raises the current and left-behind trees to their maximum through `SaveLearnedSkillsAsync`, one save.
@@ -1809,10 +1809,14 @@ hard-code; `InitialCatalog` is still overridden by them. A second game server se
   Lot 3 is delivered (§12 of `socle-exigences-equipement.md`): worn items are judged again at world entry,
   the spare set and the swap (223) work, and summons wear card-form items
 - Stats cover job/JLv/level, equipment, the supported passive skills, active buffs and toggled auras;
-  main-title effects now apply after acquisition, selection and reconnect (`/titles`, `/title <id|0>`).
-  Title definitions and conditions are embedded; quest/monster/skill/gold/PK conditions and Lua
-  `set_title_condition` can unlock titles; secondary titles (`/subtitle`) and the summon and crafting
-  events too (`socle-titres-secondaires-evenements.md`). Siege, PK kill and PC bang events remain. Migration `Version0013_CharacterTitles` persists ownership and counters.
+  main-title effects apply after selection and reconnect. **Titles are a server addition for this client**: the
+  official 7.3 server and client have no title system (it arrives with Epic 8), so the chat is their only window —
+  `/titles [progress|<id>]` gives names (the client's own, titles 1-99), effects and progress, `/title <id|0>` and
+  `/subtitle` wear them, and an acquisition is announced on the system line and **never worn on its own**
+  (`onTitleAchieved`). The catalogue is the official table minus the 73 titles no 7.3 player can earn
+  (`tools/export_progression_resources.py`, 185 titles); quest/monster/skill/gold (`gold / 10000`)/PK conditions and
+  Lua `update_title_condition` unlock them, and the summon and crafting events too
+  (`socle-titres-secondaires-evenements.md`). Migration `Version0013_CharacterTitles` persists ownership and counters.
   `ParameterB` resistance bits 0..6
   work for items and states; other B bits remain undecoded. **Stats drive combat**: attack, defence,
   elemental resistance, accuracy, avoid, block, critical and

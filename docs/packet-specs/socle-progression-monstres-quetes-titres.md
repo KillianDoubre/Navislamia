@@ -72,7 +72,7 @@ et un autre joueur sont refusés. Les monstres tués et les objets ordinaires ne
 compteurs externes. La remise utilise la transaction et les récompenses du cycle de quête existant.
 
 `IQuestService.RunScriptAsync` fournit le contexte joueur aux scripts serveur. Les actions
-`set_quest_status` et `set_title_condition` d'un menu PNJ sont exécutées seulement si ce menu serveur
+`set_quest_status` et `update_title_condition` d'un menu PNJ sont exécutées seulement si ce menu serveur
 les a effectivement annoncées. Les déclencheurs de monstres reçoivent aussi le contexte de leur cible.
 Le contexte est restauré après l'appel, même en cas d'erreur Lua. Les scénarios particuliers de donjon
 et d'événement nécessitent toujours leurs propres événements et scripts ; l'ouverture des 52 offres
@@ -80,19 +80,29 @@ ne crée pas ces systèmes absents.
 
 ## Titres
 
-Le catalogue embarque les 258 titres, 292 types de condition et 601 conditions de l'export disponible.
+Le catalogue embarque la table officielle **moins les 73 titres qu'aucun joueur 7.3 ne peut obtenir** (2026-12-16 :
+185 titres, 217 types de condition, 431 conditions ; `tools/export_progression_resources.py --client-dir`, qui retire
+un titre dont chaque groupe d'une phase demande une ressource absente du client 7.3 ou un titre retiré, et ajoute le nom
+du client, `db_string.rdb` code `500000000 + id`, connu pour les titres 1-99 seulement).
 Il respecte les groupes (ET à l'intérieur, OU entre groupes), l'ouverture, l'acquisition et les
 périodes de validité. Les compteurs, titres ouverts/obtenus et titre principal sont persistants.
 
 L'obtention fonctionne avec les morts de monstres, les quêtes acceptées/terminées, les compétences,
-l'or, le mode PK, l'immoralité et la possession d'un autre titre. `set_title_condition(id, valeur)`
+l'or (`valeur[0] <= or / 10000`, comme `StructTitleManager` : Millionaire = 1 000 000 pièces), le mode PK, l'immoralité
+et la possession d'un autre titre. `update_title_condition(id, valeur)` (nom officiel, `CaptainHerlockServer.cpp:932` ;
+le dépôt l'appelait `set_title_condition`)
 alimente une condition définie : remplacement pour `is_set`, cumul sinon. Les événements propres aux
 sièges et au PC bang restent à raccorder (invocations et artisanat : voir
 `socle-titres-secondaires-evenements.md`) ; une condition inconnue ne donne aucun titre.
 
-`/titles` liste les identifiants obtenus ; `/title <id>` choisit un titre obtenu et disponible ;
-`/title 0` le retire. Ces commandes sont accessibles à tous. Le premier titre acquis est sélectionné
-automatiquement si aucun n'est actif. Ses options modifient les statistiques totales, sans apparaître
+**Les titres sont un ajout de ce serveur** : ni le serveur officiel 2012 ni le client 7.3 n'en ont (ils arrivent avec
+Epic 8), donc le chat est leur seule fenêtre. `/titles` liste les titres obtenus avec leur nom, leurs effets et ceux qui
+sont portés ; `/titles progress` les titres ouverts et leurs compteurs (le groupe le plus avancé) ; `/titles <id>` un
+titre en détail. `/title <id>` choisit un titre obtenu et disponible ; `/title 0` le retire. Une acquisition est
+annoncée sur la ligne système (`0x1E`, nom et id) et **n'est jamais portée d'office**, comme `onTitleAchieved`. Les
+ADMIN donnent et retirent un titre (`/granttitle`, `/revoketitle`) ; un titre retiré dont les conditions tiennent
+toujours revient à l'évaluation suivante. Les conditions de catégorie 0 (fixées par le Lua officiel), l'objet obtenu
+(2001) et la ceinture de cartes (3801) ne sont comptées par rien : `/titles` les marque « not tracked yet ». Ses options modifient les statistiques totales, sans apparaître
 dans les statistiques des objets ; elles sont recalculées à la reconnexion. Aucun paquet de gestion
 des titres propre à un client plus récent n'est inventé pour le client 7.3. Titres secondaires et
 événements d'invocation et d'artisanat : `socle-titres-secondaires-evenements.md`.
