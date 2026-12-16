@@ -29,6 +29,9 @@ public partial class GmCommandService : IGmCommandService
     private const ushort KillAttackDelayMs = 1200;
 
     private readonly ILogger _logger = Log.ForContext<GmCommandService>();
+
+    /// <summary>The audit trail of staff commands, under the <c>StaffAudit</c> source context.</summary>
+    private readonly ILogger _auditLog = Log.ForContext("SourceContext", "StaffAudit");
     private readonly IWarpService _warpService;
     private readonly ICombatService _combatService;
     private readonly ILevelingService _levelingService;
@@ -138,10 +141,13 @@ public partial class GmCommandService : IGmCommandService
             return;
         }
 
-        if (definition.Privileged)
+        // The official logs every command of a caller with a permission (LM_CHEAT, GameMessage.cpp:5682); here
+        // every command of a staff member, privileged or not, on its own context so it can have its own file.
+        var role = StaffRoles.Of(info.CharacterPermission);
+        if (role > StaffRole.Player)
         {
-            _logger.Information("GM {name} ({clientTag}) ran /{command} {arguments}", info.CharacterName,
-                client.ClientTag, line.Name, line.Rest);
+            _auditLog.Information("{account} {name} {role} ({clientTag}) ran /{command} {arguments}", info.AccountName,
+                info.CharacterName, StaffRoles.Name(role), client.ClientTag, line.Name, line.Rest);
         }
 
         try

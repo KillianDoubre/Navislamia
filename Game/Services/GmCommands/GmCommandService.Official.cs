@@ -16,8 +16,7 @@ public partial class GmCommandService
     {
         var info = client.ConnectionInfo;
         var args = line.Args;
-        GameClient Find(string name) => everyone.Append(client).FirstOrDefault(c => c.ConnectionInfo.CharacterHandle != 0
-            && string.Equals(c.ConnectionInfo.CharacterName, name, StringComparison.OrdinalIgnoreCase));
+        GameClient Find(string name) => FindTarget(client, name, everyone);
         switch (definition.Command)
         {
             case GmCommand.CShop:
@@ -132,9 +131,73 @@ public partial class GmCommandService
                     || level > _levelingService.MaxLevel) { Usage(client, definition); return true; }
                 if (!_levelingService.SetLevel(client, level)) Reply(client, "Level curve unavailable.");
                 return true;
+            case GmCommand.SetRole:
+                await SetRoleAsync(client, definition, args, everyone);
+                return true;
             default: return false;
         }
     }
+
+    /// <summary>
+    /// <c>/setrole &lt;name&gt; &lt;player|mod|gm|admin&gt;</c>, an ADMIN's tool: it changes the role of a player of a
+    /// lower tier, online or not, up to GM. The ADMIN role is granted from the server console only
+    /// (<c>DevConsole --set-role</c>), and nobody changes their own role, so no command can lock the staff out or
+    /// make a second ADMIN. The database is written first; an online session follows, with its <c>permission</c>
+    /// property and its status, and is told in its system line.
+    /// </summary>
+    private async Task SetRoleAsync(GameClient client, GmCommandDefinition definition, string[] args,
+        IEnumerable<GameClient> everyone)
+    {
+        var caller = client.ConnectionInfo;
+        if (args.Length != 2 || !StaffRoles.TryParse(args[1], out var role)) { Usage(client, definition); return; }
+        if (role == StaffRole.Admin) { Reply(client, "The ADMIN role is granted from the server console only."); return; }
+        if (string.Equals(args[0], caller.CharacterName, StringComparison.OrdinalIgnoreCase))
+        { Reply(client, "You cannot change your own role."); return; }
+
+        var online = FindOnline(args[0], everyone);
+        var name = online?.ConnectionInfo.CharacterName ?? args[0];
+        var current = online is not null ? online.ConnectionInfo.CharacterPermission
+            : await _characterService.GetPermissionAsync(name);
+        if (current is null || !StaffRoles.CanTarget(caller.CharacterPermission, current.Value))
+        { Reply(client, "Player not found."); return; }
+
+        var permission = (int)role;
+        if (!await _characterService.SavePermissionAsync(name, permission)) { Reply(client, "Role save failed."); return; }
+
+        // Looked up again after the save: a character that entered the world meanwhile read the old value.
+        var session = FindOnline(name, everyone);
+        if (session is not null)
+        {
+            var info = session.ConnectionInfo;
+            info.CharacterPermission = permission;
+            session.Connection.Send(GameStatPackets.BuildProperty(info.CharacterHandle, "permission", permission));
+            session.SendActorStatus();
+            session.Connection.Send(GameChatPackets.BuildChat(SystemSender, (byte)Network.Packets.Enums.ChatType.System,
+                $"Your role is now {StaffRoles.Name(role)}."));
+        }
+
+        Reply(client, $"{name} is now {StaffRoles.Name(role)}.");
+        _auditLog.Warning("{account} {caller} set the role of {target} from {from} to {to}", caller.AccountName,
+            caller.CharacterName, name, current.Value, permission);
+    }
+
+    private static GameClient FindOnline(string name, IEnumerable<GameClient> everyone) =>
+        everyone.FirstOrDefault(c => c.ConnectionInfo.CharacterHandle != 0
+            && string.Equals(c.ConnectionInfo.CharacterName, name, StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// The player a staff command names, by name in any case. A player of the caller's tier or above answers like
+    /// an absent one (<see cref="StaffRoles.CanTarget"/>), so a command can neither act on a superior nor reveal
+    /// that one is online; the caller may always name themselves. Every command that names a player goes here.
+    /// </summary>
+    private static GameClient FindTarget(GameClient caller, string name, IEnumerable<GameClient> everyone)
+    {
+        var target = everyone.Append(caller).FirstOrDefault(c => c.ConnectionInfo.CharacterHandle != 0
+            && string.Equals(c.ConnectionInfo.CharacterName, name, StringComparison.OrdinalIgnoreCase));
+        return target is null || target == caller
+            || StaffRoles.CanTarget(caller.ConnectionInfo.CharacterPermission, target.ConnectionInfo.CharacterPermission)
+            ? target : null;
+    }
+
     /// <summary>
     /// <c>StructPlayer::ChangeName</c> then <c>DB_ChangeCharacterName</c>: the official checks and <c>@NOTICE</c>
     /// lines, <c>TS_SC_CHANGE_NAME</c> to the region, and the renamed character taken off every friend and block list

@@ -1431,7 +1431,15 @@ public class GameClient : Client
             return;
         }
 
-        var chat = GameChatPackets.BuildChat(info.CharacterName, type, message);
+        // A game master's global line and whisper go out on CHAT_GM / CHAT_GM_WHISPER (GameMessage.cpp:6607, :6706),
+        // which the client marks as staff speech; the routing below still reads the requested type.
+        var shown = StaffRoles.Of(info.CharacterPermission) < StaffRole.GameMaster ? type : type switch
+        {
+            (byte)ChatType.Global => (byte)ChatType.Gm,
+            (byte)ChatType.Whisper => (byte)ChatType.GmWhisper,
+            _ => type
+        };
+        var chat = GameChatPackets.BuildChat(info.CharacterName, shown, message);
         if (type == (byte)ChatType.Whisper)
         {
             // szTarget is 21 bytes and request_id follows it: the name ends at its first NUL, never at the

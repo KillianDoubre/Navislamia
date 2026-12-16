@@ -115,7 +115,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task UnknownCommand_IsAnsweredAndNotRun()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(client, "/run warp(1, 2)", Array.Empty<GameClient>());
 
@@ -125,7 +125,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Command_OutsideTheWorld_IsIgnored()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         StorageTestHarness.Session(client).CharacterHandle = 0;
 
         await _service.HandleAsync(client, "/position", Array.Empty<GameClient>());
@@ -136,7 +136,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Warp_GoesThroughTheWarpService()
     {
-        var (client, _) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, _) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(client, "/warp 94454 126040", Array.Empty<GameClient>());
 
@@ -146,7 +146,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Warp_WithBadArguments_AnswersTheUsage()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(client, "/warp here", Array.Empty<GameClient>());
 
@@ -247,7 +247,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Item_WithAnUnknownCode_IsRefusedBeforeTheDatabase()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         A.CallTo(() => _items.Contains(999)).Returns(false);
 
         await _service.HandleAsync(client, "/item 999", Array.Empty<GameClient>());
@@ -259,7 +259,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Item_AddsTheStackAndSendsItsInventoryRecord()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         A.CallTo(() => _items.Contains(101221)).Returns(true);
         A.CallTo(() => _characters.AddItemAsync("Tester", 101221, 3))
             .Returns(new ItemEntity { Id = 42, ItemResourceId = 101221, Amount = 3, Idx = 7 });
@@ -273,7 +273,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Gold_AddsAndSendsTheGoldUpdate()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         StorageTestHarness.Session(client).CharacterGold = 1_000;
 
         await _service.HandleAsync(client, "/gold 250", Array.Empty<GameClient>());
@@ -286,7 +286,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Level_RaisesTheExperienceThenRunsTheOrdinaryLevelUp()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         info.CharacterLevel = 10;
         info.CharacterExp = 5_000;
@@ -305,7 +305,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Level_BelowTheCurrentOne_IsRefused()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         StorageTestHarness.Session(client).CharacterLevel = 10;
         A.CallTo(() => _leveling.MaxLevel).Returns(300);
 
@@ -318,7 +318,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Heal_RestoresTheComputedMaxima()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         info.CharacterHp = 10;
         A.CallTo(() => _stats.Compute(info))
@@ -334,7 +334,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Die_DropsHpToZeroAndStopsWhatADeathStops()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(client, "/die", Array.Empty<GameClient>());
 
@@ -347,7 +347,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Doit_KillsEveryVisibleLivingMonsterThroughTheCombatPath()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         lock (info.MonsterVisibilityLock)
         {
@@ -368,7 +368,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Doit_SkipsACorpse()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         lock (info.MonsterVisibilityLock)
         {
@@ -387,7 +387,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Notice_ReachesEveryPlayerInTheWorld()
     {
-        var (gm, gmConnection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (gm, gmConnection) = NewClient(permission: StaffRoles.Admin);
         var (other, otherConnection) = NewClient(permission: 0);
         var (lobby, lobbyConnection) = NewClient(permission: 0);
         StorageTestHarness.Session(lobby).CharacterHandle = 0;
@@ -408,7 +408,7 @@ public partial class GmCommandServiceTests
     public async Task Help_ListsOnlyWhatTheCallerMayRun()
     {
         var (player, playerConnection) = NewClient(permission: 0);
-        var (gm, gmConnection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (gm, gmConnection) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(player, "/help", Array.Empty<GameClient>());
         await _service.HandleAsync(gm, "/help", Array.Empty<GameClient>());
@@ -421,7 +421,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Exp_AddsThenRunsTheOrdinaryLevelResolution()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         StorageTestHarness.Session(client).CharacterExp = 1_000;
 
         await _service.HandleAsync(client, "/exp 500", Array.Empty<GameClient>());
@@ -434,7 +434,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Exp_RefusesANegativeAmount()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(client, "/exp -500", Array.Empty<GameClient>());
 
@@ -445,7 +445,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Jp_AddsAndPublishesTheJpNextToTheUnchangedExp()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         info.CharacterExp = 5_000;
         info.CharacterJp = 100;
@@ -461,7 +461,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Jp_NeverGoesBelowZero()
     {
-        var (client, _) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, _) = NewClient(permission: StaffRoles.Admin);
         StorageTestHarness.Session(client).CharacterJp = 100;
 
         await _service.HandleAsync(client, "/jp -300", Array.Empty<GameClient>());
@@ -472,7 +472,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task JobLevel_CreditsEachStepCostAndGoesThroughTheButtonPath()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         info.CharacterJobLevel = 1;
         info.CharacterJp = 7;
@@ -496,7 +496,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task JobLevel_StopsWhereTheCurveCapsTheTier()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         info.CharacterJobLevel = 9;
         long cost;
@@ -518,7 +518,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Learn_DefaultsToTheSkillMaximumAndKeepsTheJp()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         info.CharacterJp = 55;
         A.CallTo(() => _characters.SaveLearnedSkillAsync("Tester", SkillId, 5, 55)).Returns(true);
@@ -537,7 +537,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task MaxSkills_RaisesTheTreeToItsMaximumInOneSaveWithoutJp()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         info.CharacterJob = 100;
         info.CharacterJp = 55;
@@ -565,7 +565,7 @@ public partial class GmCommandServiceTests
         var jobs = A.Fake<Navislamia.Game.Services.Jobs.IJobChangeService>();
         var service = new GmCommandService(_warp, _combat, _leveling, _stats, _characters, _items, _monsters,
             new SkillCatalog(new SkillCatalogOptions()), _skillCast, _states, _rates, jobChange: jobs);
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         A.CallTo(() => jobs.ForceJobAsync(client, 220)).Returns(Navislamia.Game.Services.Jobs.GmJobChange.Done);
         A.CallTo(() => jobs.ForceJobAsync(client, 301)).Returns(Navislamia.Game.Services.Jobs.GmJobChange.NotInRaceTree);
         A.CallTo(() => jobs.ForceRaceAsync(client, 5)).Returns(Navislamia.Game.Services.Jobs.GmJobChange.Done);
@@ -598,7 +598,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Learn_RefusesAnUnknownSkillOrALevelAboveItsMaximum()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(client, "/learn 999999", Array.Empty<GameClient>());
         await _service.HandleAsync(client, $"/learn {SkillId} 6", Array.Empty<GameClient>());
@@ -612,7 +612,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Buff_GoesThroughTheCastStatePathInTicks()
     {
-        var (client, _) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, _) = NewClient(permission: StaffRoles.Admin);
         A.CallTo(() => _states.Exists(4001)).Returns(true);
 
         await _service.HandleAsync(client, "/buff 4001 3 60", Array.Empty<GameClient>());
@@ -624,7 +624,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Buff_RefusesAnUnknownState()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         A.CallTo(() => _states.Exists(4001)).Returns(false);
 
         await _service.HandleAsync(client, "/buff 4001", Array.Empty<GameClient>());
@@ -636,7 +636,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Immortal_TogglesTheSessionFlag()
     {
-        var (client, _) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, _) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
 
         await _service.HandleAsync(client, "/immortal", Array.Empty<GameClient>());
@@ -649,7 +649,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Speed_SetsTheOverrideSendsTheStatsAndResetsWithoutAValue()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         A.CallTo(() => _stats.Compute(info))
             .Returns(new CharacterStatResult(new StatBlock { MaxHp = 800, MaxMp = 300 }, new StatBlock()));
@@ -681,18 +681,19 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Pk_SetsTheModeAndPublishesItsBit()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(client, "/pk on", Array.Empty<GameClient>());
 
         StorageTestHarness.Session(client).PkMode.Should().BeTrue();
-        StatusChanges(connection).Single().Status.Should().Be(CreatureStatus.PlayerPkOn);
+        StatusChanges(connection).Single().Status.Should().Be(CreatureStatus.PlayerPkOn | CreatureStatus.PlayerGm,
+            "an admin wears the GM bit beside the PK one");
     }
 
     [Test]
     public async Task Home_WarpsToTheReturnPointOnItsLayer()
     {
-        var (client, _) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, _) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         info.RespawnX = 94454;
         info.RespawnY = 126040;
@@ -707,7 +708,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Home_WithoutAReturnPoint_IsRefused()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(client, "/home", Array.Empty<GameClient>());
 
@@ -718,7 +719,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Target_DescribesTheVisibleMonster()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         lock (info.MonsterVisibilityLock)
         {
@@ -736,7 +737,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Target_WithNothingSelected_SaysSo()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(client, "/target", Array.Empty<GameClient>());
 
@@ -746,7 +747,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Save_WritesTheSessionProgress()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         var info = StorageTestHarness.Session(client);
         info.CharacterLevel = 12;
         info.CharacterGold = 900;
@@ -762,7 +763,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Chaos_AddsAndSendsTheGoldAndChaosUpdate()
     {
-        var (client, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
         StorageTestHarness.Session(client).CharacterChaos = 10;
 
         await _service.HandleAsync(client, "/chaos 40", Array.Empty<GameClient>());
@@ -826,7 +827,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Rate_StartsAnEventAndAnnouncesItToEveryPlayer()
     {
-        var (gm, gmConnection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (gm, gmConnection) = NewClient(permission: StaffRoles.Admin);
         var (other, otherConnection) = NewClient(permission: 0);
 
         await _service.HandleAsync(gm, "/rate exp 2 1h", new[] { gm, other });
@@ -845,7 +846,7 @@ public partial class GmCommandServiceTests
     public async Task Rate_MultipliesTheConfiguredBase()
     {
         _rateOptions.Exp = 5;
-        var (gm, _) = NewClient(permission: GmCommandRules.GmPermission);
+        var (gm, _) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(gm, "/rate all 2 30m", new[] { gm });
 
@@ -870,7 +871,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Rate_RequiresADurationAndBoundsTheMultiplier()
     {
-        var (gm, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (gm, connection) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(gm, "/rate exp 2", new[] { gm });
         await _service.HandleAsync(gm, "/rate exp 101 1h", new[] { gm });
@@ -883,7 +884,7 @@ public partial class GmCommandServiceTests
     [Test]
     public async Task Rate_ResetEndsTheEventAndSaysWhenNothingRuns()
     {
-        var (gm, connection) = NewClient(permission: GmCommandRules.GmPermission);
+        var (gm, connection) = NewClient(permission: StaffRoles.Admin);
 
         await _service.HandleAsync(gm, "/rate reset exp", new[] { gm });
         await _service.HandleAsync(gm, "/rate drop 3 2h", new[] { gm });

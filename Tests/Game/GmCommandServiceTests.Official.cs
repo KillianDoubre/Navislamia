@@ -9,16 +9,16 @@ namespace Tests.Game;
 
 public partial class GmCommandServiceTests
 {
-    [TestCase("block_chat")]
-    [TestCase("check_auto_user")]
-    [TestCase("force_warp")]
-    [TestCase("invisible")]
-    [TestCase("kick")]
-    [TestCase("rebirth")]
-    [TestCase("lv")]
-    public async Task Official_gm_commands_are_unknown_at_permission_99(string command)
+    [TestCase("block_chat", 49)]
+    [TestCase("check_auto_user", 49)]
+    [TestCase("kick", 49)]
+    [TestCase("force_warp", 79)]
+    [TestCase("invisible", 79)]
+    [TestCase("rebirth", 79)]
+    [TestCase("lv", 99)]
+    public async Task Official_gm_commands_are_unknown_one_below_their_tier(string command, int permission)
     {
-        var (client, connection) = NewClient(99);
+        var (client, connection) = NewClient(permission);
         await _service.HandleAsync(client, "/" + command, Array.Empty<GameClient>());
         Replies(connection).Single().Text.Should().Be($"Unknown command: /{command}. Type /help.");
         Fake.GetCalls(_warp).Should().BeEmpty(); Fake.GetCalls(_combat).Should().BeEmpty();

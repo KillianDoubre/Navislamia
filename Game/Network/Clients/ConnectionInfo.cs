@@ -470,9 +470,9 @@ public class ConnectionInfo
     }
 
     /// <summary>
-    /// <c>Characters.Permission</c>, read on world entry. A value of <see
-    /// cref="Navislamia.Game.Services.GmCommands.GmCommandRules.GmPermission"/> or more unlocks the
-    /// privileged GM commands — NGemity's own threshold.
+    /// <c>Characters.Permission</c>, read on world entry and changed by <c>/setrole</c>. Its staff tier
+    /// (<see cref="Navislamia.Game.Services.GmCommands.StaffRoles.Of"/>) decides which commands it may run and
+    /// which players they may act on.
     /// </summary>
     public int CharacterPermission { get; set; }
     public bool AutoUsed { get; set; }

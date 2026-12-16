@@ -194,7 +194,7 @@ public class ItemShopTests
         GmCommandCatalog.TryResolve("cstorage", 0, out _).Should().BeTrue();
         GmCommandCatalog.TryResolve("cash", 0, out _).Should().BeTrue();
         GmCommandCatalog.TryResolve("addcash", 0, out _).Should().BeFalse();
-        GmCommandCatalog.TryResolve("addcash", GmCommandRules.GmPermission, out _).Should().BeTrue();
+        GmCommandCatalog.TryResolve("addcash", StaffRoles.Admin, out _).Should().BeTrue();
     }
 
     [Test]

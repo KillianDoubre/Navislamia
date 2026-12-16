@@ -65,6 +65,18 @@ public partial class CharacterService
             await repository.SaveChangesAsync();
             return true;
         });
+
+    public async Task<int?> GetPermissionAsync(string name) => (await GetCharacterByNameAsync(name))?.Permission;
+
+    public Task<bool> SavePermissionAsync(string name, int permission) =>
+        RunExclusiveAsync(name, async repository =>
+        {
+            var character = await repository.GetCharacterByNameAsync(name);
+            if (character is null) return false;
+            character.Permission = permission;
+            await repository.SaveChangesAsync();
+            return true;
+        });
 }
 
 public static class CharacterNameRules

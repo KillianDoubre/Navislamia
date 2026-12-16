@@ -114,8 +114,8 @@ public class GmCommandCatalogTests
     public void PrivilegedCommands_AreHiddenBelowTheThreshold()
     {
         GmCommandCatalog.TryResolve("warp", 0, out _).Should().BeFalse();
-        GmCommandCatalog.TryResolve("warp", GmCommandRules.GmPermission - 1, out _).Should().BeFalse();
-        GmCommandCatalog.TryResolve("warp", GmCommandRules.GmPermission, out var warp).Should().BeTrue();
+        GmCommandCatalog.TryResolve("warp", StaffRoles.GameMaster - 1, out _).Should().BeFalse();
+        GmCommandCatalog.TryResolve("warp", StaffRoles.GameMaster, out var warp).Should().BeTrue();
         warp.Command.Should().Be(GmCommand.Warp);
 
         GmCommandCatalog.TryResolve("position", 0, out var position).Should().BeTrue();
@@ -125,7 +125,7 @@ public class GmCommandCatalogTests
     [Test]
     public void AnUnknownNameResolvesToNothingButIsNotConfusedWithAHiddenOne()
     {
-        GmCommandCatalog.TryResolve("run", GmCommandRules.GmPermission, out _).Should()
+        GmCommandCatalog.TryResolve("run", StaffRoles.Admin, out _).Should()
             .BeFalse("/run executes Lua, which this repository never does");
         GmCommandCatalog.Exists("run").Should().BeFalse();
         GmCommandCatalog.Exists("warp").Should().BeTrue();
@@ -135,7 +135,7 @@ public class GmCommandCatalogTests
     public void AvailableTo_ListsOnlyWhatTheCallerMayRun()
     {
         GmCommandCatalog.AvailableTo(0).Should().OnlyContain(definition => !definition.Privileged);
-        GmCommandCatalog.AvailableTo(GmCommandRules.GmPermission).Should().HaveCount(GmCommandCatalog.All.Count);
+        GmCommandCatalog.AvailableTo(StaffRoles.Admin).Should().HaveCount(GmCommandCatalog.All.Count);
     }
 }
 

@@ -43,6 +43,43 @@ public class ChatRoutingTests
         peerConnection.Sent.Count.Should().Be(reachesPeer ? 1 : 0);
     }
 
+    [TestCase(ChatType.Global, 80, ChatType.Gm)]
+    [TestCase(ChatType.Global, 100, ChatType.Gm)]
+    [TestCase(ChatType.Global, 50, ChatType.Global)]
+    [TestCase(ChatType.Whisper, 80, ChatType.GmWhisper)]
+    [TestCase(ChatType.Whisper, 50, ChatType.Whisper)]
+    public void A_game_master_speaks_on_the_gm_chat_types(ChatType type, int permission, ChatType delivered)
+    {
+        var visibility = new PlayerVisibilityService(A.Fake<ILogger<PlayerVisibilityService>>());
+        var frame = Request(type, "hello", type == ChatType.Whisper ? "Target" : "");
+        var senderConnection = new StorageTestHarness.FrameConnection(frame);
+        var peerConnection = new StorageTestHarness.FrameConnection(Array.Empty<byte>());
+        var sender = StorageTestHarness.NewGameClient(senderConnection, playerVisibilityService: visibility);
+        var peer = StorageTestHarness.NewGameClient(peerConnection, playerVisibilityService: visibility);
+        StorageTestHarness.Session(sender).CharacterHandle = 1;
+        StorageTestHarness.Session(sender).CharacterName = "Sender";
+        StorageTestHarness.Session(sender).CharacterPermission = permission;
+        StorageTestHarness.Session(peer).CharacterHandle = 2;
+        StorageTestHarness.Session(peer).CharacterName = "Target";
+        visibility.Registry.Register(1, sender);
+        visibility.Registry.Register(2, peer);
+
+        sender.OnDataReceived(frame.Length);
+
+        peerConnection.Sent.Should().ContainSingle().Which[30].Should().Be((byte)delivered);
+    }
+
+    [TestCase(80, true)]
+    [TestCase(100, true)]
+    [TestCase(50, false)]
+    [TestCase(0, false)]
+    public void A_game_master_wears_the_gm_status_bit(int permission, bool gm)
+    {
+        var info = new ConnectionInfo { CharacterPermission = permission };
+        ((Navislamia.Game.Network.Packets.Game.ActorStatus.ForPlayer(info) & CreatureStatus.PlayerGm) != 0)
+            .Should().Be(gm);
+    }
+
     [Test]
     public void PartyMessageOnlyReachesMembers()
     {

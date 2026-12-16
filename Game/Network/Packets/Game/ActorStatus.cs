@@ -61,9 +61,16 @@ public static class ActorStatus
         return status;
     }
 
-    /// <summary>A player's whole mask, read from its session: every state the mask carries, in one place.</summary>
+    /// <summary>
+    /// A player's whole mask, read from its session: every state the mask carries, in one place. A game master and
+    /// up wears <see cref="CreatureStatus.PlayerGm"/>, as the official <c>GetStatusCode</c> sets <c>FLAG_GM</c> for a
+    /// permission of 100 (<c>GameMessage.cpp:1821</c>).
+    /// </summary>
     public static uint ForPlayer(ConnectionInfo info) =>
-        ForPlayer(info.PkMode, info.IsSitting, info.IsBattleMode, info.IsWalking, info.BoothType, info.ImmoralPoint) | (info.IsInvisible ? CreatureStatus.Invisible : 0u);
+        ForPlayer(info.PkMode, info.IsSitting, info.IsBattleMode, info.IsWalking, info.BoothType, info.ImmoralPoint)
+        | (info.IsInvisible ? CreatureStatus.Invisible : 0u)
+        | (Navislamia.Game.Services.GmCommands.StaffRoles.Of(info.CharacterPermission)
+            >= Navislamia.Game.Services.GmCommands.StaffRole.GameMaster ? CreatureStatus.PlayerGm : 0u);
 
     /// <summary>
     /// A monster's mask. <paramref name="dead"/> is the corpse flag; the corpse outlives the death

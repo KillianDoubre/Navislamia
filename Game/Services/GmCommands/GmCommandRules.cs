@@ -12,12 +12,6 @@ namespace Navislamia.Game.Services.GmCommands;
 public static class GmCommandRules
 {
     /// <summary>
-    /// NGemity's threshold: a privileged command needs <c>GetPermission() &gt;= 100</c>
-    /// (<c>AllowedCommandInfo::Run</c>). Read from <c>Characters.Permission</c>.
-    /// </summary>
-    public const int GmPermission = 100;
-
-    /// <summary>
     /// The largest stack <c>/item</c> creates. No source bounds a stack in 7.3; this is a guard of this
     /// repository against a typo creating an absurd row, not a game rule.
     /// </summary>
@@ -39,8 +33,12 @@ public static class GmCommandRules
     /// </summary>
     public static readonly TimeSpan MaxRateEventDuration = TimeSpan.FromDays(30);
 
+    /// <summary>
+    /// A command runs for its own tier and every tier above (<see cref="StaffRoles.Of"/>, read from
+    /// <c>Characters.Permission</c>), as the official <c>SCheatCommand::CanRun</c> compares a minimum grade.
+    /// </summary>
     public static bool CanUse(GmCommandDefinition definition, int permission) =>
-        definition != null && (!definition.Privileged || permission >= GmPermission);
+        definition != null && StaffRoles.Of(permission) >= definition.MinRole;
 
     /// <summary>
     /// <c>on</c>/<c>off</c> switch of <c>/battle</c> and <c>/walk</c>. With no argument the command takes

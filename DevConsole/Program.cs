@@ -37,7 +37,19 @@ public class Program
 {
     public static async Task Main(string[] args)
     {
-        var host = CreateHostBuilder(args).Build();
+        // --set-role <character> <player|mod|gm|admin>: the console tool that writes a staff role and exits, the only
+        // way to make an ADMIN. Its arguments are not host configuration.
+        var setRole = StaffRoles.IsSetRole(args);
+        string roleTarget = null;
+        var role = StaffRole.Player;
+        if (setRole && !StaffRoles.TryReadSetRole(args, out roleTarget, out role))
+        {
+            System.Console.Error.WriteLine("Usage: --set-role <character> <player|mod|gm|admin>");
+            System.Environment.ExitCode = 2;
+            return;
+        }
+
+        var host = CreateHostBuilder(setRole ? System.Array.Empty<string>() : args).Build();
 
         Log.Logger.Information($"\n{Resources.arcadia}");
         Log.Logger.Information("Navislamia starting...");
@@ -73,6 +85,18 @@ public class Program
 
             Log.Logger.Verbose("Applied Arcadia migrations: {Migrations}\n", await arcadia.Database.GetAppliedMigrationsAsync());
             Log.Logger.Verbose("Applied Telecaster migrations: {Migrations}\n", await telecaster.Database.GetAppliedMigrationsAsync());
+        }
+
+        if (setRole)
+        {
+            var saved = await host.Services.GetRequiredService<ICharacterService>()
+                .SavePermissionAsync(roleTarget, (int)role);
+            System.Console.WriteLine(saved ? $"{roleTarget} is now {StaffRoles.Name(role)}." : "Character not found.");
+            Log.Logger.Warning("Console set the role of {Character} to {Role}: {Result}", roleTarget, StaffRoles.Name(role),
+                saved ? "saved" : "character not found");
+            System.Environment.ExitCode = saved ? 0 : 1;
+            await Log.CloseAndFlushAsync();
+            return;
         }
 
         host.Services.GetRequiredService<MonsterMovementService>();

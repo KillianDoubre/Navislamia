@@ -49,6 +49,12 @@ public interface ICharacterService
     Task<Navislamia.Game.Network.Packets.ResultCode> RenameCharacterAsync(string oldName, string newName) => Task.FromResult(Navislamia.Game.Network.Packets.ResultCode.AccessDenied);
     Task<bool> SaveChatBlockTimeAsync(string name, int remainingSeconds) => Task.FromResult(false);
 
+    /// <summary><c>Characters.Permission</c> of a character, by exact name; null when there is none.</summary>
+    Task<int?> GetPermissionAsync(string name) => Task.FromResult<int?>(null);
+
+    /// <summary>Writes <c>Characters.Permission</c>; false when the character does not exist.</summary>
+    Task<bool> SavePermissionAsync(string name, int permission) => Task.FromResult(false);
+
     Task<bool> CharacterExistsAsync(string characterName);
 
     Task<int> CharacterCountAsync(int accountId);

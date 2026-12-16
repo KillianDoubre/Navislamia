@@ -6,6 +6,15 @@ public enum ChatType : byte
     Yell = 0x01,
     Whisper = 0x03,
     Global = 0x04,
+
+    /// <summary>
+    /// <c>CHAT_GM</c> (6): a global line from a game master, as the official server sends it for a permission of 100
+    /// (<c>GameMessage.cpp:6607</c>). Only the server writes it: a client asking for it is answered to itself.
+    /// </summary>
+    Gm = 0x06,
+
+    /// <summary><c>CHAT_GM_WHISPER</c> (7): a whisper from a game master (<c>GameMessage.cpp:6706</c>).</summary>
+    GmWhisper = 0x07,
     Party = 0x0A,
     Guild = 0x0B,
     AttackTeam = 12,

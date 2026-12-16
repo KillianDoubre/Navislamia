@@ -25,6 +25,9 @@ dotnet run --project DevConsole
 # security number (off by default, see socle-numero-securite.md): set or clear an account's code
 dotnet run --project AuthServer -c Release -- --security-no-set <account>
 dotnet run --project AuthServer -c Release -- --security-no-clear <account>
+
+# staff role of a character (the only way to grant ADMIN): applies the migrations, writes and exits
+dotnet run --project DevConsole -c Release -- --set-role <character> <player|mod|gm|admin>
 ```
 
 AuthServer must be listening before DevConsole. `-Watch` (Debug only) patches method-body edits into the
@@ -1673,9 +1676,16 @@ hands it to `GmCommandService` (`Game/Services/GmCommands/`), whose parser, cata
 rules are pure and tested. Full list, sources and what is deliberately not ported:
 `docs/gm-commands.en.md`.
 
-**Privileged commands need `Characters.Permission >= 100`**, NGemity's threshold, read into
-`ConnectionInfo.CharacterPermission` at world entry. Without it a privileged command answers exactly
-like an unknown one, so its existence is not revealed. Answers go to the system chat line, sender
+**Staff tiers** (`StaffRoles`, official permission scale): player 0-49, MOD 50-79, GM 80-99, ADMIN 100; any value
+outside 0..100 is a player, as `SCheatCommand::CanRun` refuses it. Each `GmCommandDefinition` carries its `MinRole`
+(MOD: moderation, GM: movement and self tools, ADMIN: anything that creates value or changes the world or a role).
+`ConnectionInfo.CharacterPermission` is read at world entry. A command above the caller's tier answers exactly like an
+unknown one, so its existence is not revealed. **A command never acts on a player of the caller's tier or above**: every
+command that names a player resolves it through `GmCommandService.FindTarget`, which answers such a player as absent
+(`Player not found.`); a new command naming a player must go through it. `/setrole` (ADMIN) changes a lower tier up to
+GM, never its own; ADMIN is granted only by `DevConsole --set-role <character> <role>`. From GM up the status carries
+`PlayerGm` and global/whisper lines go out as `CHAT_GM` (6) / `CHAT_GM_WHISPER` (7), **not yet seen in the 7.3 client**.
+Every command run by MOD+ is logged under the `StaffAudit` context. Answers go to the system chat line, sender
 `@SYSTEM`, type `0x1E` (`CHAT_EXP`), NGemity's convention.
 
 **No command has a path of its own**: `/warp` is `WarpService.Warp`, `/doit` is
