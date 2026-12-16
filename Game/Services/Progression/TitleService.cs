@@ -131,7 +131,7 @@ public sealed class TitleService : ITitleService
     private static long? SessionValue(TitleConditionType type, ConnectionInfo info, IReadOnlyCollection<TitleEvents.Card> cards) =>
         type.Category switch
         {
-            // StructTitleManager: nValue[0] <= gold / 10000 (Millionaire is 100, a million pieces).
+            // StructTitleManager: nValue[0] <= gold / 10000 (Millionaire asks 10000: 100,000,000 pieces).
             9001 => info.CharacterGold / 10000 >= type.Values[0] ? 1 : 0,
             TitleEvents.PcBangMode => type.Values is { Length: >= 3 } && type.Values[0] == info.PcBangMode
                 && type.Values[1] == 0 && type.Values[2] == 0 ? 1 : 0,

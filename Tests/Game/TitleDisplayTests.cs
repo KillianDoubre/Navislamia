@@ -126,7 +126,7 @@ public class TitleDisplayTests
     [Test]
     public async Task Gold_titles_count_the_carried_gold_in_ten_thousands()
     {
-        // StructTitleManager: nValue[0] <= gold / 10000, so 100 is a million.
+        // StructTitleManager: nValue[0] <= gold / 10000, so 100 is a million (Millionaire itself asks 10000).
         var h = await NewHarness(new[] { new TitleConditionType(10, 9001, new[] { 100, 0, 0 }, true) },
             new[] { new TitleCondition(1, 0, 10, 1, true) }, Resource(1));
         h.Info.CharacterGold = 999_999;

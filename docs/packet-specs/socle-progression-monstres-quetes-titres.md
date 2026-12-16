@@ -88,7 +88,7 @@ Il respecte les groupes (ET à l'intérieur, OU entre groupes), l'ouverture, l'a
 périodes de validité. Les compteurs, titres ouverts/obtenus et titre principal sont persistants.
 
 L'obtention fonctionne avec les morts de monstres, les quêtes acceptées/terminées, les compétences,
-l'or (`valeur[0] <= or / 10000`, comme `StructTitleManager` : Millionaire = 1 000 000 pièces), le mode PK, l'immoralité
+l'or (`valeur[0] <= or / 10000`, comme `StructTitleManager` : Millionaire demande 10000, soit 100 000 000 pièces ; Billionaire 10 milliards, le plafond d'or porté), le mode PK, l'immoralité
 et la possession d'un autre titre. `update_title_condition(id, valeur)` (nom officiel, `CaptainHerlockServer.cpp:932` ;
 le dépôt l'appelait `set_title_condition`)
 alimente une condition définie : remplacement pour `is_set`, cumul sinon. Les événements propres aux
