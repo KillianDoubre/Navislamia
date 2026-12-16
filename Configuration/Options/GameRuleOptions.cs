@@ -44,6 +44,21 @@ public class GameRuleOptions
     public int PkPenaltyLevel { get; set; } = 10;
     /// <summary>Retail fStaminaBonusRate: an additive share of monster EXP and JP.</summary>
     public decimal StaminaBonusRate { get; set; } = 1m;
+
+    /// <summary>
+    /// GameRule::bApplyStaminaBonusInPremiumPCBang (false): whether a premium PC bang keeps the stamina step of a kill.
+    /// Off, a premium player gets no stamina bonus and spends no stamina.
+    /// </summary>
+    public bool ApplyStaminaBonusInPremiumPcBang { get; set; }
+
+    /// <summary>GameRule::fSuperSaveBonusRate (2.0): the EXP/JP share of a growth potion (states 4102, 4110-4113).</summary>
+    public decimal SuperSaveBonusRate { get; set; } = 2m;
+
+    /// <summary>
+    /// GameRule::fSummonStatminaSaveBonusRate (0.5): the share of the master's plain gain a creature cracker (states
+    /// 9923, 9924) adds to the active creatures.
+    /// </summary>
+    public decimal SummonStaminaSaveBonusRate { get; set; } = 0.5m;
     /// <summary>Additional monster EXP/JP in imported dungeon cells; configured per server.</summary>
     public decimal DungeonRewardBonusRate { get; set; }
 

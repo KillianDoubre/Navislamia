@@ -14,6 +14,7 @@ using Navislamia.Game.Network.Packets.Game;
 using Navislamia.Game.Services.Buffs;
 using Navislamia.Game.Services.Interfaces;
 using Navislamia.Game.Services.Party;
+using Navislamia.Game.Services.Progression;
 using Navislamia.Game.Services.Stats;
 using Serilog;
 
@@ -977,21 +978,25 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
     /// <summary>
     /// <c>distributeExpToSummons</c>: every summon out in the world, alive, within <c>VISIBLE_RANGE</c> of its master
     /// and below its level takes the master's hunting exp whole (the master loses nothing). A summon kept in its card
-    /// takes <c>m_fDeactiveSummonExpAmp</c> = 0 of it: nothing.
+    /// takes <c>m_fDeactiveSummonExpAmp</c> = 0 of it: nothing. The creature cracker adds
+    /// <paramref name="staminaSaveBonus"/> to every active summon it covers (<see cref="ExpSavers.SummonTakesBonus"/>),
+    /// at or above its master's level too without penalty.
     /// </summary>
-    public void OnExperienceGained(GameClient player, long exp)
+    /// <returns><c>bBonusSupplied</c>: an active summon took the cracker's bonus, so the master's 1004 carries line 3.</returns>
+    public bool OnExperienceGained(GameClient player, long exp, long staminaSaveBonus = 0,
+        SummonStaminaSave save = SummonStaminaSave.None)
     {
-        if (exp <= 0)
+        if (exp <= 0 && save == SummonStaminaSave.None)
         {
-            return;
+            return false;
         }
 
         var info = player.ConnectionInfo;
         var (px, py) = info.PositionAt(ServerClock.Now);
+        var supplied = false;
         foreach (var (card, presence) in OutCards(info))
         {
-            if (presence.Hp <= 0 || card.Level >= info.CharacterLevel
-                || SummonProgression.IsExpLimitReached(card.Exp, _catalog.NeedExp))
+            if (presence.Hp <= 0 || SummonProgression.IsExpLimitReached(card.Exp, _catalog.NeedExp))
             {
                 continue;
             }
@@ -1002,8 +1007,20 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
                 continue;
             }
 
-            GainExperience(player, card, exp);
+            var gain = card.Level < info.CharacterLevel ? Math.Max(0, exp) : 0;
+            if (ExpSavers.SummonTakesBonus(save, card.Level, info.CharacterLevel))
+            {
+                supplied = true;
+                gain += Math.Max(0, staminaSaveBonus);
+            }
+
+            if (gain > 0)
+            {
+                GainExperience(player, card, gain);
+            }
         }
+
+        return supplied;
     }
 
     /// <summary>The cards whose summon is out in the world, with their presence.</summary>

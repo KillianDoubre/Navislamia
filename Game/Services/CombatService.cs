@@ -1215,17 +1215,29 @@ public partial class CombatService : ICombatService
                         _rules?.CurrentValue?.AllyPcBangBonusRate ?? 0.1m, _rules?.CurrentValue?.PremiumPcBangBonusRate ?? 1.2m);
                     // m_fEXPMod and m_fActiveSummonExpAmp of the active states (the Grace: +50 % and +25 %).
                     var inGame = Progression.InGameBonus.From(info, _states);
+                    // The EF_MISC savers: stamina saver, growth potion (m_bSuperSave), creature cracker.
+                    var savers = Progression.ExpSavers.From(info);
+                    var rules = _rules?.CurrentValue;
+                    // AddExp: nSummonStaminaSaveBonusEXP is taken from the plain gain, before any bonus joins it.
+                    var summonSaveRate = rules?.SummonStaminaSaveBonusRate ?? 0.5m;
+                    var summonSaveBonus = savers.SummonSave == Progression.SummonStaminaSave.None
+                        ? 0 : Progression.ExpSavers.SummonBonus(exp, summonSaveRate);
                     var bonus = Progression.MonsterRewardBonuses.Apply(exp, jp, info.CharacterStamina, info.CharacterLevel,
-                        _rules?.CurrentValue?.StaminaBonusRate ?? 1m, Progression.MonsterRewardBonuses.InDungeon(x, y),
-                        _rules?.CurrentValue?.DungeonRewardBonusRate ?? 0m, out var bonusLines, HasStaminaSaver(info),
-                        pcBangRate, inGame.ExpMod, pcBangMode);
+                        rules?.StaminaBonusRate ?? 1m, Progression.MonsterRewardBonuses.InDungeon(x, y),
+                        rules?.DungeonRewardBonusRate ?? 0m, out var bonusLines, savers.StaminaSave,
+                        pcBangRate, inGame.ExpMod, pcBangMode, savers.SuperSave, rules?.SuperSaveBonusRate ?? 2m,
+                        rules?.ApplyStaminaBonusInPremiumPcBang ?? false);
                     exp = bonus.Exp; jp = bonus.Jp;
                     // distributeExpToSummons: after the bonuses, before the player's own exp is applied; an active
                     // creature gets input.exp x m_fActiveSummonExpAmp (1, plus the states'), rounded at random
-                    // (GetIntValueByRandom).
-                    _creatures?.ExperienceGained(client, inGame.ActiveSummonExpAmp > 0
+                    // (GetIntValueByRandom), plus the cracker's bonus; its line (BONUS_SUMMON_STAMINA) comes last.
+                    var summonSupplied = _creatures?.ExperienceGained(client, inGame.ActiveSummonExpAmp > 0
                         ? Rates.RateMath.ScaleRandom(exp, (double)(1 + inGame.ActiveSummonExpAmp), Random.Shared)
-                        : exp);
+                        : exp, summonSaveBonus, savers.SummonSave) == true;
+                    if (summonSupplied)
+                        bonusLines = bonusLines.Append(new Progression.BonusLine(
+                            Progression.MonsterRewardBonuses.BonusSummonStamina, (int)(summonSaveRate * 100),
+                            summonSaveBonus, 0)).ToArray();
                     if (info.CharacterStamina != bonus.Stamina)
                     {
                         info.CharacterStamina = bonus.Stamina;
@@ -1283,14 +1295,6 @@ public partial class CombatService : ICombatService
                 recipient.ConnectionInfo.CharacterHandle, corpse, amount, bonusType, bonusPercent, bonus));
         }
     }
-
-    private static bool HasStaminaSaver(ConnectionInfo info)
-    {
-        lock (info.BuffLock)
-            return info.ActiveBuffs.Any(b => b.StateId == 4003
-                && (b.EndTick == 0 || unchecked((int)(b.EndTick - ServerClock.Now)) > 0));
-    }
-
 
     private void ProcessPendingLeaves(DateTime now)
     {

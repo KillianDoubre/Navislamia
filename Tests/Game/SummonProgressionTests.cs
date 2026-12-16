@@ -21,6 +21,7 @@ using Navislamia.Game.Network.Packets.Enums;
 using Navislamia.Game.Services;
 using Navislamia.Game.Services.Creatures;
 using Navislamia.Game.Services.Interfaces;
+using Navislamia.Game.Services.Progression;
 using Navislamia.Game.Services.Stats;
 
 namespace Tests.Game;
@@ -197,6 +198,30 @@ public class SummonProgressionTests
         equal.Service.Summon(equal.Client, 60);
         equal.Service.OnExperienceGained(equal.Client, 100);
         equal.Card.Exp.Should().Be(100);
+    }
+
+    [Test]
+    public void The_cracker_bonus_reaches_a_summon_at_its_masters_level_only_without_penalty()
+    {
+        var free = new Harness(masterLevel: 5, summonLevel: 5, exp: 100);
+        free.Service.Summon(free.Client, 60);
+        free.Service.OnExperienceGained(free.Client, 100, 50, SummonStaminaSave.WithoutPenalty)
+            .Should().BeTrue("the bonus was supplied: the master gets line 3");
+        free.Card.Exp.Should().Be(150, "no hunting exp at its master's level, the cracker's 50 all the same");
+
+        var penalty = new Harness(masterLevel: 5, summonLevel: 5, exp: 100);
+        penalty.Service.Summon(penalty.Client, 60);
+        penalty.Service.OnExperienceGained(penalty.Client, 100, 50, SummonStaminaSave.WithPenalty).Should().BeFalse();
+        penalty.Card.Exp.Should().Be(100);
+
+        var below = new Harness(masterLevel: 10);
+        below.Service.Summon(below.Client, 60);
+        below.Service.OnExperienceGained(below.Client, 100, 50, SummonStaminaSave.WithPenalty).Should().BeTrue();
+        below.Card.Exp.Should().Be(150);
+
+        var kept = new Harness(masterLevel: 10);
+        kept.Service.OnExperienceGained(kept.Client, 100, 50, SummonStaminaSave.WithoutPenalty)
+            .Should().BeFalse("only an active creature takes the cracker's bonus");
     }
 
     [Test]
