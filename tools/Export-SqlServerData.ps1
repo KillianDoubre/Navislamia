@@ -22,10 +22,12 @@ Run it once while SQL Server is up; re-run it only if the source database change
 param(
     [string]$SqlServer = 'localhost\SQLEXPRESS',
     [string[]]$Databases = @('Arcadia'),
-    [string]$OutputDirectory = (Join-Path (Split-Path -Parent $PSScriptRoot) 'data\sqlserver')
+    [string]$OutputDirectory
 )
 
 $ErrorActionPreference = 'Stop'
+# $PSScriptRoot is empty inside a param() default under Windows PowerShell 5.1: resolved here instead.
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path (Split-Path -Parent $PSScriptRoot) 'data\sqlserver' }
 
 Add-Type -ReferencedAssemblies System.Data -TypeDefinition @'
 using System;
