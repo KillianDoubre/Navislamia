@@ -70,6 +70,9 @@ public static class PassiveModifiers
     /// <summary><c>EF_RESIST_HARMFUL_STATE</c>.</summary>
     public const int ResistState = 32183;
 
+    /// <summary><c>EF_MODIFY_SKILL_COOLTIME</c> (32192, e.g. Master of Time 31324).</summary>
+    public const int SkillCooltime = 32192;
+
     /// <summary><c>EF_PET_PICKUP</c> (10047, loot-pet auto-pickup radius in meters: 46016–46018).</summary>
     public const int PetPickup = 10047;
 
@@ -304,6 +307,22 @@ public static class PassiveModifiers
         }
 
         return false;
+    }
+
+    /// <summary>Cooldown delta in seconds from <see cref="SkillCooltime"/> (32192) passives (<c>var1 × level</c>).</summary>
+    public static decimal CooldownDeltaSeconds(IReadOnlyList<ActivePassive> passives)
+    {
+        if (passives is null || passives.Count == 0) return 0m;
+        var delta = 0m;
+        foreach (var passive in passives)
+        {
+            if (passive.EffectType == SkillCooltime)
+            {
+                delta += (decimal)passive.Var(1) * passive.Level;
+            }
+        }
+
+        return delta;
     }
 
     /// <summary>Highest loot-pet auto-pickup radius in meters from <see cref="PetPickup"/> (10047) passives.</summary>

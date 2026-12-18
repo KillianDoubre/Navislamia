@@ -43,14 +43,32 @@ public static class StateCombatModifiers
     public const int IncreaseHate = 85, AmplifyHate = 86;
     public const int SkillInterruption = 87;
     public const int RegionState = 88;
+    public const int AreaStatePulse = RegionState;
     public const int ManaCostIncrease = 91;
     public const int OnNormalAttack = 92, OnSkill = 93;
+    public const int PhysicalDamageBonus = OnNormalAttack, MagicalDamageBonus = OnSkill;
+    public const int SilenceBlock = 110;
+    public const int DetectInvisible = 111;
     public const int LendSkill = 203;
+    public const int StateSkillLevel = LendSkill;
     public const int AddAndReduceDamage = 3021;
+    public const int FlatDamageReduction = AddAndReduceDamage;
     public const int ReducePercentAndValue = 3031;
+    public const int RatioDamageReduction = ReducePercentAndValue;
     public const int DamageFromAttackPoint = 3062;
+    public const int AttackSpellBoost = DamageFromAttackPoint;
     public const int DotFromParameter = 3071;
     public const int Immortalize = 3111;
+    public const int Immortality = Immortalize;
+    public const int HealAmp = HealingAmplify;
+    public const int HealChip = HealingChip;
+    public const int LunaChip = LunarChip;
+    public const int HateAmp = AmplifyHate;
+    public const int SkillSeal = SkillInterruption;
+    public const int VampiricDrain = StealWithRegenStop;
+    public const int DamageAbsorb = Absorb;
+    public const int MpOnHit = AddHpOnAttack;
+    public const int RaceDamageReduction = ReducePercentByGroup;
 
     /// <summary><c>CREATURE_ALL</c>, <c>CLASS_EVERY_WEAPON</c>, any element, any kind of skill.</summary>
     private const int Any = 99;
@@ -442,6 +460,212 @@ public static class StateCombatModifiers
         }
 
         return (int)Math.Max(flat, share * maxHp);
+    }
+
+    public static bool IsSkillBlocked(IReadOnlyList<ActiveStateRule> states, int skillId)
+    {
+        if (states is null || states.Count == 0) return false;
+        if (IsInterrupted(states, skillId)) return true;
+        foreach (var s in states)
+        {
+            if (s.Rule.EffectType == SkillInterruption && (int)s.Value(0) == 0) return true;
+            if (s.Rule.EffectType == SilenceBlock) return true;
+        }
+        return false;
+    }
+
+    public static int BonusSkillLevel(IReadOnlyList<ActiveStateRule> states, int skillId) =>
+        states is null || states.Count == 0 || skillId <= 0 ? 0 : AddedSkillLevel(states, skillId);
+
+    public static (float Multiplier, float Flat) HealBonus(
+        IReadOnlyList<ActiveStateRule> casterStates, IReadOnlyList<ActiveStateRule> targetStates)
+    {
+        var ratio = 0f;
+        var flat = 0f;
+        if (casterStates is not null)
+        {
+            foreach (var s in casterStates)
+            {
+                if (s.Rule.EffectType == HealingAmplify)
+                {
+                    ratio += s.Scaled(0, 1);
+                    flat += s.Scaled(4, 5);
+                }
+            }
+        }
+        if (targetStates is not null)
+        {
+            foreach (var s in targetStates)
+            {
+                if (s.Rule.EffectType == HealingAmplify) ratio += s.Scaled(0, 1);
+                else if (s.Rule.EffectType == HealingChip) ratio += s.Scaled(2, 3);
+            }
+        }
+        return (Math.Max(0.1f, 1f + ratio), Math.Max(0f, flat));
+    }
+
+    public static float HateMultiplier(IReadOnlyList<ActiveStateRule> states)
+    {
+        if (states is null || states.Count == 0) return 1f;
+        var bonus = 0f;
+        foreach (var s in states)
+        {
+            if (s.Rule.EffectType == AmplifyHate) bonus += s.Scaled(0, 1);
+        }
+        return Math.Max(0f, 1f + bonus);
+    }
+
+    public static bool IsImmortal(IReadOnlyList<ActiveStateRule> states) =>
+        states is not null && MinimumHp(states, 1) > 0;
+
+    public static bool HasNoRegen(IReadOnlyList<ActiveStateRule> states) =>
+        states is not null && RegenStopped(states) is (true, _) or (_, true);
+
+    public static int DetectInvisibleLevel(IReadOnlyList<ActiveStateRule> states)
+    {
+        if (states is null || states.Count == 0) return 0;
+        var best = 0;
+        foreach (var s in states)
+        {
+            if (s.Rule.EffectType == DetectInvisible) best = Math.Max(best, (int)Math.Max(0f, s.Scaled(0, 1)));
+        }
+        return best;
+    }
+
+    public static (float Multiplier, float Flat) OutgoingDamage(
+        IReadOnlyList<ActiveStateRule> states, DamageKind kind, Func<int, int> roll)
+    {
+        if (states is null || states.Count == 0) return (1f, 0f);
+        var bonusRatio = 0f;
+        var flat = 0f;
+        foreach (var s in states)
+        {
+            switch (s.Rule.EffectType)
+            {
+                case AdditionalOnSkill:
+                    var c = (int)s.Value(6);
+                    if (c > 0 && c < 100 && roll(100) >= c) break;
+                    var a = s.Scaled(0, 1);
+                    if (a > 0f) { if (a <= 5f) bonusRatio += a * 0.05f; else flat += a; }
+                    break;
+                case OnNormalAttack when kind == DamageKind.Physical:
+                    bonusRatio += s.Scaled(2, 3);
+                    flat += (float)s.Value(7);
+                    break;
+                case OnSkill when kind == DamageKind.Magical:
+                    bonusRatio += s.Scaled(2, 3);
+                    break;
+                case DamageFromAttackPoint:
+                    var ch = (int)s.Value(5);
+                    if (ch > 0 && ch < 100 && roll(100) >= ch) break;
+                    bonusRatio += Math.Max(0f, s.Scaled(0, 1));
+                    break;
+            }
+        }
+        return (Math.Max(0.1f, 1f + bonusRatio), flat);
+    }
+
+    public static int ApplyIncomingDamage(int damage, IReadOnlyList<ActiveStateRule> defenderStates,
+        DamageKind kind, int attackerRace, Func<int, int> roll)
+    {
+        if (damage <= 0 || defenderStates is null || defenderStates.Count == 0) return damage;
+        var mult = 1f;
+        var flatRed = 0f;
+        var magical = kind == DamageKind.Magical;
+        foreach (var s in defenderStates)
+        {
+            switch (s.Rule.EffectType)
+            {
+                case ReducePercentByGroup:
+                {
+                    var race = (int)s.Value(7);
+                    if (race != 0 && race != Any && attackerRace != 0 && race != attackerRace) break;
+                    var ch = (int)s.Value(6);
+                    if (ch > 0 && ch < 100 && roll(100) >= ch) break;
+                    var red = magical ? s.Scaled(2, 3) : s.Scaled(0, 1);
+                    if (red > 0f) mult *= Math.Clamp(1f - red, 0.05f, 1f);
+                    break;
+                }
+                case LunarChip:
+                {
+                    var amp = magical ? s.Scaled(2, 3) : s.Scaled(0, 1);
+                    if (amp > 0f) mult *= 1f + amp;
+                    break;
+                }
+                case AddAndReduceDamage:
+                {
+                    var ch = (int)s.Value(3);
+                    if (ch > 0 && ch < 100 && roll(100) >= ch) break;
+                    flatRed += Math.Max(0f, s.Scaled(0, 1));
+                    var pct = (float)s.Value(magical ? 12 : 10);
+                    if (pct > 0f) mult *= Math.Clamp(1f - pct / 100f, 0.05f, 1f);
+                    break;
+                }
+                case ReducePercentAndValue:
+                {
+                    var ch = (int)s.Value(6);
+                    if (ch > 0 && ch < 100 && roll(100) >= ch) break;
+                    var red = magical ? s.Scaled(2, 3) : s.Scaled(0, 1);
+                    if (red > 0f) mult *= Math.Clamp(1f - red, 0.05f, 1f);
+                    break;
+                }
+                case DotFromParameter:
+                {
+                    var share = (float)s.Value(2);
+                    if (share > 0f && share < 1f) mult *= 1f - share;
+                    break;
+                }
+            }
+        }
+        return mult == 1f && flatRed == 0f ? damage : Math.Max(1, (int)(damage * mult - flatRed));
+    }
+
+    public static (int HpGain, int MpGain) OnHitRecovery(
+        IReadOnlyList<ActiveStateRule> states, int damage, Func<int, int> roll)
+    {
+        if (damage <= 0 || states is null || states.Count == 0) return (0, 0);
+        var hp = 0;
+        var mp = 0;
+        foreach (var s in states)
+        {
+            switch (s.Rule.EffectType)
+            {
+                case AddHpOnAttack:
+                {
+                    var ch = (int)s.Value(6);
+                    if (ch > 0 && ch < 100 && roll(100) >= ch) break;
+                    var amount = s.Scaled(2, 3);
+                    mp += amount <= 1f ? (int)(damage * amount) : (int)amount;
+                    break;
+                }
+                case AddHpMpOnCritical:
+                {
+                    var ch = (int)s.Value(4);
+                    if (ch > 0 && ch < 100 && roll(100) >= ch) break;
+                    hp += (int)Math.Max(0f, s.Scaled(0, 1));
+                    break;
+                }
+                case StealWithRegenStop:
+                {
+                    var ch = (int)s.Scaled(6, 7);
+                    if (ch > 0 && ch < 100 && roll(100) >= ch) break;
+                    var h = s.Scaled(0, 1);
+                    var m = s.Scaled(2, 3);
+                    if (h > 0f) hp += h <= 1f ? (int)(damage * h) : (int)h;
+                    if (m > 0f) mp += m <= 1f ? (int)(damage * m) : (int)m;
+                    break;
+                }
+                case Absorb:
+                {
+                    var ch = (int)s.Value(6);
+                    if (ch > 0 && ch < 100 && roll(100) >= ch) break;
+                    var ratio = s.Scaled(0, 1) + s.Scaled(2, 3);
+                    if (ratio > 0f) hp += (int)(damage * Math.Min(1f, ratio));
+                    break;
+                }
+            }
+        }
+        return (hp, mp);
     }
 }
 

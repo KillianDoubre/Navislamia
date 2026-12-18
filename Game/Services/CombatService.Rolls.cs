@@ -79,12 +79,12 @@ public partial class CombatService
             }
 
             defender ??= ActorStats(target) ?? new StatBlock();
-            var amount = CombatFormulas.ResistedDamage(AttackMechanics.AdditionalAmount(extra, hit.Damage),
-                defender.GetResistance(extra.Element));
-            if (!attacker.IsMonster && !target.IsMonster)
-            {
-                amount = PvpDamage(amount);
-            }
+            // hit.Damage already carries the PvP share (ModifiersOf RuleRatio), so only flat additional damage
+            // needs PvpDamage; percentage additional damage must not receive the PvP factor twice.
+            var rawExtra = !attacker.IsMonster && !target.IsMonster && extra.Flat > 0f
+                ? PvpDamage((int)extra.Flat) + hit.Damage * extra.Percent
+                : AttackMechanics.AdditionalAmount(extra, hit.Damage);
+            var amount = CombatFormulas.ResistedDamage((int)rawExtra, defender.GetResistance(extra.Element));
 
             total += amount;
             (elemental ??= new int[AttackMechanics.Elements])[extra.Element] += amount;
@@ -270,7 +270,9 @@ public partial class CombatService
         var states = new List<ActiveStateRule>(active.Count);
         foreach (var state in active)
         {
-            if (state.EndTick == uint.MaxValue || unchecked((int)(now - state.EndTick)) <= 0)
+            if (state.EndTick == uint.MaxValue
+                || unchecked(state.EndTick - state.StartTick) > int.MaxValue
+                || unchecked((int)(now - state.EndTick)) <= 0)
             {
                 states.Add(new ActiveStateRule(_states.GetRule(state.StateId), state.StateLevel));
             }

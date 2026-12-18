@@ -78,6 +78,11 @@ public enum SkillCastKind
     /// </summary>
     PropHeal,
     Energy,
+    Hate,
+    Trap,
+    RecallSummon,
+    CorpseExplosion,
+    CreateItem,
 
     /// <summary>
     /// The effects <c>StructSkill::ProcSkill</c> carries out one by one, with neither a plain hit, a heal nor a state of their
