@@ -49,7 +49,7 @@ excludes the sites locking the `Lock` itself (`docs/plan-migration-net10.md`). I
   `<opcode>-<name>.md`. Each sheet is the durable record for that packet: wire layout with a
   `file:line` source per field, the total byte size, the Epic 7.3 decision for every field rzu
   gates by version, what the reference servers do with it, the assumed deviations, and an
-  explicit `NON ÉTABLI` section for what could not be established. **Read the sheet before
+  explicit `UNESTABLISHED` section for what could not be established. **Read the sheet before
   touching a packet it covers** — it is where the reasoning lives, so this file does not repeat
   it per packet.
 
@@ -1248,7 +1248,7 @@ different enum and must not reach the wire.
 
 **A prop is placed only where its template's `local_flag` does not exclude `GameRules:LocalFlag`**
 (`FieldPropManager::RegisterFieldProp`, `FieldPropTemplateOptions.LocalFlag` from `export_field_prop_rules.py`): the
-holiday and event props carry 1048575, so 1 237 of 3 189 placements stand (`socle-props.md`, *Pays et props d'événement*).
+holiday and event props carry 1048575, so 1 237 of 3 189 placements stand (`socle-props.md`, *Country and event props*).
 
 **`TS_SC_WARP` is id `12`** at this epic (`< EPIC_9_6_3`): `x`/`y`/`z` floats + `layer` int8, 20 bytes.
 `WarpService` mirrors `World::WarpBegin`/`WarpEnd`: stop the attack, `TS_SC_LEAVE` **every** visible
@@ -1994,7 +1994,7 @@ sanction, never log the content**. `t` is **1 byte** — it is **not** a
   pickup among members within 400 units of the picker, whatever the mode. Party members
   can pick up the monster's loot; `monopoly` gives it to the picker, `random` draws a
   nearby beneficiary and `linear` rotates among the nearby beneficiaries.
-- Sheet, addresses of the official functions, deviations and `NON ÉTABLI`: `docs/packet-specs/socle-groupe.md`.
+- Sheet, addresses of the official functions, deviations and `UNESTABLISHED`: `docs/packet-specs/socle-groupe.md`.
 
 ### Friends and block list — chat commands and `@FRIEND` lines
 
@@ -2336,7 +2336,7 @@ owned target kept in session, borrowed mounts refused (`RidingKind = 2`).
 name of 4 to 18 ASCII characters and banned words checked; name/gold saved together,
 refund on failure. Property 507 to the master, name 30 to its observers if the summon
 is out. An old progress save no longer rewrites its name.
-Details and NON ÉTABLI: `docs/packet-specs/322-show-summon-name-change.md`.
+Details and `UNESTABLISHED`: `docs/packet-specs/322-show-summon-name-change.md`.
 
 ### Packets 512/514 — target and SP
 
@@ -2727,7 +2727,7 @@ client reads 16 bytes of payload — it is the source of truth.
 
 **`TM_CS_INSTANCE_GAME_ENTER` (4250) is an answer of the client**: the client copies into its
 payload an `int32` read from the incoming message that triggers it. The server can therefore not
-provoke it as long as that message is not identified (`NON ÉTABLI` (b) of the sheet).
+provoke it as long as that message is not identified (`UNESTABLISHED` (b) of the sheet).
 
 **Do not port NGemity**: the 17 opcodes are declared there and never handled, and the block
 `Skill.cpp:1418-1433` (`INSTANCE_GAME_ENTER`, `WARP_TO_HUNTAHOLIC_LOBBY`, `INSTANCE_GAME_EXIT`)
@@ -2900,7 +2900,7 @@ no auth write transport invented. See the sheet's caveats.
 
 ### Item shop — 10000/10001, `/cshop`, `/cstorage` (2026-10-11)
 
-`docs/packet-specs/10000-open-item-shop.md`, *Boutique livrée*. The client asks for the shop with **`/cshop`** and for the
+`docs/packet-specs/10000-open-item-shop.md`, *Delivered item shop*. The client asks for the shop with **`/cshop`** and for the
 list of the storage with **`/cstorage`**, **only when started with `/cash`** (`launch-client.ps1` passes it, with
 `/shop.url:`). `ItemShopService` answers the 10001 (51 bytes) with a single-use password kept in memory; the
 client opens `shop.url?server=…&id=…` (id from Gala Lab's `ItemShopUrlEncoder`) in its IE window. The page is
@@ -3204,7 +3204,7 @@ for a renamed leader is an adaptation of the format of `GameMessage.cpp:4767`, d
 At startup, load the parties then `IGuildService.LoadAsync()` before the network; the registry
 `_teams` and the guilds must come back together. Sheet: `socle-equipes-attaque-persistance.md`.
 For the siege dialogs, the labels come from the official Lua; an entry without an established
-id is omitted and recorded as NON ÉTABLI (`socle-donjons-instances-secrets.md`, xHHwc9Z2).
+id is omitted and recorded as `UNESTABLISHED` (`socle-donjons-instances-secrets.md`, xHHwc9Z2).
 
 
 ### 7.3 filter: semantic references and strings (2026-10-05, RlwjZDsY)

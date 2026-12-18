@@ -1,105 +1,75 @@
 # Navislamia
----
-[![Build Status](https://github.com/iSmokeDrow/Navislamia/actions/workflows/build.yml/badge.svg?branch=Development)](https://github.com/iSmokeDrow/Navislamia/actions/workflows/build.yml)
-[![OpenRZ Discord](https://badgen.net/discord/members/UQz9uydsFY)](https://discord.gg/tETH6zHrQ5)
 
-[![Recent Commits](https://img.shields.io/github/commit-activity/m/iSmokeDrow/Navislamia?label=Commits&style=flat-square)]()
-[![Open Pull Requests](https://img.shields.io/github/issues-pr-raw/ismokedrow/navislamia?label=Open%20Pull%20Requests&style=flat-square)]()
-[![Open Issues](https://img.shields.io/github/issues-raw/ismokedrow/navislamia?color=red&label=Open%20Issues&style=flat-square)]()
-[![Closed Issues](https://img.shields.io/github/issues-closed-raw/ismokedrow/navislamia?color=Green&label=Closed%20Issues&style=flat-square)]()
+[![Build Status](https://github.com/KillianDoubre/Navislamia/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/KillianDoubre/Navislamia/actions/workflows/build.yml)
 
 ## Foreword
 
-Navislamia is written and maintained by volunteers for fun. This project does not now, nor will it ever seek monetary reimbursement or gains. It is not our intent to defame or otherwise denigrate the hard work done by developers of the `Arcadia Framework`. More so it is our intent to pay homage to the game all the volunteers and players involved have sunk countless hours and years of their lives into.
-
-## **What is Navislamia?** 
-
-Navislamia is an free, open source, cross platform reimplementation of the Rappelz Game Server.
-
-## Key Features
-
-- Written in `.NET`
-    - Entity Framework for Database Interactions
-    - Moonsharp (lua 5.2) for Scripting
-    - Serilog for Logging
-
-## Goals
-
-- Accept and process connections from Unmodified Epic 7.3 Game Clients
-- Complete emulation of all actions/processes provided by the original Rappelz Game Server
-
-### Current State
-
-- Game Client login up to `Character List`
-- Character Creation
+Navislamia is an open-source, cross-platform C# reimplementation of the **Rappelz Epic 7.3** server stack (Auth, Upload, and Game servers). It is built for preservation, research, and private play without any commercial intent.
 
 ## Architecture
 
-Navislamia implements only the **Game Server**. In the Rappelz / Arcadia architecture the
-login flow is split across separate servers:
+| Service | Default Port(s) | Project | Role |
+|---|---|---|---|
+| **Auth & Upload Server** | `4502` (GS), `4601` (client), `4616` (upload) | `AuthServer/` | Epic 7.3 client login (RSA + XRC4, account verification, server list, one-time keys), game-server registration, guild emblem upload |
+| **Game Server** | `4515` (game), `4680` (item shop HTTP) | `DevConsole/` (`Game/`) | World simulation, combat, skills & states, creatures, quests, dungeons, guilds, trading, auction house, crafting, channels |
 
-| Server               | Port | Provided by Navislamia?              |
-|----------------------|------|--------------------------------------|
-| Auth Server (login)  | 4502 | Stub included (`AuthServer/`)        |
-| Upload Server (data) | 4616 | Stub included (`AuthServer/`)        |
-| Game Server          | 4515 | Yes — `DevConsole/` hosts `Game/`    |
+At startup, the Game Server connects to the Auth and Upload servers as a client and registers itself (with automatic exponential-backoff reconnection if `AuthServer` restarts).
 
-At startup the Game Server connects to the Auth and Upload servers **as a client** and
-registers itself; it will not start if they are unreachable. The `AuthServer` project is a
-minimal stub that answers this registration handshake so the Game Server can boot. Full
-Epic 7.3 client login (RSA key exchange, XRC4 cipher, account validation, server selection,
-one-time key) is **not yet implemented** — design notes live under `docs/superpowers/`.
+## Technology Stack
+
+- **.NET 11 / C# 15** (`global.json` pins SDK `11.0.100`, `runtime-async` enabled)
+- **Entity Framework Core 11 + PostgreSQL 18** (`Arcadia`, `Telecaster`, and `auth` databases)
+- **MoonSharp (Lua 5.2)** for NPC dialogs, quests, event areas, and monster triggers
+- **Serilog** for structured console and rolling file logging
+- **NUnit + FluentAssertions + FakeItEasy** (4,500+ automated unit & PostgreSQL integration tests)
+
+## Prerequisites
+
+- [.NET 11 SDK](https://dotnet.microsoft.com/download) (x64)
+- PostgreSQL 18 with `Arcadia`, `Telecaster`, and `auth` databases
+- Local configuration files (ignored by Git):
+  - `AuthServer/appsettings.json`
+  - `DevConsole/appsettings.json`
 
 ## Building & Running
 
-### Prerequisites
-
-- .NET SDK 8.0 (x64)
-- PostgreSQL with the `arcadia` database — connection settings in `DevConsole/appsettings.json`
-
-### Run the whole server (Windows)
+### Quick start (Windows)
 
 From the repository root:
 
 ```powershell
 .\start-server.ps1
+# Or optimized Release build:
+.\start-server.ps1 -Configuration Release
 ```
 
-This launches the stub `AuthServer` (ports 4502 / 4616), waits until it is actually
-listening, then starts the Game Server (`DevConsole`, port 4515). When `DevConsole` exits,
-the stub is stopped automatically. Pass `-Configuration Release` for a release build.
+`start-server.ps1` verifies PostgreSQL, builds `AuthServer` and `DevConsole`, starts `AuthServer`, waits for ports `4502` and `4616`, and launches the Game Server. Closing `DevConsole` stops `AuthServer` cleanly.
 
-Success looks like this in the DevConsole output:
-
-```
-[... DBG AuthActions] Successfully registered to the Auth Server!
-[... DBG UploadActions] Successfully registered to the Upload Server!
-[... INF GameModule] Listening for clients on 127.0.0.1:4515
-```
-
-### Run manually
+### Manual run
 
 ```powershell
-# Terminal 1 — stub auth/upload servers (start this first)
-dotnet run --project AuthServer
+# Terminal 1 — Auth & Upload servers
+dotnet run --project AuthServer -c Release
 
-# Terminal 2 — game server (only once AuthServer is listening)
-cd DevConsole
-dotnet run
+# Terminal 2 — Game server
+dotnet run --project DevConsole -c Release
 ```
 
-## Community
+### Docker Compose
 
-### How can I help?
+```bash
+POSTGRES_PASSWORD=changeme docker compose up --build
+# Optional pgAdmin UI:
+POSTGRES_PASSWORD=changeme PGADMIN_PASSWORD=changeme docker compose --profile tools up --build
+```
 
-A project of this scope requires varying talent to progress to completion. That being said the project is currently seeking:
+## Testing
 
-- Git maintainer (help w/ readme and wiki documentation)
-- Developers proficient in:
-    - .NET, ASP.NET Web Development, MSSQL, PostgreSQL
-    - LUA 5.2 Scripting
-    - Community Management
+```powershell
+dotnet build Navislamia.sln -c Release
+dotnet test Tests/Tests.csproj -c Release --no-build
+```
 
-If you feel like you or someone you know would like to contribute to this project, please click the discord link above and introduce yourself in the lobby.
+## License
 
-
+See [LICENSE](LICENSE).

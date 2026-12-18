@@ -1,36 +1,80 @@
-version: "3.7"
-
 services:
-  server:
-    build: .
-    volumes:
-      - ./path/to/appsettings.json:/Navislamia/appsettings.json
-    environment:
-      - Database__DataSource=db
-    networks:
-      - navislamia
-    depends_on:
-      db:
-        condition: service_started
   db:
-    image: postgres:16.1-alpine
+    image: postgres:18-alpine
+    restart: unless-stopped
     ports:
       - "5432:5432"
-    restart: always
     environment:
       POSTGRES_USER: "postgres"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     networks:
       - navislamia
-  pgAdmin:
+
+  auth:
+    build:
+      context: .
+      args:
+        PROJECT: AuthServer
+    restart: unless-stopped
+    ports:
+      - "4502:4502"
+      - "4601:4601"
+      - "4616:4616"
+    volumes:
+      - ./AuthServer/appsettings.json:/app/appsettings.json:ro
+    environment:
+      Database__DataSource: db
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - navislamia
+
+  game:
+    build:
+      context: .
+      args:
+        PROJECT: DevConsole
+    restart: unless-stopped
+    ports:
+      - "4515:4515"
+      - "4680:4680"
+    volumes:
+      - ./DevConsole/appsettings.json:/app/appsettings.json:ro
+    environment:
+      Database__DataSource: db
+      Network__Auth__Ip: auth
+      Network__Upload__Ip: auth
+    depends_on:
+      db:
+        condition: service_healthy
+      auth:
+        condition: service_started
+    networks:
+      - navislamia
+
+  pgadmin:
     image: dpage/pgadmin4
-    restart: always
-    ports: 
+    restart: unless-stopped
+    profiles: ["tools"]
+    ports:
       - "5050:80"
     environment:
-      PGADMIN_DEFAULT_EMAIL: "postgres@navislamia.com"
+      PGADMIN_DEFAULT_EMAIL: "postgres@navislamia.local"
       PGADMIN_DEFAULT_PASSWORD: "${PGADMIN_PASSWORD:?set PGADMIN_PASSWORD}"
+    networks:
+      - navislamia
+
+volumes:
+  pgdata:
 
 networks:
   navislamia:
-    external: false
+    driver: bridge

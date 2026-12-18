@@ -466,9 +466,8 @@ fabric.properties
 .idea/**/azureSettings.xml
 
 # End of https://www.toptal.com/developers/gitignore/api/jetbrains
-# Documentation stays local, except the packet sheets the agents write (docs/packet-specs).
+# Documentation stays local.
 /docs/*
-!/docs/packet-specs/
 /op_codes.md
 /Bug Noté.md
 /CODE_OF_CONDUCT.md
