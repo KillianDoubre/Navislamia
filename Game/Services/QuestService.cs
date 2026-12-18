@@ -523,7 +523,8 @@ public sealed class QuestService : IQuestService, IDisposable
             {
                 await using var db = new TelecasterContext(_options);
                 var quests = await db.CharacterQuests.Where(q => q.Character.CharacterName == client.ConnectionInfo.CharacterName).ToArrayAsync();
-                var changed = new List<CharacterQuestEntity>(); var hunt = new List<int>();
+                List<CharacterQuestEntity> changed = [with(capacity: quests.Length)];
+                List<int> hunt = [with(capacity: quests.Length)];
                 foreach (var quest in quests)
                 {
                     if (quest.Progress == 100 || !_resources.TryGetValue(quest.Code, out var r)) continue;
@@ -556,7 +557,7 @@ public sealed class QuestService : IQuestService, IDisposable
                 var counts = Counts(items); var now = _time.GetUtcNow().UtcDateTime;
                 var elapsed = _lastTick.TryGetValue(client.ConnectionInfo.CharacterHandle, out var last) ? Math.Max(0, (now - last).TotalSeconds) : 0;
                 _lastTick[client.ConnectionInfo.CharacterHandle] = now;
-                var changed = new List<CharacterQuestEntity>();
+                List<CharacterQuestEntity> changed = [with(capacity: quests.Length)];
                 foreach (var quest in quests)
                 {
                     if (!_resources.TryGetValue(quest.Code, out var r) || quest.Progress == 100) continue;

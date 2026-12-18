@@ -185,11 +185,52 @@ public sealed class CollisionMap
     /// <summary>The polygons whose cells touch the box, each once.</summary>
     public List<BlockPolygon> Near(float minX, float minY, float maxX, float maxY)
     {
-        var result = new List<BlockPolygon>();
-        var seen = new HashSet<BlockPolygon>();
-        for (var cx = Cell(minX); cx <= Cell(maxX); cx++)
+        var minCx = Cell(minX);
+        var maxCx = Cell(maxX);
+        var minCy = Cell(minY);
+        var maxCy = Cell(maxY);
+
+        if (minCx == maxCx && minCy == maxCy)
         {
-            for (var cy = Cell(minY); cy <= Cell(maxY); cy++)
+            if (!_cells.TryGetValue(Key(minCx, minCy), out var single))
+            {
+                return [];
+            }
+
+            List<BlockPolygon> singleResult = [with(capacity: single.Count)];
+            foreach (var polygon in single)
+            {
+                if (polygon.MaxX >= minX && polygon.MinX <= maxX && polygon.MaxY >= minY && polygon.MinY <= maxY)
+                {
+                    singleResult.Add(polygon);
+                }
+            }
+
+            return singleResult;
+        }
+
+        var capacity = 0;
+        for (var cx = minCx; cx <= maxCx; cx++)
+        {
+            for (var cy = minCy; cy <= maxCy; cy++)
+            {
+                if (_cells.TryGetValue(Key(cx, cy), out var list))
+                {
+                    capacity += list.Count;
+                }
+            }
+        }
+
+        if (capacity == 0)
+        {
+            return [];
+        }
+
+        List<BlockPolygon> result = [with(capacity: capacity)];
+        HashSet<BlockPolygon> seen = [with(capacity: capacity)];
+        for (var cx = minCx; cx <= maxCx; cx++)
+        {
+            for (var cy = minCy; cy <= maxCy; cy++)
             {
                 if (!_cells.TryGetValue(Key(cx, cy), out var list))
                 {

@@ -43,29 +43,42 @@ public sealed class SpatialIndex<T>
             throw new ArgumentOutOfRangeException(nameof(range));
         }
 
-        var result = new List<T>();
         var rangeSquared = range * range;
         var min = GetCell(x - range, y - range);
         var max = GetCell(x + range, y + range);
 
+        var cellCount = 0;
+        var capacity = 0;
+        List<Entry>[] hits = null;
         for (var cellX = min.X; cellX <= max.X; cellX++)
         {
             for (var cellY = min.Y; cellY <= max.Y; cellY++)
             {
-                if (!_cells.TryGetValue((cellX, cellY), out var entries))
+                if (_cells.TryGetValue((cellX, cellY), out var entries))
                 {
-                    continue;
+                    hits ??= new List<Entry>[(max.X - min.X + 1) * (max.Y - min.Y + 1)];
+                    hits[cellCount++] = entries;
+                    capacity += entries.Count;
                 }
+            }
+        }
 
-                foreach (var entry in entries)
+        if (cellCount == 0)
+        {
+            return Array.Empty<T>();
+        }
+
+        List<T> result = [with(capacity: capacity)];
+        for (var i = 0; i < cellCount; i++)
+        {
+            foreach (var entry in hits[i])
+            {
+                var deltaX = entry.X - x;
+                var deltaY = entry.Y - y;
+
+                if (deltaX * deltaX + deltaY * deltaY <= rangeSquared)
                 {
-                    var deltaX = entry.X - x;
-                    var deltaY = entry.Y - y;
-
-                    if (deltaX * deltaX + deltaY * deltaY <= rangeSquared)
-                    {
-                        result.Add(entry.Item);
-                    }
+                    result.Add(entry.Item);
                 }
             }
         }

@@ -60,7 +60,6 @@ public class Connection : IConnection
     private const int MaxSendBatchBytes = 64 * 1024;
 
     internal readonly CancellationTokenSource CancellationTokenSource = new();
-    private CancellationToken _cancellationToken;
 
     /// <summary>
     /// Event triggered when data has been sent to the remote connection. (includes count of bytes sent)
@@ -207,8 +206,6 @@ public class Connection : IConnection
     /// </remarks>
     public virtual void Start()
     {
-        _cancellationToken = CancellationTokenSource.Token;
-
         // Always enter the loop: even an already-cancelled connection must wipe queued secrets.
         Task.Run(SendLoop);
 
@@ -308,7 +305,9 @@ public class Connection : IConnection
 
         try
         {
-            while (await _sendChannel.Reader.WaitToReadAsync(_cancellationToken))
+            // SignalDisconnect completes the channel, so WaitToReadAsync wakes on disconnect without
+            // registering/unregistering a CancellationToken on every send-loop cycle.
+            while (Volatile.Read(ref _disconnectSignaled) == 0 && await _sendChannel.Reader.WaitToReadAsync())
             {
                 if (Volatile.Read(ref _disconnectSignaled) != 0)
                 {
@@ -357,6 +356,7 @@ public class Connection : IConnection
         // Always a copy, even for one message: the encoding happens on it, never on the caller's array,
         // so one packet can safely be handed to several connections.
         var batch = ArrayPool<byte>.Shared.Rent(total);
+        var anySensitive = false;
 
         try
         {
@@ -366,7 +366,11 @@ public class Connection : IConnection
                 var buffer = message.Buffer;
                 Buffer.BlockCopy(buffer, 0, batch, offset, buffer.Length);
                 offset += buffer.Length;
-                if (message.Sensitive) CryptographicOperations.ZeroMemory(buffer);
+                if (message.Sensitive)
+                {
+                    anySensitive = true;
+                    CryptographicOperations.ZeroMemory(buffer);
+                }
             }
 
             EncodeOutgoing(batch, total);
@@ -388,7 +392,7 @@ public class Connection : IConnection
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(batch, clearArray: pending.Exists(message => message.Sensitive));
+            ArrayPool<byte>.Shared.Return(batch, clearArray: anySensitive);
         }
     }
 

@@ -312,13 +312,19 @@ public sealed class PlayerVisibilityService : IPlayerVisibilityService
     public IReadOnlyList<GameClient> Observers(GameClient subject)
     {
         var handle = subject.ConnectionInfo.CharacterHandle;
-        var observers = new List<GameClient>();
         if (handle == 0 || !_index.TryGet(handle, out _))
         {
-            return observers;
+            return Array.Empty<GameClient>();
         }
 
-        foreach (var peer in _index.PeersInViewOf(handle))
+        var peers = _index.PeersInViewOf(handle);
+        if (peers.Count == 0)
+        {
+            return Array.Empty<GameClient>();
+        }
+
+        List<GameClient> observers = [with(capacity: peers.Count)];
+        foreach (var peer in peers)
         {
             if (!_registry.TryResolve(peer.Handle, out var peerClient))
             {

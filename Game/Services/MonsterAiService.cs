@@ -409,7 +409,7 @@ public class MonsterAiService
         Func<GameClient, uint, byte[]> build)
     {
         var targetHandle = target.ConnectionInfo.CharacterHandle;
-        foreach (var other in _networkService.AuthorizedGameClients.Values)
+        foreach (var (_, other) in _networkService.AuthorizedGameClients)
         {
             if (ReferenceEquals(other, target))
             {
