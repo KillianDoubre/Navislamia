@@ -877,12 +877,12 @@ public partial class CharacterService : ICharacterService
         CraftTargetChange? change, IReadOnlyList<CraftCreation> created, IReadOnlyList<CraftItemMutation> mutations,
         long etherealStoneDelta)
     {
-        return RunInventoryAsync(characterName, async repository =>
+        return RunInventoryAsync<CraftCommitResult>(characterName, async repository =>
         {
             var character = await repository.GetCharacterByNameWithItemsAsync(characterName);
             if (character?.Items is null)
             {
-                return CraftCommitResult.Failed(CraftCommitOutcome.CharacterMissing);
+                return new CraftCommitFailure(CraftCommitOutcome.CharacterMissing);
             }
 
             // Everything is judged before anything changes: a craft applies whole or not at all.
@@ -892,13 +892,13 @@ public partial class CharacterService : ICharacterService
                 var total = asked.GetValueOrDefault(line.ItemHandle);
                 if (line.Count <= 0 || line.Count > long.MaxValue - total)
                 {
-                    return CraftCommitResult.Failed(CraftCommitOutcome.ItemMissing);
+                    return new CraftCommitFailure(CraftCommitOutcome.ItemMissing);
                 }
 
                 if (line.ExpectedMaterial is { } expected
                     && !MatchesCraftMaterial(FindByHandle(character.Items, line.ItemHandle), expected))
                 {
-                    return CraftCommitResult.Failed(CraftCommitOutcome.TargetChanged);
+                    return new CraftCommitFailure(CraftCommitOutcome.TargetChanged);
                 }
 
                 asked[line.ItemHandle] = total + line.Count;
@@ -909,7 +909,7 @@ public partial class CharacterService : ICharacterService
                 var stack = FindByHandle(character.Items, handle);
                 if (stack is null || count <= 0 || count > stack.Amount)
                 {
-                    return CraftCommitResult.Failed(CraftCommitOutcome.ItemMissing);
+                    return new CraftCommitFailure(CraftCommitOutcome.ItemMissing);
                 }
             }
 
@@ -921,13 +921,13 @@ public partial class CharacterService : ICharacterService
                     || (!planned.SplitOne && planned.ExpectedMaterial is null && asked.ContainsKey(planned.Handle))
                     || (planned.SplitOne && !asked.ContainsKey(planned.Handle)))
                 {
-                    return CraftCommitResult.Failed(CraftCommitOutcome.ItemMissing);
+                    return new CraftCommitFailure(CraftCommitOutcome.ItemMissing);
                 }
 
                 if (target.Enhance != planned.ExpectedEnhance || (int)target.Flag != planned.ExpectedFlag
                     || (planned.ExpectedMaterial is { } expected && !MatchesCraftMaterial(target, expected)))
                 {
-                    return CraftCommitResult.Failed(CraftCommitOutcome.TargetChanged);
+                    return new CraftCommitFailure(CraftCommitOutcome.TargetChanged);
                 }
             }
 
@@ -936,12 +936,12 @@ public partial class CharacterService : ICharacterService
                 var item = FindByHandle(character.Items, mutation.Handle);
                 if (item is null)
                 {
-                    return CraftCommitResult.Failed(CraftCommitOutcome.ItemMissing);
+                    return new CraftCommitFailure(CraftCommitOutcome.ItemMissing);
                 }
 
                 if (mutation.Expected is { } expected && !MatchesCraftMaterial(item, expected))
                 {
-                    return CraftCommitResult.Failed(CraftCommitOutcome.TargetChanged);
+                    return new CraftCommitFailure(CraftCommitOutcome.TargetChanged);
                 }
             }
 
@@ -1046,7 +1046,7 @@ public partial class CharacterService : ICharacterService
 
             InventoryArrange.EnsureContiguousIndices(character.Items.ToArray());
             await repository.SaveChangesAsync();
-            return new CraftCommitResult(CraftCommitOutcome.Success, remaining, target)
+            return new CraftCommitted(remaining, target)
             {
                 Created = made,
                 Mutated = mutated,

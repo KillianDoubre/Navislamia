@@ -280,19 +280,21 @@ public sealed class AuctionService : IAuctionService
                 return;
             }
 
-            if (outcome.Result != ResultCode.Success)
+            switch (outcome)
             {
-                if (debited) info.AddGold(tax);
-                client.SendResult(RegisterId, (ushort)outcome.Result, itemCode);
-                return;
+                case AuctionFailed failed:
+                    if (debited) info.AddGold(tax);
+                    client.SendResult(RegisterId, (ushort)failed.Result, itemCode);
+                    return;
+                case RegisteredAuction registered:
+                    AddListing(registered.Listing, registered.AuctionItem);
+                    client.Connection.Send(GameCharacterPackets.BuildGoldUpdate(info.CharacterGold, info.CharacterChaos));
+                    client.Connection.Send(registered.BagItemRemoved
+                        ? GameCharacterPackets.BuildDestroyItem(itemHandle)
+                        : GameCharacterPackets.BuildUpdateItemCount(itemHandle, registered.RemainingBagItem.Amount));
+                    client.SendResult(RegisterId, (ushort)ResultCode.Success, itemCode);
+                    break;
             }
-
-            AddListing(outcome.Listing, outcome.AuctionItem);
-            client.Connection.Send(GameCharacterPackets.BuildGoldUpdate(info.CharacterGold, info.CharacterChaos));
-            client.Connection.Send(outcome.BagItemRemoved
-                ? GameCharacterPackets.BuildDestroyItem(itemHandle)
-                : GameCharacterPackets.BuildUpdateItemCount(itemHandle, outcome.RemainingBagItem.Amount));
-            client.SendResult(RegisterId, (ushort)ResultCode.Success, itemCode);
         });
     }
 
@@ -600,22 +602,24 @@ public sealed class AuctionService : IAuctionService
             catch (Exception exception)
             {
                 _logger.Error(exception, "Could not take keeping {keeping} for {clientTag}", keepingUid, client.ClientTag);
-                outcome = new TakeOutcome(ResultCode.DBError);
+                outcome = new AuctionFailed(ResultCode.DBError);
             }
 
-            if (outcome.Result != ResultCode.Success)
+            switch (outcome)
             {
-                if (gold > 0) info.AddGold(-gold);
-                client.SendResult(TakeId, (ushort)outcome.Result);
-                return;
+                case AuctionFailed failed:
+                    if (gold > 0) info.AddGold(-gold);
+                    client.SendResult(TakeId, (ushort)failed.Result);
+                    return;
+                case TakenKeeping taken:
+                    _keepings.Remove(keeping.Entity.Id);
+                    if (gold > 0)
+                        client.Connection.Send(GameCharacterPackets.BuildGoldUpdate(info.CharacterGold, info.CharacterChaos));
+                    if (taken.Item is not null)
+                        foreach (var packet in GameCharacterPackets.BuildInventory(new[] { taken.Item })) client.Connection.Send(packet);
+                    client.SendResult(TakeId, (ushort)ResultCode.Success);
+                    break;
             }
-
-            _keepings.Remove(keeping.Entity.Id);
-            if (gold > 0)
-                client.Connection.Send(GameCharacterPackets.BuildGoldUpdate(info.CharacterGold, info.CharacterChaos));
-            if (outcome.Item is not null)
-                foreach (var packet in GameCharacterPackets.BuildInventory(new[] { outcome.Item })) client.Connection.Send(packet);
-            client.SendResult(TakeId, (ushort)ResultCode.Success);
         });
     }
 
@@ -769,7 +773,7 @@ public sealed class AuctionService : IAuctionService
             GenerateBySource = ItemGenerateSource.Auction, WearInfo = ItemWearType.None, SocketItemIds = new long[4]
         };
         var outcome = await _store.RegisterAutomaticAsync(row.Id, previous, now, listing, item);
-        if (outcome.Result == ResultCode.Success) AddListing(outcome.Listing, outcome.AuctionItem);
+        if (outcome is RegisteredAuction registered) AddListing(registered.Listing, registered.AuctionItem);
         _automaticRegistrations = await _store.LoadAutomaticRegistrationsAsync();
     }
 

@@ -125,11 +125,11 @@ public class AuctionPostgreSqlTests
             payments = await db.AuctionKeepings.Where(k => k.OwnerId == 1).ToListAsync();
             payments.Select(k => k.Gold).Should().BeEquivalentTo(new long[] { 1_940, 30 });
         }
-        (await Store().TakeAsync(new GoldWrite("AuctionP3", 3, 100_000), refund)).Result.Should().Be(ResultCode.AccessDenied);
+        (await Store().TakeAsync(new GoldWrite("AuctionP3", 3, 100_000), refund)).Should().Be(new TakeOutcome(new AuctionFailed(ResultCode.AccessDenied)));
         await service.TakeAsync(bidder, (int)refund.Id);
         await service.TakeAsync(buyer, (int)won.Id);
         foreach (var payment in payments) await service.TakeAsync(seller, (int)payment.Id);
-        (await Store().TakeAsync(new GoldWrite("AuctionP2", 2, 100_000), refund)).Result.Should().Be(ResultCode.NotExist);
+        (await Store().TakeAsync(new GoldWrite("AuctionP2", 2, 100_000), refund)).Should().Be(new TakeOutcome(new AuctionFailed(ResultCode.NotExist)));
         await using (var db = Db())
         {
             (await db.Characters.SingleAsync(c => c.Id == 1)).Gold.Should().Be(101_940);
@@ -196,7 +196,8 @@ public class AuctionPostgreSqlTests
 
         var outcomes = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Store().RegisterAutomaticAsync(99, null, _now,
             new AuctionListingEntity { AutoAuctionResourceId = 99, SellerName = "Auctioneer", EndTime = _now.AddHours(6) }, Item())));
-        outcomes.Select(o => o.Result).Should().BeEquivalentTo(new[] { ResultCode.Success, ResultCode.AlreadyExist });
+        outcomes.Select(o => o switch { RegisteredAuction => ResultCode.Success, AuctionFailed f => f.Result })
+            .Should().BeEquivalentTo(new[] { ResultCode.Success, ResultCode.AlreadyExist });
         var invalid = new AuctionListingEntity { AutoAuctionResourceId = 90, EndTime = DateTime.SpecifyKind(_now, DateTimeKind.Unspecified) };
         Func<Task> register = () => Store().RegisterAutomaticAsync(90, null, _now, invalid, Item());
         await register.Should().ThrowAsync<DbUpdateException>();

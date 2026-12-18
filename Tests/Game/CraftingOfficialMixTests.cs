@@ -359,19 +359,19 @@ public class CraftingOfficialMixTests
 
         var commit = await service.ApplyMixAsync("Crafter", plan);
 
-        commit.Outcome.Should().Be(CraftCommitOutcome.Success);
+        var applied = commit.Value.Should().BeOfType<CraftCommitted>().Subject;
         target.AppearanceCode.Should().Be(42);
-        commit.Mutated.Should().ContainSingle().Which.Should().BeSameAs(target);
-        commit.Created.Should().HaveCount(2);
-        commit.Created.Should().Contain(item => item.ItemResourceId == 1 && item.Enhance == 4 && item.Amount == 1);
-        commit.Created.Should().Contain(item => item.ItemResourceId == 9 && item.Amount == 5 && item.Level == 2);
-        commit.EtherealStone.Should().Be(1500);
+        applied.Mutated.Should().ContainSingle().Which.Should().BeSameAs(target);
+        applied.Created.Should().HaveCount(2);
+        applied.Created.Should().Contain(item => item.ItemResourceId == 1 && item.Enhance == 4 && item.Amount == 1);
+        applied.Created.Should().Contain(item => item.ItemResourceId == 9 && item.Amount == 5 && item.Level == 2);
+        applied.EtherealStone.Should().Be(1500);
         character.EtherealStoneDurability.Should().Be(1500);
         cube.Amount.Should().Be(2);
         A.CallTo(() => repository.SaveChangesAsync()).MustHaveHappenedOnceExactly();
 
         target.Enhance = 8;
-        (await service.ApplyMixAsync("Crafter", plan)).Outcome.Should().Be(CraftCommitOutcome.TargetChanged,
+        (await service.ApplyMixAsync("Crafter", plan)).Value.Should().Be(new CraftCommitFailure(CraftCommitOutcome.TargetChanged),
             "the item changed since the plan saw it");
     }
 }

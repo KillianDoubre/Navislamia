@@ -219,8 +219,9 @@ public class ItemPileTests
 
         var commit = await _service.ApplyMixAsync("Ana", plan);
 
-        commit.Created.Should().HaveCount(3, "one entry per item made, so each keeps its place in the plan");
-        commit.Created.Take(2).Should().OnlyContain(i => i.Id == 10);
+        var applied = commit.Value.Should().BeOfType<CraftCommitted>().Subject;
+        applied.Created.Should().HaveCount(3, "one entry per item made, so each keeps its place in the plan");
+        applied.Created.Take(2).Should().OnlyContain(i => i.Id == 10);
         (await Bag()).Select(i => (i.ItemResourceId, i.Amount)).Should().Equal((Potion, 8), (Sword, 1));
     }
 
@@ -284,8 +285,8 @@ public class ItemPileTests
         var outcome = await new AuctionStore(_options, new CharacterGate(), itemUse: Joinable(Potion))
             .TakeAsync(new GoldWrite("Ana", 1, 0), keeping);
 
-        outcome.Result.Should().Be(ResultCode.Success);
-        outcome.Item.Id.Should().Be(10);
+        var taken = outcome.Value.Should().BeOfType<TakenKeeping>().Subject;
+        taken.Item.Id.Should().Be(10);
         (await Bag()).Should().ContainSingle().Which.Amount.Should().Be(14);
     }
 

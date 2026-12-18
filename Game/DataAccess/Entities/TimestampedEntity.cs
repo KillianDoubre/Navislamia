@@ -2,7 +2,7 @@
 
 namespace Navislamia.Game.DataAccess.Entities;
 
-public abstract class TimestampedEntity
+public closed class TimestampedEntity
 {
     public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
 

@@ -247,7 +247,7 @@ public class CraftingSocleService : ICraftingSocleService
             return;
         }
 
-        if (commit.Outcome != CraftCommitOutcome.Success)
+        if (commit is not CraftCommitted applied)
         {
             // A stack went away or the target changed between the frame and the save (the client resends,
             // another craft ran): nothing was applied.
@@ -255,7 +255,7 @@ public class CraftingSocleService : ICraftingSocleService
             return;
         }
 
-        foreach (var (handle, remaining) in commit.Consumed)
+        foreach (var (handle, remaining) in applied.Consumed)
         {
             client.Connection.Send(remaining == 0
                 ? GameCharacterPackets.BuildDestroyItem(handle)
@@ -264,13 +264,13 @@ public class CraftingSocleService : ICraftingSocleService
 
         if (plan.Change is { } change)
         {
-            if (commit.Target is null && !change.SplitOne)
+            if (applied.Target is null && !change.SplitOne)
             {
                 client.Connection.Send(GameCharacterPackets.BuildDestroyItem(change.Handle));
             }
-            else if (commit.Target is not null)
+            else if (applied.Target is not null)
             {
-                foreach (var frame in GameCharacterPackets.BuildInventory(new[] { commit.Target }))
+                foreach (var frame in GameCharacterPackets.BuildInventory(new[] { applied.Target }))
                 {
                     client.Connection.Send(frame);
                 }
@@ -278,7 +278,7 @@ public class CraftingSocleService : ICraftingSocleService
         }
 
         // The items that changed and the items made: their records again (SendItemMessage).
-        var changed = commit.Mutated.Concat(commit.Created).Distinct().ToArray();
+        var changed = applied.Mutated.Concat(applied.Created).Distinct().ToArray();
         if (changed.Length > 0)
         {
             foreach (var frame in GameCharacterPackets.BuildInventory(changed))
@@ -289,8 +289,8 @@ public class CraftingSocleService : ICraftingSocleService
 
         // A worn item repaired, worn down or changed by the mix changes what the character or its summon wears
         // (MixManager ends with CalculateStat): an exhausted item gets its stats back, the wear its target.
-        var worn = commit.Mutated.Where(item => item.WearInfo != DataAccess.Entities.Enums.ItemWearType.None).ToArray();
-        if (commit.Target is { WearInfo: not DataAccess.Entities.Enums.ItemWearType.None } wornTarget) worn = worn.Append(wornTarget).ToArray();
+        var worn = applied.Mutated.Where(item => item.WearInfo != DataAccess.Entities.Enums.ItemWearType.None).ToArray();
+        if (applied.Target is { WearInfo: not DataAccess.Entities.Enums.ItemWearType.None } wornTarget) worn = worn.Append(wornTarget).ToArray();
         if (worn.Length > 0)
         {
             _creatureEvents?.EquipmentDurabilityChanged(client, worn);
@@ -304,7 +304,7 @@ public class CraftingSocleService : ICraftingSocleService
             }
         }
 
-        if (commit.EtherealStone is { } stone)
+        if (applied.EtherealStone is { } stone)
         {
             info.EtherealStone = stone;
             client.Connection.Send(GameStatPackets.BuildProperty(info.CharacterHandle, "ethereal_stone", (int)stone));
@@ -314,7 +314,7 @@ public class CraftingSocleService : ICraftingSocleService
         // (procEnhanceFail, EnhanceSkillCard). They come first in Created, in the plan's order.
         var copies = plan.Created.Count(creation => creation.CopyOf != 0);
         // Created holds the row an item went to, a pile it joined included: the count made is the plan's.
-        var made = commit.Created.Skip(copies).Zip(plan.Created.Where(creation => creation.CopyOf == 0),
+        var made = applied.Created.Skip(copies).Zip(plan.Created.Where(creation => creation.CopyOf == 0),
             (item, creation) => (Item: item, creation.Count)).ToArray();
         foreach (var (item, count) in made)
         {
@@ -343,9 +343,9 @@ public class CraftingSocleService : ICraftingSocleService
 
         // CreateItem and the recycling report the last item made; the skill card its new unit; the others their plan.
         uint[] resultHandles = plan.ReportCreated || resolution.Rule.MixType == CraftingEngine.MixCreateItem
-            ? commit.Created.Count > 0 ? new[] { (uint)commit.Created[^1].Id } : Array.Empty<uint>()
+            ? applied.Created.Count > 0 ? new[] { (uint)applied.Created[^1].Id } : Array.Empty<uint>()
             : plan.Change is { SplitOne: true } && plan.ResultHandles.Count > 0
-                ? new[] { (uint)commit.Target.Id } : plan.ResultHandles.ToArray();
+                ? new[] { (uint)applied.Target.Id } : plan.ResultHandles.ToArray();
         if (!plan.NoResult)
         {
             client.Connection.Send(GameCraftingPackets.BuildMixResult(resultHandles));
@@ -355,7 +355,7 @@ public class CraftingSocleService : ICraftingSocleService
             resolution.Rule.MixType, client.ClientTag, resultHandles.Length > 0 || plan.NoResult ? "success" : "failure");
 
         // UpdateTitleConditionByItemCreateByMixing: only MIX_CREATE_ITEM fills vCreatedItem (onMix).
-        if (resolution.Rule.MixType == CraftingEngine.MixCreateItem && commit.Created.Count > 0 && _titles is not null)
+        if (resolution.Rule.MixType == CraftingEngine.MixCreateItem && applied.Created.Count > 0 && _titles is not null)
         {
             _ = _titles.RecordAsync(client, Progression.TitleEvents.ItemsMixed(
                 made.Select(entry => ((int)entry.Item.ItemResourceId, entry.Count)).ToArray()));

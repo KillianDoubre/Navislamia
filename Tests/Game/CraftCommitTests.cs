@@ -48,9 +48,9 @@ public class CraftCommitTests
     {
         var result = await _service.ApplyCraftAsync("Crafter", new[] { new CraftConsumption(200, 1) }, Change(6));
 
-        result.Outcome.Should().Be(CraftCommitOutcome.Success);
-        result.Consumed.Should().Equal((200u, 2L));
-        result.Target.Should().BeSameAs(_sword);
+        var committed = result.Value.Should().BeOfType<CraftCommitted>().Subject;
+        committed.Consumed.Should().Equal((200u, 2L));
+        committed.Target.Should().BeSameAs(_sword);
         _sword.Enhance.Should().Be(6);
         _cubes.Amount.Should().Be(2);
         A.CallTo(() => _repository.SaveChangesAsync()).MustHaveHappenedOnceExactly();
@@ -64,9 +64,9 @@ public class CraftCommitTests
         var result = await _service.ApplyCraftAsync("Crafter", new[] { new CraftConsumption(200, 1) },
             Change(4, destroy: true));
 
-        result.Outcome.Should().Be(CraftCommitOutcome.Success);
-        result.Target.Should().BeNull();
-        result.Consumed.Should().Equal((200u, 0L));
+        var committed = result.Value.Should().BeOfType<CraftCommitted>().Subject;
+        committed.Target.Should().BeNull();
+        committed.Consumed.Should().Equal((200u, 0L));
         _character.Items.Should().BeEmpty();
         A.CallTo(() => _repository.DeleteItem(_sword)).MustHaveHappenedOnceExactly();
         A.CallTo(() => _repository.DeleteItem(_cubes)).MustHaveHappenedOnceExactly();
@@ -79,7 +79,7 @@ public class CraftCommitTests
 
         var result = await _service.ApplyCraftAsync("Crafter", new[] { new CraftConsumption(200, 1) }, Change(6));
 
-        result.Outcome.Should().Be(CraftCommitOutcome.TargetChanged);
+        result.Value.Should().Be(new CraftCommitFailure(CraftCommitOutcome.TargetChanged));
         _cubes.Amount.Should().Be(3);
         A.CallTo(() => _repository.SaveChangesAsync()).MustNotHaveHappened();
     }
@@ -88,9 +88,9 @@ public class CraftCommitTests
     public async Task AMissingOrShortStack_AppliesNothing()
     {
         (await _service.ApplyCraftAsync("Crafter", new[] { new CraftConsumption(200, 4) }, Change(6)))
-            .Outcome.Should().Be(CraftCommitOutcome.ItemMissing);
+            .Value.Should().Be(new CraftCommitFailure(CraftCommitOutcome.ItemMissing));
         (await _service.ApplyCraftAsync("Crafter", new[] { new CraftConsumption(999, 1) }, Change(6)))
-            .Outcome.Should().Be(CraftCommitOutcome.ItemMissing);
+            .Value.Should().Be(new CraftCommitFailure(CraftCommitOutcome.ItemMissing));
 
         _sword.Enhance.Should().Be(4);
         _cubes.Amount.Should().Be(3);
@@ -103,7 +103,7 @@ public class CraftCommitTests
         var result = await _service.ApplyCraftAsync("Crafter", new[] { new CraftConsumption(200, 1) },
             Change(4, newFlag: 1));
 
-        result.Outcome.Should().Be(CraftCommitOutcome.Success);
+        result.Value.Should().BeOfType<CraftCommitted>();
         ((int)_sword.Flag).Should().Be(1);
     }
 }

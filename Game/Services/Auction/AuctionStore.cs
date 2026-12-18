@@ -28,10 +28,16 @@ public sealed class AuctionChange
     public List<long> DeletedItems { get; } = new();
 }
 
-public sealed record RegisterOutcome(ResultCode Result, AuctionListingEntity Listing = null, ItemEntity AuctionItem = null,
+public sealed record RegisteredAuction(AuctionListingEntity Listing, ItemEntity AuctionItem,
     ItemEntity RemainingBagItem = null, bool BagItemRemoved = false);
 
-public sealed record TakeOutcome(ResultCode Result, ItemEntity Item = null);
+public sealed record AuctionFailed(ResultCode Result);
+
+public union RegisterOutcome(RegisteredAuction, AuctionFailed);
+
+public sealed record TakenKeeping(ItemEntity Item = null);
+
+public union TakeOutcome(TakenKeeping, AuctionFailed);
 
 /// <summary>The auction tables (<c>AuctionListings</c>, <c>AuctionKeepings</c>) and the item rows they hold.</summary>
 public interface IAuctionStore
@@ -86,10 +92,10 @@ public sealed class AuctionStore : IAuctionStore
         await using var db = new TelecasterContext(_options);
         await using var transaction = await db.Database.BeginTransactionAsync();
         // Serialize the first insert too: a row lock cannot protect a resource that has no history yet.
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({0x4155544F00000000L + resourceId})");
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({0x4155544F00000000L + resourceId})");
         var registration = await db.AutoAuctionRegistrations.SingleOrDefaultAsync(r => r.ResourceId == resourceId);
         if (registration?.LastRegisteredTime != previousRegistration)
-            return new RegisterOutcome(ResultCode.AlreadyExist);
+            return new AuctionFailed(ResultCode.AlreadyExist);
         if (registration is null)
         {
             registration = new AutoAuctionRegistrationEntity { ResourceId = resourceId };
@@ -102,7 +108,7 @@ public sealed class AuctionStore : IAuctionStore
         db.AuctionListings.Add(listing);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
-        return new RegisterOutcome(ResultCode.Success, listing, item);
+        return new RegisteredAuction(listing, item);
     }
 
     public async Task<IReadOnlyList<(AuctionListingEntity Listing, ItemEntity Item)>> LoadListingsAsync()
@@ -134,13 +140,13 @@ public sealed class AuctionStore : IAuctionStore
             var item = await context.Items.FirstOrDefaultAsync(i => i.CharacterId == gold.CharacterId && i.Id == itemHandle);
             if (item is null || item.Amount < count)
             {
-                return new RegisterOutcome(ResultCode.NotExist);
+                return new RegisterOutcome(new AuctionFailed(ResultCode.NotExist));
             }
 
             var verdict = check(item);
             if (verdict != ResultCode.Success)
             {
-                return new RegisterOutcome(verdict);
+                return new RegisterOutcome(new AuctionFailed(verdict));
             }
 
             ItemEntity auctioned;
@@ -168,9 +174,9 @@ public sealed class AuctionStore : IAuctionStore
             context.AuctionListings.Add(listing);
             await context.SaveChangesAsync();
             await transaction.CommitAsync();
-            return new RegisterOutcome(ResultCode.Success, listing, auctioned, removed ? null : item, removed);
+            return new RegisterOutcome(new RegisteredAuction(listing, auctioned, removed ? null : item, removed));
         });
-        if (outcome.Result == ResultCode.Success) _feed?.Publish(gold.CharacterName);
+        if (outcome is RegisteredAuction) _feed?.Publish(gold.CharacterName);
         return outcome;
     }
 
@@ -217,10 +223,10 @@ public sealed class AuctionStore : IAuctionStore
             var row = await context.AuctionKeepings.FirstOrDefaultAsync(k => k.Id == keeping.Id);
             if (row is null)
             {
-                return new TakeOutcome(ResultCode.NotExist);
+                return new TakeOutcome(new AuctionFailed(ResultCode.NotExist));
             }
 
-            if (row.OwnerId != gold.CharacterId) return new TakeOutcome(ResultCode.AccessDenied);
+            if (row.OwnerId != gold.CharacterId) return new TakeOutcome(new AuctionFailed(ResultCode.AccessDenied));
 
             var character = await context.Characters.FirstAsync(c => c.Id == gold.CharacterId);
             character.Gold = gold.Gold;
@@ -230,7 +236,7 @@ public sealed class AuctionStore : IAuctionStore
                 item = await context.Items.FirstOrDefaultAsync(i => i.Id == itemId);
                 if (item is null)
                 {
-                    return new TakeOutcome(ResultCode.NotExist);
+                    return new TakeOutcome(new AuctionFailed(ResultCode.NotExist));
                 }
 
                 var code = item.ItemResourceId;
@@ -261,9 +267,9 @@ public sealed class AuctionStore : IAuctionStore
             context.AuctionKeepings.Remove(row);
             await context.SaveChangesAsync();
             await transaction.CommitAsync();
-            return new TakeOutcome(ResultCode.Success, item);
+            return new TakeOutcome(new TakenKeeping(item));
         });
-        if (outcome.Item is not null) _feed?.Publish(gold.CharacterName);
+        if (outcome is TakenKeeping { Item: not null }) _feed?.Publish(gold.CharacterName);
         return outcome;
     }
 

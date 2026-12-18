@@ -228,9 +228,9 @@ public class SubTitleAndCraftEventTests
         var commit = await service.ApplyCraftWithCreationAsync("Crafter", new[] { new CraftConsumption(5, 3) },
             new[] { new CraftCreation(1100102, 2, 1) });
 
-        commit.Outcome.Should().Be(CraftCommitOutcome.Success);
-        commit.Consumed.Should().Equal((5u, 0L));
-        commit.Created.Should().ContainSingle(item => item.ItemResourceId == 1100102 && item.Amount == 2
+        var applied = commit.Value.Should().BeOfType<CraftCommitted>().Subject;
+        applied.Consumed.Should().Equal((5u, 0L));
+        applied.Created.Should().ContainSingle(item => item.ItemResourceId == 1100102 && item.Amount == 2
             && item.GenerateBySource == ItemGenerateSource.Mix);
         A.CallTo(() => repository.SaveChangesAsync()).MustHaveHappenedOnceExactly();
     }

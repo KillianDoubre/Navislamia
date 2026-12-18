@@ -48,14 +48,14 @@ public class AuctionHouseTests
         {
             if (FailingAutomatic.Contains(resourceId)) throw new InvalidOperationException("database unavailable");
             DateTime? last = Registrations.TryGetValue(resourceId, out var value) ? value : null;
-            if (last != previousRegistration) return Task.FromResult(new RegisterOutcome(ResultCode.AlreadyExist));
+            if (last != previousRegistration) return Task.FromResult<RegisterOutcome>(new AuctionFailed(ResultCode.AlreadyExist));
             item.Id = _nextId++;
             Items[item.Id] = item;
             listing.Id = _nextId++;
             listing.ItemId = item.Id;
             Listings[listing.Id] = listing;
             Registrations[resourceId] = registeredAt;
-            return Task.FromResult(new RegisterOutcome(ResultCode.Success, listing, item));
+            return Task.FromResult<RegisterOutcome>(new RegisteredAuction(listing, item));
         }
 
         public ItemEntity Give(long owner, int code, long count)
@@ -78,9 +78,9 @@ public class AuctionHouseTests
         {
             var bag = Bags.GetValueOrDefault(gold.CharacterId) ?? new List<ItemEntity>();
             var item = bag.FirstOrDefault(i => i.Id == itemHandle);
-            if (item is null || item.Amount < count) return Task.FromResult(new RegisterOutcome(ResultCode.NotExist));
+            if (item is null || item.Amount < count) return Task.FromResult<RegisterOutcome>(new AuctionFailed(ResultCode.NotExist));
             var verdict = check(item);
-            if (verdict != ResultCode.Success) return Task.FromResult(new RegisterOutcome(verdict));
+            if (verdict != ResultCode.Success) return Task.FromResult<RegisterOutcome>(new AuctionFailed(verdict));
             ItemEntity auctioned;
             var removed = item.Amount == count;
             if (removed)
@@ -100,7 +100,7 @@ public class AuctionHouseTests
             listing.Id = _nextId++;
             listing.ItemId = auctioned.Id;
             Listings[listing.Id] = listing;
-            return Task.FromResult(new RegisterOutcome(ResultCode.Success, listing, auctioned, removed ? null : item, removed));
+            return Task.FromResult<RegisterOutcome>(new RegisteredAuction(listing, auctioned, removed ? null : item, removed));
         }
 
         public Task CommitAsync(AuctionChange change)
@@ -121,7 +121,7 @@ public class AuctionHouseTests
 
         public Task<TakeOutcome> TakeAsync(GoldWrite gold, AuctionKeepingEntity keeping)
         {
-            if (!Keepings.Remove(keeping.Id)) return Task.FromResult(new TakeOutcome(ResultCode.NotExist));
+            if (!Keepings.Remove(keeping.Id)) return Task.FromResult<TakeOutcome>(new AuctionFailed(ResultCode.NotExist));
             Gold[gold.CharacterId] = gold.Gold;
             ItemEntity item = null;
             if (keeping.ItemId is { } id)
@@ -132,7 +132,7 @@ public class AuctionHouseTests
                 bag.Add(item);
             }
 
-            return Task.FromResult(new TakeOutcome(ResultCode.Success, item));
+            return Task.FromResult<TakeOutcome>(new TakenKeeping(item));
         }
     }
 

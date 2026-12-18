@@ -22,8 +22,7 @@ public enum CraftCommitOutcome
 /// What a committed craft did: what is left of each consumed stack (0 when it left the bag) and the target
 /// as it now stands, null when it was destroyed.
 /// </summary>
-public sealed record CraftCommitResult(
-    CraftCommitOutcome Outcome,
+public sealed record CraftCommitted(
     IReadOnlyList<(uint Handle, long Remaining)> Consumed,
     ItemEntity Target)
 {
@@ -38,7 +37,9 @@ public sealed record CraftCommitResult(
 
     /// <summary>The crafter's ethereal stone after the craft, when it moved.</summary>
     public long? EtherealStone { get; init; }
-
-    public static CraftCommitResult Failed(CraftCommitOutcome outcome) =>
-        new(outcome, Array.Empty<(uint, long)>(), null);
 }
+
+/// <summary>A craft that could not be committed because the persisted state diverged.</summary>
+public sealed record CraftCommitFailure(CraftCommitOutcome Outcome);
+
+public union CraftCommitResult(CraftCommitted, CraftCommitFailure);

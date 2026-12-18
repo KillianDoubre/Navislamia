@@ -153,7 +153,7 @@ public partial class DungeonTests
             new ItemEntity { Id = 20, ItemResourceId = 1000401, Amount = 20, WearInfo = ItemWearType.None }
         });
         A.CallTo(() => _characters.ApplyCraftAsync(A<string>._, A<IReadOnlyList<CraftConsumption>>._, null))
-            .Returns(new CraftCommitResult(CraftCommitOutcome.Success, new[] { (20u, 0L) }, null));
+            .Returns(new CraftCommitted(new[] { (20u, 0L) }, null));
         (await _service.ExecuteAsync(player, PropScript.Parse($"warp_to_instance_dungeon(20000,{type})"))).Should().Be(expected);
     }
 
@@ -349,7 +349,7 @@ public partial class DungeonTests
             new ItemEntity { Id = 21, ItemResourceId = 1000401, Amount = 10, WearInfo = ItemWearType.None }
         });
         A.CallTo(() => _characters.ApplyCraftAsync(A<string>._, A<IReadOnlyList<CraftConsumption>>._, null))
-            .Returns(new CraftCommitResult(CraftCommitOutcome.Success, new[] { (20u, 0L), (21u, 2L) }, null));
+            .Returns(new CraftCommitted(new[] { (20u, 0L), (21u, 2L) }, null));
         (await _service.ExecuteAsync(player, PropScript.Parse("enter_vulcanus()"))).Should().Be(ResultCode.Success);
         A.CallTo(() => _characters.ApplyCraftAsync(StorageTestHarness.Session(player).CharacterName,
             A<IReadOnlyList<CraftConsumption>>.That.Matches(c => c.Sum(i => i.Count) == 20 && c.Count == 2), null)).MustHaveHappenedOnceExactly();
@@ -410,7 +410,7 @@ public partial class DungeonTests
         A.CallTo(() => _characters.ApplyCraftAsync(name, A<IReadOnlyList<CraftConsumption>>._, null)).Returns(pending.Task);
         var enter = _service.ExecuteAsync(player, PropScript.Parse("enter_vulcanus()"));
         info.ClearNpcDialog();
-        pending.SetResult(new CraftCommitResult(CraftCommitOutcome.Success, new[] { (20u, 0L) }, null));
+        pending.SetResult(new CraftCommitted(new[] { (20u, 0L) }, null));
         (await enter).Should().Be(ResultCode.NotActable);
         A.CallTo(() => _characters.AddItemAsync(name, 1000401, 20)).MustHaveHappenedOnceExactly();
         _rooms.Find(new DungeonRoomKey(DungeonRoomKind.Instance, 20000, -1)).Should().BeNull();

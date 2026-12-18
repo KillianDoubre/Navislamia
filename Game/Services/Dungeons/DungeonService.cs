@@ -314,14 +314,14 @@ public sealed class DungeonService : IDungeonService
                     }
                     if (needed > 0) return ResultCode.AccessDenied;
                     var commit = await _characters.ApplyCraftAsync(info.CharacterName, consumed, null);
-                    if (commit.Outcome != CraftCommitOutcome.Success) return ResultCode.AccessDenied;
+                    if (commit is not CraftCommitted applied) return ResultCode.AccessDenied;
                     paid = true;
                     if (!current() || Check(client, action) != ResultCode.Success
                         || (_parties.DungeonParty(client)?.Id ?? -(long)info.CharacterHandle) != owner)
                     {
                         return ResultCode.NotActable;
                     }
-                    foreach (var item in commit.Consumed)
+                    foreach (var item in applied.Consumed)
                         client.Connection.Send(item.Remaining == 0 ? GameCharacterPackets.BuildDestroyItem(item.Handle)
                             : GameCharacterPackets.BuildUpdateItemCount(item.Handle, item.Remaining));
                 }
@@ -368,8 +368,8 @@ public sealed class DungeonService : IDungeonService
 
         if (needed > 0) return false;
         var commit = await _characters.ApplyCraftAsync(info.CharacterName, consumed, null);
-        if (commit.Outcome != CraftCommitOutcome.Success) return false;
-        foreach (var item in commit.Consumed)
+        if (commit is not CraftCommitted applied) return false;
+        foreach (var item in applied.Consumed)
             client.Connection.Send(item.Remaining == 0 ? GameCharacterPackets.BuildDestroyItem(item.Handle)
                 : GameCharacterPackets.BuildUpdateItemCount(item.Handle, item.Remaining));
         return true;

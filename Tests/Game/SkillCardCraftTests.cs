@@ -301,8 +301,8 @@ public class SkillCardCraftTests
             case "flag": h.Second.Flag = (ItemFlag)1; break;
             case "wear": h.Second.WearInfo = ItemWearType.Weapon; break;
         }
-        (await h.Characters.ApplyCraftAsync(Crafter, plan.Consumed, plan.Change)).Outcome
-            .Should().Be(CraftCommitOutcome.TargetChanged);
+        (await h.Characters.ApplyCraftAsync(Crafter, plan.Consumed, plan.Change)).Value
+            .Should().Be(new CraftCommitFailure(CraftCommitOutcome.TargetChanged));
         h.Main.Amount.Should().Be(4);
         h.Cube.Amount.Should().Be(4);
         A.CallTo(() => h.Repository.SaveChangesAsync()).MustNotHaveHappened();
@@ -336,7 +336,7 @@ public class SkillCardCraftTests
             Percentage = Enumerable.Repeat(0.5m, 25).ToArray()
         }, (_, _) => roll);
         var committed = await service.ApplyCraftAsync(Crafter, plan.Consumed, plan.Change);
-        committed.Outcome.Should().Be(CraftCommitOutcome.Success);
+        var applied = committed.Value.Should().BeOfType<CraftCommitted>().Subject;
         using var read = new TelecasterContext(options);
         var saved = await read.Items.ToListAsync();
         saved.Should().NotContain(item => item.Id == 100);
@@ -345,7 +345,7 @@ public class SkillCardCraftTests
         {
             var added = saved.Single(item => item.Id != 200);
             added.Id.Should().BePositive().And.NotBe(100);
-            committed.Target.Id.Should().Be(added.Id);
+            applied.Target.Id.Should().Be(added.Id);
             added.CharacterId.Should().Be(42);
             added.Amount.Should().Be(1);
             added.Enhance.Should().Be(roll == 0 ? enhance + 1 : enhance - 3);
@@ -353,7 +353,7 @@ public class SkillCardCraftTests
         }
         else
         {
-            committed.Target.Should().BeNull();
+            applied.Target.Should().BeNull();
             saved.Select(item => item.Id).Should().Equal(sameStack ? new long[] { 200 } : Array.Empty<long>());
         }
     }

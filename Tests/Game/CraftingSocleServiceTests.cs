@@ -282,7 +282,7 @@ public class CraftingSocleServiceTests
             .ReturnsLazily((string _, CraftPlan plan) =>
             {
                 applied = plan;
-                return Task.FromResult(new CraftCommitResult(CraftCommitOutcome.Success, new[] { (MaterialHandle, 1L) }, null)
+                return Task.FromResult<CraftCommitResult>(new CraftCommitted(new[] { (MaterialHandle, 1L) }, null)
                     { Mutated = new[] { raised } });
             });
 
@@ -325,7 +325,7 @@ public class CraftingSocleServiceTests
             .ReturnsLazily((string _, CraftPlan plan) =>
             {
                 applied = plan;
-                return Task.FromResult(new CraftCommitResult(CraftCommitOutcome.Success, new[] { (MaterialHandle, 0L) }, null)
+                return Task.FromResult<CraftCommitResult>(new CraftCommitted(new[] { (MaterialHandle, 0L) }, null)
                     { EtherealStone = 30_000 });
             });
 

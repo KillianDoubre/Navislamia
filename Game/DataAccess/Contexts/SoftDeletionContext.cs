@@ -10,7 +10,7 @@ using Navislamia.Game.DataAccess.Extensions;
 
 namespace Navislamia.Game.DataAccess.Contexts;
 
-public abstract class SoftDeletionContext : DbContext
+public closed class SoftDeletionContext : DbContext
 {
     /// <summary>The named query filter hiding the rows marked deleted: <c>IgnoreQueryFilters(new[] { SoftDeleteFilter })</c>.</summary>
     public const string SoftDeleteFilter = "SoftDelete";
