@@ -3,6 +3,7 @@ using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
 using Navislamia.Game.DataAccess.Entities.Enums;
+using Navislamia.Game.DataAccess.Entities.Telecaster;
 using Navislamia.Game.DataAccess.Repositories.Interfaces;
 using Serilog;
 
@@ -20,6 +21,7 @@ public class ItemStatCatalog : IItemStatCatalog
     private readonly FrozenDictionary<int, IReadOnlyList<StatEffect>> _effects;
     private readonly FrozenDictionary<int, ItemType> _weaponTypes;
     private readonly FrozenSet<int> _shields;
+    private readonly FrozenDictionary<int, (int Flat, int PerLevel)> _chaos;
     private readonly FrozenDictionary<int, float> _attackRanges = FrozenDictionary<int, float>.Empty;
 
     public ItemStatCatalog(IItemResourceRepository repository)
@@ -28,12 +30,19 @@ public class ItemStatCatalog : IItemStatCatalog
         var effects = new Dictionary<int, IReadOnlyList<StatEffect>>(resources.Count);
         var weaponTypes = new Dictionary<int, ItemType>();
         var shields = new HashSet<int>();
+        var chaos = new Dictionary<int, (int, int)>();
         foreach (var resource in resources)
         {
             var resolved = BuildEffects(resource);
             if (resolved.Count > 0)
             {
                 effects[resource.Id] = resolved;
+            }
+
+            var (flat, perLevel) = ChaosOf(resource);
+            if (flat != 0 || perLevel != 0)
+            {
+                chaos[resource.Id] = (flat, perLevel);
             }
 
             if (SkillWeaponGate.IsWeapon(resource.ItemType))
@@ -50,6 +59,7 @@ public class ItemStatCatalog : IItemStatCatalog
         _effects = effects.ToFrozenDictionary();
         _weaponTypes = weaponTypes.ToFrozenDictionary();
         _shields = shields.ToFrozenSet();
+        _chaos = chaos.ToFrozenDictionary();
         var ranges = new Dictionary<int, float>();
         foreach (var (id, range) in repository.GetWeaponRanges() ?? new Dictionary<int, decimal>())
         {
@@ -73,6 +83,44 @@ public class ItemStatCatalog : IItemStatCatalog
         _attackRanges.TryGetValue(itemResourceId, out var range) ? range : 0f;
 
     public bool IsShield(int itemResourceId) => _shields.Contains(itemResourceId);
+
+    /// <summary>
+    /// <c>StructPlayer::onItemWearEffect</c> (<c>CalculateStat.cpp:5338</c>): <c>var1 + var2 × (level + 10 × enhance)</c>,
+    /// unless the item has <c>ITEM_FLAG_NON_CHAOS_STONE</c>. The 7.3 client says the same: 5,000 more per enhance, up to
+    /// 50,000 on a level 10 chaos stone (<c>db_string.rdb</c> 23620137).
+    /// </summary>
+    public int GetChaosCapacity(ItemEntity item)
+    {
+        // ItemFlag.None is -1: every bit would read as set.
+        var withoutStone = item.Flag != ItemFlag.None && ((uint)item.Flag & (1u << (int)ItemFlag.NonChaosStone)) != 0;
+        if (withoutStone || !_chaos.TryGetValue((int)item.ItemResourceId, out var chaos))
+        {
+            return 0;
+        }
+
+        // An item is never below level 1; rows older than item levels hold 0.
+        var steps = Math.Max(1L, item.Level) + 10L * item.Enhance;
+        return (int)Math.Clamp(chaos.Flat + chaos.PerLevel * steps, 0L, int.MaxValue);
+    }
+
+    private static (int Flat, int PerLevel) ChaosOf(ItemEffectFields resource)
+    {
+        var flat = 0;
+        var perLevel = 0;
+        Add(resource.BaseTypes, resource.BaseVar1, resource.BaseVar2);
+        Add(resource.OptTypes, resource.OptVar1, resource.OptVar2);
+        return (flat, perLevel);
+
+        void Add(short[] types, decimal[] var1, decimal[] var2)
+        {
+            for (var slot = 0; slot < Math.Min(types?.Length ?? 0, Math.Min(var1?.Length ?? 0, var2?.Length ?? 0)); slot++)
+            {
+                if (types[slot] != (short)ItemEffectPassive.MaxChaos) continue;
+                flat += (int)var1[slot];
+                perLevel += (int)var2[slot];
+            }
+        }
+    }
 
     public ItemType? GetWeaponType(int itemResourceId)
     {
@@ -164,7 +212,6 @@ public class ItemStatCatalog : IItemStatCatalog
         ItemEffectPassive.MagicAccuracy => StatTarget.MagicAccuracy,
         ItemEffectPassive.MagicAvoid => StatTarget.MagicAvoid,
         ItemEffectPassive.CooltimeSpeed => StatTarget.CoolTimeSpeed,
-        ItemEffectPassive.MaxChaos => StatTarget.MaxChaos,
         ItemEffectPassive.MaxHp => StatTarget.MaxHp,
         ItemEffectPassive.MaxMp => StatTarget.MaxMp,
         ItemEffectPassive.MpRegenPoint => StatTarget.MpRegenPoint,

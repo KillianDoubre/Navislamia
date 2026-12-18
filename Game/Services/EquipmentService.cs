@@ -496,6 +496,8 @@ public class EquipmentService : IEquipmentService
         client.Connection.Send(GameStatPackets.BuildStatInfo(handle, result.ByItem, StatInfoType.ByItem));
         client.SendVitalProperty(GameStatPackets.BuildProperty(handle, "max_hp", (int)result.Total.MaxHp));
         client.SendVitalProperty(GameStatPackets.BuildProperty(handle, "max_mp", (int)result.Total.MaxMp));
+        // onModifyStatAndAttribute: a necklace changes the lak the character can carry.
+        client.Connection.Send(GameStatPackets.BuildProperty(handle, "max_chaos", CombatRewards.ChaosCapacity(result.Total.MaxChaos)));
     }
 
     private void PublishWear(GameClient client, CharacterEntity character)

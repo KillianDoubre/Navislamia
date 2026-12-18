@@ -18,7 +18,6 @@ public class StatCalculator
 {
     private const int JobLevelRanges = 3;
     private const float DefaultMaxStamina = 500000f;
-    private const float DefaultMaxChaos = 500f;
 
     private readonly IStatCatalog _catalog;
 
@@ -121,7 +120,8 @@ public class StatCalculator
         block.MaxHp = 20 * level;
         block.MaxMp = 20 * level;
         block.MaxStamina = DefaultMaxStamina;
-        block.MaxChaos = DefaultMaxChaos;
+        // onBeforeCalculateStat: lak is stored by a worn chaos necklace only (IItemStatCatalog.GetChaosCapacity).
+        block.MaxChaos = 0f;
     }
 
     internal static void ApplyEffects(StatBlock block, params IReadOnlyList<StatEffect>[] sources)

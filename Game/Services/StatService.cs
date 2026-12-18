@@ -288,6 +288,13 @@ public class StatService : IStatService
                 continue;
             }
 
+            var chaos = _itemStats.GetChaosCapacity(item);
+            if (chaos > 0)
+            {
+                effects ??= new List<StatEffect>();
+                effects.Add(new StatEffect(StatTarget.MaxChaos, chaos, false));
+            }
+
             var itemEffects = _itemStats.GetEffects((int)item.ItemResourceId).Concat(ItemStatCatalog.RandomEffects(item)).ToArray();
             if (itemEffects.Length == 0)
             {

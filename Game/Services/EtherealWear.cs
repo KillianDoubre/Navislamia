@@ -130,6 +130,7 @@ public static class EquipmentStatRefresh
         client.Connection.Send(GameStatPackets.BuildStatInfo(info.CharacterHandle, result.ByItem, StatInfoType.ByItem));
         client.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "max_hp", (int)result.Total.MaxHp));
         client.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "max_mp", (int)result.Total.MaxMp));
+        client.Connection.Send(GameStatPackets.BuildProperty(info.CharacterHandle, "max_chaos", CombatRewards.ChaosCapacity(result.Total.MaxChaos)));
     }
 }
 

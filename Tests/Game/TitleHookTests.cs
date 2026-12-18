@@ -88,6 +88,38 @@ public class TitleHookTests
         await Eventually(async () => (await StoredOwned(h)).Contains(3));
     }
 
+    [Test]
+    public async Task Lak_trader_then_millionaire_then_billionaire()
+    {
+        // The catalogue rows of titles 68, 69 and 70.
+        var h = await NewHarness(new TitleConditionType[]
+            {
+                new(4002024, 4002, new[] { 1032, 0, 0 }, true, true), new(TitleEvents.LakExchanged, 0, new[] { 6492, 0, 0 }, true),
+                new(8001008, 8001, new[] { 68, 0, 0 }, true, true), new(9001001, 9001, new[] { 10000, 0, 0 }, true),
+                new(8001009, 8001, new[] { 69, 0, 0 }, true, true), new(9001002, 9001, new[] { 1000000, 0, 0 }, true)
+            },
+            new TitleCondition[]
+            {
+                new(68, 1, 4002024, 1, false), new(68, 1, TitleEvents.LakExchanged, 5000, true),
+                new(69, 1, 8001008, 1, false), new(69, 1, 9001001, 1, true),
+                new(70, 1, 8001009, 1, false), new(70, 1, 9001002, 1, true)
+            }, new[] { 68, 69, 70 });
+        await using (var db = new TelecasterContext(h.Options))
+        { db.CharacterQuestCompletions.Add(new CharacterQuestCompletionEntity { CharacterId = 1, Code = 1032 }); await db.SaveChangesAsync(); }
+
+        await h.Service.SetConditionAsync(h.Client, TitleEvents.LakExchanged, 3000);
+        await h.Service.SetConditionAsync(h.Client, TitleEvents.LakExchanged, 4000);
+        (await Owned(h)).Should().BeEmpty("one exchange of 5,000, not a total");
+
+        await h.Service.SetConditionAsync(h.Client, TitleEvents.LakExchanged, 5000);
+        (await Owned(h)).Should().Equal(68);
+
+        h.Info.CharacterGold = 100_000_000;
+        (await Owned(h)).Should().BeEquivalentTo(new[] { 68, 69 });
+        h.Info.CharacterGold = GoldRules.MaxCarried;
+        (await Owned(h)).Should().BeEquivalentTo(new[] { 68, 69, 70 });
+    }
+
     private static readonly TitleConditionType[] HeldTypes =
     {
         new(2001001, 2001, new[] { 910079, 0, 0 }, true, true),

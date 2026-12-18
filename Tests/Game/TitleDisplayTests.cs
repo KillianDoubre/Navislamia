@@ -76,7 +76,7 @@ public class TitleDisplayTests
         Text(TitleEvents.MaxReachedLevel, 40).Should().Be("reach level 40 39/40");
         Text(TitleEvents.VulcanusCleared, 1000).Should().Be("clear Vulcanus 0/1000");
         Text(TitleEvents.VulcanusEntered, 1).Should().Be("enter Vulcanus 0/1");
-        Text(9002003, 5000).Should().Be("exchange chips for lak (not tracked yet) 0/5000");
+        Text(9002003, 5000).Should().Be("exchange 5000 lak at once with a lak trader 0/5000");
         Text(9002004, 1).Should().Be("granted by the staff 0/1");
     }
 

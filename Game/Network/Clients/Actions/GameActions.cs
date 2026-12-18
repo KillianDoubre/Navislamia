@@ -314,7 +314,7 @@ public class GameActions : IActions
         client.Connection.Send(GameCharacterPackets.BuildHideEquipInfo(handle, character.HideEquipFlag));
         client.Connection.Send(GameCharacterPackets.BuildSkinInfo(handle, character.SkinColor));
         client.Connection.Send(GameCharacterPackets.BuildGoldUpdate(character.Gold, character.Chaos));
-        client.Connection.Send(GameStatPackets.BuildProperty(handle, "max_chaos", character.Chaos));
+        client.Connection.Send(GameStatPackets.BuildProperty(handle, "max_chaos", CombatRewards.ChaosCapacity(stats.MaxChaos)));
         client.Connection.Send(GameStatPackets.BuildProperty(handle, "max_stamina", (int)stats.MaxStamina));
         client.Connection.Send(GameStatPackets.BuildProperty(handle, "tp", character.TalentPoint));
         client.Connection.Send(GameStatPackets.BuildProperty(handle, "chaos", character.Chaos));

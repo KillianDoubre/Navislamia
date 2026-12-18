@@ -61,13 +61,14 @@ public sealed class NpcScriptService : INpcScriptService
     private readonly TimeProvider _time;
     private readonly ICreatureService _summonService;
     private readonly Dungeons.IDungeonService _dungeons;
+    private readonly Progression.ITitleService _titles;
 
     public NpcScriptService(NpcScriptCatalog scripts, ICharacterRepositoryFactory repositories, CharacterGate gate,
         IItemMatchCatalog items, IAuctionCatalog names, IQuestService quests = null, IStatService stats = null,
         ICreatureEvents creatures = null, ICastInterrupts states = null, IWarpService warp = null,
         IInventoryChangeFeed feed = null, IOptions<NpcScriptOptions> options = null, ILevelingService leveling = null,
         IEventAreaWorldEffects worldEffects = null, TimeProvider time = null, ICreatureService summonService = null,
-        Dungeons.IDungeonService dungeons = null)
+        Dungeons.IDungeonService dungeons = null, Progression.ITitleService titles = null)
     {
         _scripts = scripts; _repositories = repositories; _gate = gate; _items = items; _names = names;
         _quests = quests; _stats = stats; _creatures = creatures; _states = states; _warp = warp; _feed = feed;
@@ -75,6 +76,7 @@ public sealed class NpcScriptService : INpcScriptService
         _leveling = leveling;
         _worldEffects = worldEffects; _time = time ?? TimeProvider.System; _summonService = summonService;
         _dungeons = dungeons;
+        _titles = titles;
     }
 
     public bool Handles(string function) => _scripts.Handles(function)
@@ -109,6 +111,8 @@ public sealed class NpcScriptService : INpcScriptService
         var characterName = info.CharacterName; var characterHandle = info.CharacterHandle;
         // set_quest_status takes the character gate itself: it runs once the script's own gate is released.
         var questStatuses = new List<(int Code, int Index, int Value)>();
+        // update_title_condition takes it too.
+        var titleConditions = new List<(int Id, long Count)>();
         var committed = false;
         try
         {
@@ -161,6 +165,8 @@ public sealed class NpcScriptService : INpcScriptService
                 (float X, float Y, byte Layer)? destination = null;
                 var goldBefore = info.CharacterGold;
                 var gold = goldBefore;
+                var chaosBefore = info.CharacterChaos;
+                long chaos = chaosBefore;
                 long expBefore, jpBefore;
                 lock (info.ProgressLock) { expBefore = info.CharacterExp; jpBefore = info.CharacterJp; }
                 var exp = expBefore; var jp = jpBefore;
@@ -305,20 +311,29 @@ public sealed class NpcScriptService : INpcScriptService
                     "name" => DynValue.NewString(info.CharacterName), "level" => Numeric(info.CharacterLevel),
                     "job" => Numeric(info.CharacterJob), "job_level" => Numeric(info.CharacterJobLevel),
                     "job_depth" => Numeric(JobDepths.ToIndex((short)character.JobDepth, true)), "race" => Numeric(info.CharacterRace),
-                    "layer" => Numeric(info.Layer), "gold" => Numeric(gold), "exp" => Numeric(exp), "jp" => Numeric(jp),
+                    "layer" => Numeric(info.Layer), "gold" => Numeric(gold), "chaos" => Numeric(chaos), "exp" => Numeric(exp), "jp" => Numeric(jp),
                     "x" => Numeric(info.X), "y" => Numeric(info.Y),
                     "event_code" => Numeric(flags.GetValueOrDefault("event_code") == "1" ? 1 : 0), _ => Numeric(0) };
                 Bind("get_value", Value); Bind("gv", Value);
-                Bind("set_value", a => {
+                DynValue SetValue(CallbackArguments a) {
                     var value = Number(a, 1);
                     if (value < 0) throw new InvalidOperationException("Invalid NPC property value");
                     switch (Text(a, 0)) {
                         case "gold": if (value > GoldRules.MaxCarried) throw new InvalidOperationException("Invalid NPC gold balance"); gold = value; break;
+                        case "chaos": if (value > chaosBefore) throw new InvalidOperationException("An NPC script only takes lak"); chaos = value; break;
                         case "exp": exp = value; break;
                         case "jp": jp = value; break;
                         default: throw new InvalidOperationException("Use the job change service for job changes");
                     }
-                    dirty = true; return Nil(); });
+                    dirty = true; return Nil(); }
+                Bind("set_value", SetValue); Bind("sv", SetValue);
+                Bind("get_main_title", _ => Numeric(info.MainTitleId));
+                Bind("update_title_condition", a => { titleConditions.Add((checked((int)Number(a, 0)), Number(a, 1))); return Nil(); });
+                // NPC_ChipExchange.lua takes an exchange made while quest 1032 waits to be handed in for a bot's: flag,
+                // 24 hours of state 5997, another world. A player whose quest completes with the menu open does the same,
+                // so the exchange is refused as a whole and nobody is punished.
+                foreach (var name in new[] { "set_auto_user", "kick_auto_to_another_world" })
+                    Bind(name, _ => throw new InvalidOperationException("Exchange made outside of the offered menu"));
                 Bind("set_quest_status", a => { questStatuses.Add(((int)Number(a, 0), (int)Number(a, 1), (int)Number(a, 2))); return Nil(); });
                 Bind("get_quest_status", a => Numeric(_quests?.GetQuestStatusAsync(client, (int)Number(a, 0), (int)Number(a, 1)).GetAwaiter().GetResult() ?? 0));
                 Bind("get_quest_progress", a => Numeric(_quests?.GetQuestProgressAsync(client, (int)Number(a, 0)).GetAwaiter().GetResult() ?? -1));
@@ -457,8 +472,25 @@ public sealed class NpcScriptService : INpcScriptService
                 }
                 if (debit > 0 && !info.TryDebitGold(debit)) throw new InvalidOperationException("NPC gold balance changed");
                 if (debit < 0 && !info.TryCreditGold(-debit, GoldRules.MaxCarried)) throw new InvalidOperationException("NPC gold limit exceeded");
-                try { if (dirty) { character.Gold = info.CharacterGold; await repository.SaveChangesAsync(); } }
+                var chaosDebit = chaosBefore - (int)chaos;
+                try
+                {
+                    if (chaosDebit > 0)
+                        lock (info.ProgressLock)
+                        {
+                            if (info.CharacterChaos < chaosDebit) throw new InvalidOperationException("NPC lak balance changed");
+                            info.CharacterChaos -= chaosDebit;
+                            character.Chaos = info.CharacterChaos;
+                        }
+                }
                 catch { info.AddGold(debit); throw; }
+                try { if (dirty) { character.Gold = info.CharacterGold; await repository.SaveChangesAsync(); } }
+                catch
+                {
+                    info.AddGold(debit);
+                    if (chaosDebit > 0) lock (info.ProgressLock) info.CharacterChaos += chaosDebit;
+                    throw;
+                }
                 committed = true;
                 completed?.Invoke();
                 foreach (var quest in stagedQuests.Distinct()) _quests.PublishScriptStatus(client, quest);
@@ -476,7 +508,8 @@ public sealed class NpcScriptService : INpcScriptService
                     if (carried.Length > 0)
                         foreach (var frame in GameCharacterPackets.BuildInventory(carried)) client.Connection.Send(frame);
                 }
-                if (debit != 0) client.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "gold", info.CharacterGold));
+                if (chaosDebit > 0) client.Connection.Send(GameCharacterPackets.BuildGoldUpdate(info.CharacterGold, info.CharacterChaos));
+                else if (debit != 0) client.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "gold", info.CharacterGold));
                 foreach (var message in messages) client.Connection.Send(GameChatPackets.BuildChat("@SCRIPT", TownTeleportRules.ChatNpc, message));
                 foreach (var state in buffs) _states.ApplyState(client, state.Id, state.Level, state.Duration);
                 foreach (var effect in worldEffects) effect();
@@ -494,6 +527,8 @@ public sealed class NpcScriptService : INpcScriptService
             foreach (var (code, index, value) in committed && area is null ? questStatuses : new())
                 if (_quests is null || !await _quests.SetQuestStatusAsync(client, code, index, value))
                     Log.Warning("NPC script quest status {Code}/{Index} = {Value} not applied for {Character}", code, index, value, info.CharacterName);
+            if (committed && _titles is not null)
+                foreach (var (id, count) in titleConditions) await _titles.SetConditionAsync(client, id, count);
             return result;
         }
         catch (Exception exception)

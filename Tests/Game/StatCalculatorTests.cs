@@ -47,7 +47,7 @@ public class StatCalculatorTests
         stats.CoolTimeSpeed.Should().Be(100);
         stats.HpRegenPoint.Should().Be(48 + 2 * 10);
         stats.MaxStamina.Should().Be(500000);
-        stats.MaxChaos.Should().Be(500);
+        stats.MaxChaos.Should().Be(0, "onBeforeCalculateStat starts from 0: only a chaos necklace stores lak");
     }
 
     [Test]

@@ -84,7 +84,7 @@ public static class TitleTexts
             case TitleEvents.MaxReachedLevel: return $"reach level {count}";
             case TitleEvents.VulcanusCleared: return "clear Vulcanus";
             case TitleEvents.VulcanusEntered: return "enter Vulcanus";
-            case ChipExchange: return "exchange chips for lak (not tracked yet)";
+            case TitleEvents.LakExchanged: return $"exchange {count} lak at once with a lak trader";
             case StaffGranted: return "granted by the staff";
         }
 
@@ -119,9 +119,6 @@ public static class TitleTexts
             _ => $"condition {type.Id} (not tracked yet)"
         };
     }
-
-    /// <summary><c>NPC_ChipExchange.lua</c>, an NPC the 7.3 catalogue does not have.</summary>
-    private const int ChipExchange = 9002003;
 
     /// <summary>The GM titles, set by nothing but the staff (<c>/granttitle</c>).</summary>
     private const int StaffGranted = 9002004;

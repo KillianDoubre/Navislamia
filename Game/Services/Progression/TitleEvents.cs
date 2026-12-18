@@ -35,6 +35,12 @@ public static class TitleEvents
     /// </summary>
     public const int VulcanusEntered = 5101001;
 
+    /// <summary>
+    /// The lak of one exchange against rupees (<c>NPC_ChipExchange.lua</c>, <c>ChipExchange_RP_num</c>): a set condition,
+    /// so the last exchange counts, not their total. Lak Trader asks for 5,000.
+    /// </summary>
+    public const int LakExchanged = 9002003;
+
     public const int ItemGetByCode = 2001;
     public const int SummonPutOnBelt = 3801;
 

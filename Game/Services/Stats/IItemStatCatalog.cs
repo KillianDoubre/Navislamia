@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Navislamia.Game.DataAccess.Entities.Enums;
+using Navislamia.Game.DataAccess.Entities.Telecaster;
 
 namespace Navislamia.Game.Services.Stats;
 
@@ -14,4 +15,7 @@ public interface IItemStatCatalog
 
     /// <summary><c>CLASS_SHIELD</c> (210): what <c>IsWearShield</c> asks of the shield slot.</summary>
     bool IsShield(int itemResourceId) => false;
+
+    /// <summary>The lak a worn item stores (<c>MAX_CHAOS</c>, a chaos necklace); 0 for any other item.</summary>
+    int GetChaosCapacity(ItemEntity item) => 0;
 }

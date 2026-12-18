@@ -124,9 +124,41 @@ toujours revient à l'évaluation suivante.
   (`StructPlayer::PutOnBelt`, puis stats et 216), alors que ce serveur lit 214 comme un sertissage de pierre d'âme
   (`214-puton-card.md`, écrite avant que la source officielle soit disponible). Pet Stacker attend donc la ceinture.
 
-Bilan : 171 titres sur 185 ont toutes leurs conditions comptées (170 en jeu tant que la ceinture est figée). Restent au
-staff (`/granttitle`) Lak Trader, Millionaire et Billionaire (9002003, `NPC_ChipExchange.lua`, aucun changeur de jetons
-dans le catalogue de PNJ 7.3 ; Millionaire exige Lak Trader) et les 11 titres de MJ (9002004). Ses options modifient les statistiques totales, sans apparaître
+- **9002003, lak échangés** (`ChipExchange_RP_num`, `NPC_ChipExchange.lua:1260`) : les lak d'**un seul** échange contre
+  des rupees (condition « fixée », pas cumulée). Lak Trader en demande 5 000 d'un coup, après la quête 1032 ; Millionaire
+  l'exige, puis Billionaire exige Millionaire.
+
+Bilan : 174 titres sur 185 ont toutes leurs conditions comptées (173 en jeu tant que la ceinture est figée). Restent au
+staff (`/granttitle`) les 11 titres de MJ (9002004) : aucun script ni code officiel ne fixe leur condition, le client
+décrit 96 à 99 comme « Event Reward » et ne nomme pas 100 à 106.
+
+### Marchands de lak et capacité de lak (2026-12-18)
+
+Une version précédente de cette fiche disait qu'aucun changeur n'existe en 7.3 : c'était faux. Huit PNJ de la table
+Epic 7, tous connus du client 7.3, portent `NPC_ChipExchange_contact` (1015, 2015, 4015, 6015, 7015, 7039, 11130) ou
+`NPC_ChipExchange_beginner_contact` (3023) ; leur menu était une page figée du catalogue.
+
+- **Lua officiel** dans le bac à sable des PNJ (`tools/export_npc_runtime.py`) : les deux contacts,
+  `ChipExchange_lak_to_RP` et `ChipExchange_RP_num`. Copie d'Epic 8 Part 1 (2012, la plus ancienne disponible), qui ne
+  diffère de celle de 2015 que par le plafond d'or : 10 000 000 000, celui de ce serveur. 250 rupees par lak, +125 au PNJ
+  7015 avec le laissez-passer, +25 avec Millionaire (69) et +50 avec Billionaire (70) en titre principal.
+- **Or et lak en une sauvegarde** sous le verrou du personnage ; un échec rend les deux. Réponse : `TS_SC_GOLD_UPDATE`
+  (1001). Un script ne peut que prendre des lak, jamais en donner.
+- **Écart assumé** : si la quête 1032 est prête à être rendue quand l'échange arrive, l'officiel y voit un robot
+  (`set_auto_user`, état 5997 pendant 24 h, changement de monde). Un joueur dont la quête se termine menu ouvert fait le
+  même geste : l'échange est refusé en entier, sans punition.
+- **Non portés** : lak contre Luna Chips (`ChipExchange_Exchange_Menu`) et les deux menus de pierres éthérées.
+- **Capacité de lak** (`StructPlayer::onItemWearEffect`, `CalculateStat.cpp:5338`) : effet passif 27 d'un objet porté,
+  `var1 + var2 × (niveau + 10 × amélioration)`, sauf drapeau `ITEM_FLAG_NON_CHAOS_STONE` (bit 30). Les 516 colliers connus du client ont
+  `var1 = 0` et `var2 = 500` ; seul `var1` était lu, la capacité restait donc à 500 pour tous.
+  Le client dit la même chose : « by 5,000, up to a maximum of 50,000 » sur une pierre de niveau 10 (chaîne 23620137).
+- **Sans collier, la capacité est 0** (`onBeforeCalculateStat`, et « you can't collect any until you have a Chaos
+  Necklace », chaîne 90302313) : les 500 de base venaient de `rzgame`. La quête 1030 donne le premier collier, juste
+  avant la quête 1032. Les lak déjà portés au-delà de la capacité ne sont pas retirés.
+- `max_chaos` (507) portait les lak courants ; il porte la capacité, à l'entrée en jeu et à chaque changement
+  d'équipement.
+
+Les options du titre porté modifient les statistiques totales, sans apparaître
 dans les statistiques des objets ; elles sont recalculées à la reconnexion. Aucun paquet de gestion
 des titres propre à un client plus récent n'est inventé pour le client 7.3. Titres secondaires et
 événements d'invocation et d'artisanat : `socle-titres-secondaires-evenements.md`.

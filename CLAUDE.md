@@ -334,6 +334,8 @@ period (all of the data's periods ended by 2012). The 7.3 client's own `local_fl
 rows above all. 406 of 1 182 NPCs stand. Before, every row spawned, events and `???????` names included. The Hidden Village
 teleporters, the towns' teleporters to it, the Flea Market and every auctioneer run their official Lua in the NPC
 sandbox (`show_auction_window` = `TS_SC_DIALOG` type 4, `is_premium` = state 9004 active).
+The lak traders (1015, 2015, 3023, 4015, 6015, 7015, 7039, 11130) exchange lak for rupees there too, 250 each, 275 or 300
+with Millionaire or Billionaire as main title; their chip and ethereal stone menus are not ported yet.
 **Seasonal events are closed unless `GameRules:Events` opens them** (`docs/packet-specs/socle-pnj-evenements.md`,
 `NpcEvents`): the official Lua has no date, its operators added an event's menu entries for the event and took them out
 after. An event's menu entry (`Trick_or_treat_2011` in 18 town NPCs) is left out of the menu, and an NPC whose contact
@@ -419,7 +421,8 @@ item loot mode. EXP/JP and chaos share among eligible party members at death, **
 (an out-of-reach member keeps the denominator and takes nothing); EXP/JP lose `0.05 × (beneficiary level −
 monster level)` per beneficiary (`MonsterRewardRules.ScaleForLevelGap`), and the gold, chaos **and item**
 chances share one loot factor `max(1 − 0.2 × (gap − 10), 0)` over the party's highest level. Chaos respects
-effective `MaxChaos` and sends packed `TS_SC_GET_CHAOS` (213), then the `chaos` property (507); **the kill
+effective `MaxChaos` (**0 without a worn chaos necklace**, `500 × (level + 10 × enhance)` with one:
+`IItemStatCatalog.GetChaosCapacity`, announced as the `max_chaos` property) and sends packed `TS_SC_GET_CHAOS` (213), then the `chaos` property (507); **the kill
 sends no `TS_SC_GOLD_UPDATE`** (1001). Every ground drop of a monster, gold pile included, is announced by
 `TM_SC_ITEM_DROP_INFO` (282) right before its `ENTER`.
 `MonsterSpawns.UseSecondaryRewards` selects Exp2/Jp2 and alternate bounds (default false).
@@ -1819,8 +1822,8 @@ hard-code; `InitialCatalog` is still overridden by them. A second game server se
   (`socle-titres-secondaires-evenements.md`), and so do the official hooks: the highest level reached (9002001, never
   lowered, at world entry and on `LevelChanged`), the Vulcanus boss clears (9002002) and its entrance (5101001, a repository
   decision), the items held (2001, re-read after an `IInventoryChangeFeed` change only when a watched item moved) and the
-  cards of one creature on the belt (3801). 171 of the 185 have every condition counted; Lak Trader, Millionaire and
-  Billionaire (no chip exchanger in 7.3) and the 11 GM titles are staff-granted. **The belt never changes in game**:
+  cards of one creature on the belt (3801). 174 of the 185 have every condition counted, Lak Trader
+  included (9002003, the lak of **one** exchange with a lak trader); the 11 GM titles are staff-granted. **The belt never changes in game**:
   the official `onPutonCard` (214) puts a card on the belt, while this server reads 214 as socketing, so Pet Stacker
   waits for it. Migration `Version0013_CharacterTitles` persists ownership and counters.
   `ParameterB` resistance bits 0..6
