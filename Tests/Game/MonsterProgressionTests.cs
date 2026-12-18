@@ -41,8 +41,8 @@ public class MonsterProgressionTests
         var first = Player(1); var last = Player(2);
         var ledger = new MonsterDamageLedger(new[] { (first, 20L), (last, 80L) }, first, 100);
         var shares = MonsterContribution.Resolve(ledger, last, 101);
-        shares.Single(s => s.Representative == first).Factor.Should().BeApproximately(.4, 1e-9);
-        shares.Single(s => s.Representative == last).Factor.Should().BeApproximately(.6, 1e-9);
+        shares.Single(s => s.Representative == first).Factor.Should().BeApproximately(.4m, 1e-9m);
+        shares.Single(s => s.Representative == last).Factor.Should().BeApproximately(.6m, 1e-9m);
         MonsterContribution.Scale(1000, shares[0].Factor).Should().Be(600);
     }
 
@@ -59,7 +59,7 @@ public class MonsterProgressionTests
         StorageTestHarness.Session(gone).Should().NotBeNull("what still holds a departed player may read it");
         var shares = MonsterContribution.Resolve(ledger, killer, 101);
         shares.Should().ContainSingle().Which.Representative.Should().Be(killer);
-        shares[0].Factor.Should().BeApproximately(.5, 1e-9, "half of 60 %, largest and last hit: the departed keeps its damage in the denominator and its first-hit bonus");
+        shares[0].Factor.Should().BeApproximately(.5m, 1e-9m, "half of 60 %, largest and last hit: the departed keeps its damage in the denominator and its first-hit bonus");
     }
 
     [Test]
@@ -67,8 +67,8 @@ public class MonsterProgressionTests
     {
         var first = Player(1); var last = Player(2); var tick = uint.MaxValue - 100;
         var ledger = new MonsterDamageLedger(new[] { (first, 20L), (last, 80L) }, first, tick);
-        MonsterContribution.Resolve(ledger, last, unchecked(tick + 6000)).Last().Factor.Should().BeApproximately(.4, 1e-9);
-        MonsterContribution.Resolve(ledger, last, unchecked(tick + 6001)).Last().Factor.Should().BeApproximately(.1, 1e-9);
+        MonsterContribution.Resolve(ledger, last, unchecked(tick + 6000)).Last().Factor.Should().BeApproximately(.4m, 1e-9m);
+        MonsterContribution.Resolve(ledger, last, unchecked(tick + 6001)).Last().Factor.Should().BeApproximately(.1m, 1e-9m);
     }
 
     [Test]
@@ -78,10 +78,10 @@ public class MonsterProgressionTests
         var ledger = new MonsterDamageLedger(new[] { (first, 10L), (ally, 50L), (other, 40L) }, first, 100);
         var shares = MonsterContribution.Resolve(ledger, other, 101);
         shares.Should().HaveCount(2);
-        shares[0].Factor.Should().BeApproximately(.7, 1e-9);
-        shares[1].Factor.Should().BeApproximately(.3, 1e-9);
+        shares[0].Factor.Should().BeApproximately(.7m, 1e-9m);
+        shares[1].Factor.Should().BeApproximately(.3m, 1e-9m);
         StorageTestHarness.Session(other).CharacterHandle = 0;
-        MonsterContribution.Resolve(ledger, first, 101).Single().Factor.Should().BeApproximately(.8, 1e-9);
+        MonsterContribution.Resolve(ledger, first, 101).Single().Factor.Should().BeApproximately(.8m, 1e-9m);
     }
 
     [Test]

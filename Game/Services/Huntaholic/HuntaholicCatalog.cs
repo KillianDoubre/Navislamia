@@ -128,7 +128,9 @@ public static class HuntaholicRules
 
     /// <summary><c>quitHunting</c>: <c>ceil(fPointAdvantage × room score)</c>, on a success only.</summary>
     public static int GainPoint(double pointAdvantage, int roomScore, bool success) =>
-        success ? (int)Math.Ceiling((decimal)pointAdvantage * roomScore) : 0;
+        success && double.IsFinite(pointAdvantage) && pointAdvantage > 0 && roomScore > 0
+            ? (int)Math.Ceiling(Math.Round((decimal)pointAdvantage, 12) * roomScore)
+            : 0;
 
     /// <summary>
     /// <c>QuitHunting</c>'s result when the caller does not name one: dead → failed by death, below the objective

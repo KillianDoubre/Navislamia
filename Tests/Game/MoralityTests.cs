@@ -25,7 +25,7 @@ public class MoralityTests
         MoralityRules.KillIncrease(10, 10, false, 0, 0, 0, 10, true, 1).Should().Be(50);
     }
 
-    [TestCase(100, 99)] [TestCase(1000, 999.5)] [TestCase(0.1, -0.9)] [TestCase(-100, -100)]
+    [TestCase(100, 99)] [TestCase(1000, 999.5)] [TestCase("0.1", "-0.9")] [TestCase(-100, -100)]
     public void Killing_a_sufficient_level_monster_reduces_immorality(decimal before, decimal after) =>
         MoralityRules.AfterMonsterKill(before, 10, 10, 0).Should().Be(after);
 

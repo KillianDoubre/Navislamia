@@ -182,7 +182,7 @@ public class PvpTests
         Info(entrant).CharacterHp.Should().Be(entrantHp);
     }
 
-    [TestCase(10, 5000, 100.3333, 910)]
+    [TestCase(10, 5000, "100.3333", 910)]
     [TestCase(10, 0, 101, 910)]
     [TestCase(11, 5000, 101, 864)]
     public void Monster_rewards_reduce_morality_only_for_alive_players_at_an_eligible_level(
