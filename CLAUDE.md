@@ -2745,9 +2745,9 @@ en 6 paquets (S1…S6) : §5.4 de la fiche.
 **Lot S1 implémenté** (`3fc8b8c`) : les 4 ids `TM_CS/SC_INSTANCE_GAME_*` sont dans `GamePackets`
 **et** routés dans `GameClient.OnDataReceived` (aucun n'atteint le `throw` final), les tailles
 11 / 7 / 7 / 23 sont dans `Game/Network/Packets/Game/GameInstanceGamePackets.cs` et verrouillées
-par `Tests/Game/InstanceGamePacketsTests.cs`. La 4253 répond à la 4252 **seulement** et porte
-`CharacterEntity.HuntaholicPoint` ; les trois champs de score sans source en 7.3 partent à zéro
-(placeholder, §9.4 de la fiche). De la famille HuntaHolic, 4000, 4003, 4004, 4005, 4008 (fiche seule)
+par `Tests/Game/InstanceGamePacketsTests.cs`.
+
+**Match à mort / Deathmatch implémenté (`Game/Services/Deathmatch/`, 2026-12-18)** : catalogue embarqué des 8 zones (`deathmatch-resources.json`, `tools/export_deathmatch_catalog.py` depuis `DeathmatchResource.csv` : 7 tranches classées `type=1` 1–300 + 1 zone libre `type=2`, couche 0 unique), détection par lieu de type 11 (`WorldLocation`), `4250` types 1/2 → sorts `64816`/`64817`, `4251` → `64827`, entrée sauvegardant PV/PM et états sans `NotErasableOnEnterDeathmatch` (bit 10) puis PV/PM pleins + `PROTECTING_FORCE_OF_BEGINNING` (`201085`, 20 s bloquant les attaques dans les deux sens), sortie/reconnexion nettoyant `EraseOnQuitDeathmatch` (bit 9) et les objets `UsableInOnlyDeathmatch` (bit 25) puis restaurant les états d'avant. En combat : tout joueur est ennemi, aucune perte d'EXP/butin/immoralité, soin de 30 % du tueur, annonce `@9244` à la zone, compteurs `kill`/`dead` persistés dans `Characters.FlagList` et servis par `4253`. Résurrection `513` type 4 (`ResurrectionType.Deathmatch`) dans l'arène avec `201085`. Garde-fous : objets bits 24/25, états bit 11 (`NotActableOnDeathmatch`), groupe (`ERROR_IN_DEATHMATCH`/`ERROR_TARGET_IN_DEATHMATCH`), duel, plumes de rappel, étal. Props statiques de soin `126001` (`64815`, `REGION_HEAL_BY_FIELD_PROP`) pris en charge par `SkillCastService.PropHeal`. De la famille HuntaHolic, 4000, 4003, 4004, 4005, 4008 (fiche seule)
 et 4011 sont lus, bornés et journalisés sans réponse (`GameHuntaholicPackets`) ; le lobby (4001/4002) reste à faire.
 
 **HuntaHolic est livré** (`docs/packet-specs/socle-huntaholic.md`, `Game/Services/Huntaholic/`, portage de

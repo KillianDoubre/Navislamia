@@ -86,6 +86,8 @@ public class BuffCatalog : IBuffCatalog
     /// <inheritdoc cref="TownPortalSkill"/>
     public const int ReturnBackFeatherSkill = 6021;
 
+    public const int WarpToDeathmatchRankedSkill = 64816;
+    public const int WarpToDeathmatchFreeSkill = 64817;
     public const int WarpToHuntaholicLobbySkill = 64818;
     public const int InstanceGameExitSkill = 64827;
 
@@ -277,8 +279,9 @@ public class BuffCatalog : IBuffCatalog
             return row.EffectType == InstanceGameEffect;
         }
 
-        // StructSkill::ProcSkill dispatches these two on their ids: 604 is their effect and nothing else's.
-        if (row.SkillId is WarpToHuntaholicLobbySkill or InstanceGameExitSkill)
+        // StructSkill::ProcSkill dispatches the instance-game warp spells on their ids (effect 604).
+        if (row.SkillId is WarpToDeathmatchRankedSkill or WarpToDeathmatchFreeSkill
+            or WarpToHuntaholicLobbySkill or InstanceGameExitSkill)
         {
             kind = SkillCastKind.InstanceGame;
             return row.EffectType == InstanceGameEffect;

@@ -182,6 +182,19 @@ public class ConnectionInfo
     public int HuntaholicEnterHp { get; set; } = -1;
     public int HuntaholicEnterMp { get; set; } = -1;
 
+    /// <summary>Persistent Deathmatch kill/death counts (<c>Characters.FlagList</c>, served in 4253).</summary>
+    public int DeathmatchKills { get; set; }
+    public int DeathmatchDeaths { get; set; }
+
+    /// <summary>The Deathmatch mode entered (1 ranked, 2 free), 0 outside Deathmatch.</summary>
+    public int DeathmatchType { get; set; }
+
+    /// <summary>Vitals and erasable states saved on entering Deathmatch (<c>RestoreStatesOnLeaveInstanceGame</c>).</summary>
+    public int DeathmatchEnterHp { get; set; } = -1;
+    public int DeathmatchEnterMp { get; set; } = -1;
+    public Navislamia.Game.Services.Deathmatch.SavedDeathmatchBuff[] DeathmatchSavedBuffs { get; set; } =
+        Array.Empty<Navislamia.Game.Services.Deathmatch.SavedDeathmatchBuff>();
+
     /// <summary>
     /// <c>m_tNextAuctionUsableTime</c>: the ar_time before which an auction request answers <c>CoolTime</c> (3 s after
     /// a search, 1 s after a list).
@@ -890,6 +903,12 @@ public class ConnectionInfo
         HuntaholicEnterCount = 0;
         HuntaholicEnterHp = -1;
         HuntaholicEnterMp = -1;
+        DeathmatchKills = 0;
+        DeathmatchDeaths = 0;
+        DeathmatchType = 0;
+        DeathmatchEnterHp = -1;
+        DeathmatchEnterMp = -1;
+        DeathmatchSavedBuffs = Array.Empty<Navislamia.Game.Services.Deathmatch.SavedDeathmatchBuff>();
         NextHuntaholicRefill = DateTime.MaxValue;
         SummonSlots = Array.Empty<long>();
         lock (SummonLock)

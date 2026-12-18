@@ -165,8 +165,10 @@ public sealed partial class PartyService : IPartyService
     private readonly Task _writer;
 
     public PartyService(IPlayerVisibilityService players, IStatService stats, IBannedWordsRepository bannedWords,
-        Guilds.GuildRuntime guilds = null, Huntaholic.IHuntaholicCatalog huntaholics = null, IPartyStore store = null)
+        Guilds.GuildRuntime guilds = null, Huntaholic.IHuntaholicCatalog huntaholics = null, IPartyStore store = null,
+        Deathmatch.IDeathmatchCatalog deathmatch = null)
     {
+        _deathmatch = deathmatch;
         _store = store;
         _writer = store is null ? Task.CompletedTask : Task.Run(WriteAsync);
         _guilds = guilds;
@@ -208,7 +210,7 @@ public sealed partial class PartyService : IPartyService
         {
             lock (_gate)
             {
-                if (!IsRefusedByHuntaholic(client, tokens))
+                if (!IsRefusedByHuntaholic(client, tokens) && !IsRefusedByDeathmatch(client, tokens))
                 {
                     handler(client, tokens);
                 }

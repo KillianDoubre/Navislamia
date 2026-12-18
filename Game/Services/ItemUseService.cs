@@ -31,6 +31,7 @@ public class ItemUseService : IItemUseService
 
     private readonly Progression.ITitleService _titles;
     private readonly Huntaholic.IHuntaholicCatalog _huntaholics;
+    private readonly Deathmatch.IDeathmatchCatalog _deathmatch;
     private readonly Stats.IStateCatalog _stateCatalog;
     private readonly IEquipmentService _equipment;
     private readonly IPkFieldService _pkFields;
@@ -42,8 +43,10 @@ public class ItemUseService : IItemUseService
         Progression.ITitleService titles = null, Huntaholic.IHuntaholicCatalog huntaholics = null,
         IRecallFeatherService recall = null, Stats.IStateCatalog stateCatalog = null,
         IEquipmentService equipment = null, IPkFieldService pkFields = null,
-        Auction.IAuctionCatalog names = null, IMonsterDropCatalog drops = null)
+        Auction.IAuctionCatalog names = null, IMonsterDropCatalog drops = null,
+        Deathmatch.IDeathmatchCatalog deathmatch = null)
     {
+        _deathmatch = deathmatch;
         _names = names;
         _drops = drops;
         _stateCatalog = stateCatalog;
@@ -126,6 +129,14 @@ public class ItemUseService : IItemUseService
         if (huntaholicGate != ResultCode.Success)
         {
             client.SendResult(UseItemRequestId, (ushort)huntaholicGate, value);
+            return;
+        }
+
+        var inDeathmatch = _deathmatch is not null && _deathmatch.IsInDeathmatch(info.X, info.Y);
+        var deathmatchGate = ItemUseRules.CheckDeathmatch(_catalog.UseFlags((int)item.ItemResourceId), inDeathmatch);
+        if (deathmatchGate != ResultCode.Success)
+        {
+            client.SendResult(UseItemRequestId, (ushort)deathmatchGate, value);
             return;
         }
 

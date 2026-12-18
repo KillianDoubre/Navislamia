@@ -46,7 +46,7 @@ public static class ResurrectionRules
         }
 
         if (type is not (ResurrectionType.UseNone or ResurrectionType.UseState or ResurrectionType.UsePotion
-                or ResurrectionType.Compete))
+                or ResurrectionType.Compete or ResurrectionType.Deathmatch))
         {
             return ResultCode.NotActable;
         }

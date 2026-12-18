@@ -63,6 +63,7 @@ public class NetworkService : INetworkService
     public readonly IMarketTradeService MarketTradeService;
     public readonly Navislamia.Game.Services.Party.IPartyService PartyService;
     public readonly Navislamia.Game.Services.Huntaholic.IHuntaholicService HuntaholicService;
+    public readonly Navislamia.Game.Services.Deathmatch.IDeathmatchService DeathmatchService;
     public readonly Navislamia.Game.Services.Auction.IAuctionService AuctionService;
     public readonly IEtherealWear EtherealWear;
     public readonly Navislamia.Game.Services.Trade.IPlayerTradeService PlayerTradeService;
@@ -138,8 +139,10 @@ public class NetworkService : INetworkService
         Navislamia.Game.Services.Creatures.ICreatureFarmService creatureFarmService = null,
         Navislamia.Game.Services.Creatures.ICreatureFarmDepositService creatureFarmDepositService = null,
         Navislamia.Game.Services.ItemShop.IItemShopService itemShopService = null,
-        SecurityNoService securityNoService = null)
+        SecurityNoService securityNoService = null,
+        Navislamia.Game.Services.Deathmatch.IDeathmatchService deathmatchService = null)
     {
+        DeathmatchService = deathmatchService;
         ItemShopService = itemShopService;
         SecurityNoService = securityNoService;
         if (securityNoService is not null) securityNoService.SendToAuth = frame =>

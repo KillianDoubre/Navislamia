@@ -1874,6 +1874,61 @@ public partial class CharacterService : ICharacterService
         });
     }
 
+    public Task SaveDeathmatchScoresAsync(string characterName, int kills, int deaths)
+    {
+        if (string.IsNullOrEmpty(characterName))
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunExclusiveAsync(characterName, async repository =>
+        {
+            var character = await repository.GetCharacterByNameAsync(characterName);
+            if (character is null)
+            {
+                return;
+            }
+
+            character.FlagList = Deathmatch.DeathmatchRules.WriteScores(character.FlagList, kills, deaths);
+            await repository.SaveChangesAsync();
+        });
+    }
+
+    public Task<IReadOnlyList<long>> RemoveItemsMatchingAsync(string characterName, Func<ItemEntity, bool> predicate)
+    {
+        if (string.IsNullOrEmpty(characterName) || predicate is null)
+        {
+            return Task.FromResult<IReadOnlyList<long>>(Array.Empty<long>());
+        }
+
+        return RunInventoryAsync<IReadOnlyList<long>>(characterName, async repository =>
+        {
+            var character = await repository.GetCharacterByNameWithItemsAsync(characterName);
+            if (character?.Items is null)
+            {
+                return Array.Empty<long>();
+            }
+
+            var matching = character.Items.Where(predicate).ToList();
+            if (matching.Count == 0)
+            {
+                return Array.Empty<long>();
+            }
+
+            var removed = new List<long>(matching.Count);
+            foreach (var item in matching)
+            {
+                removed.Add(item.Id);
+                character.Items.Remove(item);
+                repository.DeleteItem(item);
+            }
+
+            InventoryArrange.EnsureContiguousIndices(character.Items.ToArray());
+            await repository.SaveChangesAsync();
+            return removed;
+        });
+    }
+
     public Task<PetRecord> GetOrCreatePetAsync(string characterName, long characterId, int accountId,
         long cageItemId, int petResourceId, string defaultName)
     {

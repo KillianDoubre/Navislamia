@@ -175,11 +175,12 @@ public class ResurrectionPacketTests
     }
 
     [Test]
-    public void CheckRequest_RefusesTheTypesThatBelongToALaterLot()
+    public void CheckRequest_AcceptsCompeteAndDeathmatchAndRefusesUnknownTypes()
     {
-        // Deathmatch instances do not exist; a duel's loss is judged by the duel service (ResurrectByCompete).
-        ResurrectionRules.CheckRequest(ResurrectionType.Deathmatch, Handle, 0).Should().Be(ResultCode.NotActable);
+        // Both duel (ResurrectByCompete) and Deathmatch (ResurrectByDeathmatch) are handled by ResurrectionService.
+        ResurrectionRules.CheckRequest(ResurrectionType.Deathmatch, Handle, 0).Should().Be(ResultCode.Success);
         ResurrectionRules.CheckRequest(ResurrectionType.Compete, Handle, 0).Should().Be(ResultCode.Success);
+        ResurrectionRules.CheckRequest((ResurrectionType)99, Handle, 0).Should().Be(ResultCode.NotActable);
     }
 
     [Test]

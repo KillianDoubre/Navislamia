@@ -24,10 +24,12 @@ public sealed class RecallFeatherService : IRecallFeatherService
     private readonly DungeonRooms _rooms;
     private readonly DungeonCatalog _catalog;
     private readonly Huntaholic.IHuntaholicCatalog _huntaholic;
+    private readonly Deathmatch.IDeathmatchCatalog _deathmatch;
 
     public RecallFeatherService(IPartyService parties, IPlayerVisibilityService players,
-        DungeonRooms rooms = null, DungeonCatalog catalog = null, Huntaholic.IHuntaholicCatalog huntaholic = null)
-    { _parties = parties; _players = players; _rooms = rooms; _catalog = catalog; _huntaholic = huntaholic; }
+        DungeonRooms rooms = null, DungeonCatalog catalog = null, Huntaholic.IHuntaholicCatalog huntaholic = null,
+        Deathmatch.IDeathmatchCatalog deathmatch = null)
+    { _parties = parties; _players = players; _rooms = rooms; _catalog = catalog; _huntaholic = huntaholic; _deathmatch = deathmatch; }
 
     private IReadOnlyList<GameClient> Targets(GameClient caster, uint target, int count)
     {
@@ -38,6 +40,7 @@ public sealed class RecallFeatherService : IRecallFeatherService
     public ResultCode Check(GameClient caster, uint target, int count)
     {
         var info = caster.ConnectionInfo;
+        if (_deathmatch?.IsInDeathmatch(info.X, info.Y) == true) return ResultCode.NotActableInDeathmatch;
         if (_rooms?.RoomOf(caster) is { } room)
             return room.Key.Kind == DungeonRoomKind.Instance ? ResultCode.NotActableInInstanceDungeon : ResultCode.NotActableHere;
         var party = _parties.DungeonParty(caster);
@@ -53,6 +56,7 @@ public sealed class RecallFeatherService : IRecallFeatherService
                 || recipient.StorageSecurityCheck || count == 1 && recipient.CharacterHp <= 0)
                 return count == 1 ? ResultCode.AccessDenied : ResultCode.NotActable;
             if (count != 1 && _huntaholic?.GetHuntaholicId(recipient.X, recipient.Y) > 0) return ResultCode.TargetInHuntaholic;
+            if (_deathmatch?.IsInDeathmatch(recipient.X, recipient.Y) == true) return ResultCode.TargetInDeathmatch;
             if (dungeon is not null && recipient.CharacterLevel < Math.Max(1, dungeon.Level - 40)) return ResultCode.AccessDenied;
         }
         return ResultCode.Success;

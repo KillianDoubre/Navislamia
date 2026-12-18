@@ -35,12 +35,15 @@ public class ResurrectionService : IResurrectionService
     private readonly ILevelingService _leveling;
     private readonly Compete.ICompeteService _compete;
     private readonly Huntaholic.IHuntaholicEvents _huntaholic;
+    private readonly Deathmatch.IDeathmatchEvents _deathmatch;
 
     public ResurrectionService(IWarpService warpService, IStatService statService, IStateCatalog stateCatalog,
         ISkillCastService skillCastService, ICharacterService characterService,
         IResurrectionItemCatalog resurrectionItems, ILevelingService leveling = null,
-        Compete.ICompeteService compete = null, Huntaholic.IHuntaholicEvents huntaholic = null)
+        Compete.ICompeteService compete = null, Huntaholic.IHuntaholicEvents huntaholic = null,
+        Deathmatch.IDeathmatchEvents deathmatch = null)
     {
+        _deathmatch = deathmatch;
         _huntaholic = huntaholic;
         _compete = compete;
         _leveling = leveling;
@@ -119,6 +122,18 @@ public class ResurrectionService : IResurrectionService
             }
 
             _ = ResurrectByItemAsync(client, requestId);
+            return;
+        }
+
+        if (request.Type == ResurrectionType.Deathmatch)
+        {
+            if (_deathmatch?.TryResurrect(client) != true)
+            {
+                client.SendResult(requestId, (ushort)ResultCode.NotActable);
+                return;
+            }
+
+            client.SendResult(requestId, (ushort)ResultCode.Success);
             return;
         }
 

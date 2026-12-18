@@ -33,8 +33,9 @@ public class WarpService : IWarpService
         Casting.ICastInterrupts casts = null, Compete.ICompeteService compete = null,
         Creatures.ICreatureService creatures = null, Dungeons.DungeonRooms dungeons = null,
         Huntaholic.IHuntaholicEvents huntaholic = null, EventAreaTransitions areas = null,
-        IPlayerLocationService locations = null)
+        IPlayerLocationService locations = null, Deathmatch.IDeathmatchEvents deathmatch = null)
     {
+        _deathmatch = deathmatch;
         _locations = locations;
         _huntaholic = huntaholic;
         _areas = areas;
@@ -55,6 +56,7 @@ public class WarpService : IWarpService
     private readonly Casting.ICastInterrupts _casts;
     private readonly Compete.ICompeteService _compete;
     private readonly Huntaholic.IHuntaholicEvents _huntaholic;
+    private readonly Deathmatch.IDeathmatchEvents _deathmatch;
 
     public void Warp(GameClient client, float x, float y)
         => Warp(client, x, y, client.ConnectionInfo.Layer);
@@ -67,8 +69,11 @@ public class WarpService : IWarpService
     {
         var info = client.ConnectionInfo;
 
-        // StructPlayer::ProcessWarp: leaving a HuntaHolic for elsewhere leaves its room first.
+        var wasInDeathmatch = _deathmatch?.IsInDeathmatch(client) == true;
+
+        // StructPlayer::ProcessWarp: leaving a HuntaHolic or Deathmatch cleans up before moving.
         _huntaholic?.BeforeWarp(client, x, y);
+        _deathmatch?.BeforeWarp(client, x, y);
 
         try
         {
@@ -101,6 +106,7 @@ public class WarpService : IWarpService
 
             // GameProc::onWarp ends with ChangeLocation: the new place and its weather.
             _locations?.Refresh(client);
+            _deathmatch?.AfterWarp(client, wasInDeathmatch, x, y);
 
             // The pet is not in a visible set: it follows its master to the new place explicitly.
             _petSummon.FollowWarp(client);

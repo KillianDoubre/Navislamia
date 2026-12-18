@@ -276,6 +276,13 @@ public interface ICharacterService
     /// </summary>
     Task SaveReturnPointAsync(string characterName, ReturnPoints.ReturnPoint point) => Task.CompletedTask;
 
+    /// <summary>Persists Deathmatch <c>kill</c>/<c>dead</c> flags into <c>Characters.FlagList</c>.</summary>
+    Task SaveDeathmatchScoresAsync(string characterName, int kills, int deaths) => Task.CompletedTask;
+
+    /// <summary>Removes every item matching <paramref name="predicate"/> from the bag and returns their ids.</summary>
+    Task<IReadOnlyList<long>> RemoveItemsMatchingAsync(string characterName, Func<ItemEntity, bool> predicate) =>
+        Task.FromResult<IReadOnlyList<long>>(Array.Empty<long>());
+
     /// <summary>
     /// The character's creature cards (items whose resource is a summon card) with the summon row of each, the main
     /// summon and the six formation slots. A summon row follows its card: one whose card the character now holds is

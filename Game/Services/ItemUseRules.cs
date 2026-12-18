@@ -37,6 +37,21 @@ public static class ItemUseRules
         return HasFlag(useFlags, ItemUseFlag.UsableInOnlyHuntaholic) ? ResultCode.ActableOnlyInHuntaholic : ResultCode.Success;
     }
 
+    /// <summary>
+    /// <c>onUseItem</c>'s Deathmatch gate: inside Deathmatch, <c>FLAG_CANT_USE_IN_DEATHMATCH</c> (bit 24) answers
+    /// <c>NotActableInDeathmatch</c>; outside it, <c>FLAG_USABLE_IN_ONLY_DEATHMATCH</c> (bit 25) answers
+    /// <c>ActableOnlyInDeathMatch</c>.
+    /// </summary>
+    public static ResultCode CheckDeathmatch(int useFlags, bool inDeathmatch)
+    {
+        if (inDeathmatch)
+        {
+            return HasFlag(useFlags, ItemUseFlag.CantUseInDeathmatch) ? ResultCode.NotActableInDeathmatch : ResultCode.Success;
+        }
+
+        return HasFlag(useFlags, ItemUseFlag.UsableInOnlyDeathmatch) ? ResultCode.ActableOnlyInDeathMatch : ResultCode.Success;
+    }
+
     /// <summary><see cref="ItemUseFlag"/> members are bit indexes of the bitset, not masks.</summary>
     public static bool HasFlag(int useFlags, ItemUseFlag flag) => (useFlags & (1 << (int)flag)) != 0;
 

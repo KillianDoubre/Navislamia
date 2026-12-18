@@ -154,6 +154,14 @@ public class GameActions : IActions
             layer = placed.Layer;
         }
 
+        // DB_Login (802-810, 2355-2365): leaving a Deathmatch on disconnect relocates back to town and purges DM items.
+        if (_networkService.DeathmatchService is { } deathmatch)
+        {
+            var placed = await deathmatch.PlaceAtLoginAsync(character, returnPoint.X, returnPoint.Y);
+            position = new[] { (int)placed.X, (int)placed.Y, position[2] };
+            layer = placed.Layer;
+        }
+
         var level = character.Lv > 0 ? character.Lv : 1;
         var statResult = _statService.Compute(character);
         var stats = statResult.Total;
@@ -201,6 +209,9 @@ public class GameActions : IActions
         info.RespawnX = returnPoint.X;
         info.RespawnY = returnPoint.Y;
         info.RespawnLayer = 0;
+        var (dmKills, dmDeaths) = Navislamia.Game.Services.Deathmatch.DeathmatchRules.ReadScores(character.FlagList);
+        info.DeathmatchKills = dmKills;
+        info.DeathmatchDeaths = dmDeaths;
         info.LearnedSkills.Clear();
         foreach (var skill in character.Skills ?? Array.Empty<CharacterSkillEntity>())
         {
@@ -208,6 +219,7 @@ public class GameActions : IActions
         }
 
         await _networkService.SkillCastService.RestoreBuffsAsync(client);
+        _networkService.DeathmatchService?.PurgeStatesOnLogin(client);
         _statService.Seed(info, character);
         statResult = _statService.Compute(info);
         stats = statResult.Total;

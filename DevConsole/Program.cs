@@ -692,6 +692,13 @@ public class Program
             provider.GetRequiredService<Navislamia.Game.Services.Huntaholic.HuntaholicEvents>());
         services.AddSingleton<Navislamia.Game.Services.Huntaholic.IHuntaholicService,
             Navislamia.Game.Services.Huntaholic.HuntaholicService>();
+        services.AddSingleton<Navislamia.Game.Services.Deathmatch.IDeathmatchCatalog,
+            Navislamia.Game.Services.Deathmatch.DeathmatchCatalog>();
+        services.AddSingleton<Navislamia.Game.Services.Deathmatch.DeathmatchEvents>();
+        services.AddSingleton<Navislamia.Game.Services.Deathmatch.IDeathmatchEvents>(provider =>
+            provider.GetRequiredService<Navislamia.Game.Services.Deathmatch.DeathmatchEvents>());
+        services.AddSingleton<Navislamia.Game.Services.Deathmatch.IDeathmatchService,
+            Navislamia.Game.Services.Deathmatch.DeathmatchService>();
         services.AddSingleton<Navislamia.Game.Services.Auction.IAuctionCatalog, Navislamia.Game.Services.Auction.AuctionCatalog>();
         services.AddSingleton<Navislamia.Game.Services.Auction.IAuctionStore, Navislamia.Game.Services.Auction.AuctionStore>();
         services.AddSingleton<Navislamia.Game.Services.Auction.IAuctionService, Navislamia.Game.Services.Auction.AuctionService>();

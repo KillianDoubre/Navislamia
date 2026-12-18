@@ -58,6 +58,7 @@ public partial class CombatService : ICombatService
     private readonly Dictionary<long, GameClient> _lastAttacker = new();
     private readonly List<PendingLeave> _pendingLeaves = new();
     private readonly Huntaholic.IHuntaholicEvents _huntaholic;
+    private readonly Deathmatch.IDeathmatchEvents _deathmatch;
     private readonly Dungeons.DungeonEvents _dungeons;
     private readonly IEtherealWear _ethereal;
 
@@ -72,8 +73,9 @@ public partial class CombatService : ICombatService
         Creatures.ICreatureEvents creatures = null, Guilds.GuildRuntime guilds = null, Guilds.GuildCombatEvents guildEvents = null,
         Huntaholic.IHuntaholicEvents huntaholic = null, Dungeons.DungeonEvents dungeons = null, IEtherealWear ethereal = null,
         Combat.EnergyProcs energyProcs = null, Combat.StateProcs stateProcs = null, IItemStatCatalog itemStats = null,
-        Combat.CooldownProcs cooldownProcs = null)
+        Combat.CooldownProcs cooldownProcs = null, Deathmatch.IDeathmatchEvents deathmatch = null)
     {
+        _deathmatch = deathmatch;
         _stateProcs = stateProcs;
         _cooldownProcs = cooldownProcs;
         _procItemStats = itemStats;
@@ -625,14 +627,26 @@ public partial class CombatService : ICombatService
         return target.PkMode || attacker.PkMode || target.ImmoralPoint >= MoralityRules.BloodyLimit;
     }
 
-    public bool ArePlayerEnemies(GameClient attacker, GameClient target) =>
-        !ReferenceEquals(attacker, target)
-        && attacker.ConnectionInfo.Layer == target.ConnectionInfo.Layer
-        && !target.ConnectionInfo.IsImmortal
-        && (_guilds?.WarEnemy(attacker.ConnectionInfo, target.ConnectionInfo) == true
+    public bool ArePlayerEnemies(GameClient attacker, GameClient target)
+    {
+        if (ReferenceEquals(attacker, target)
+            || attacker.ConnectionInfo.Layer != target.ConnectionInfo.Layer
+            || target.ConnectionInfo.IsImmortal)
+        {
+            return false;
+        }
+
+        if (_deathmatch?.IsInDeathmatch(attacker) == true && _deathmatch.IsInDeathmatch(target))
+        {
+            return !Deathmatch.DeathmatchRules.HasProtection(attacker.ConnectionInfo)
+                && !Deathmatch.DeathmatchRules.HasProtection(target.ConnectionInfo);
+        }
+
+        return _guilds?.WarEnemy(attacker.ConnectionInfo, target.ConnectionInfo) == true
             || _guilds?.Siege(attacker.ConnectionInfo) is null && IsPlayerEnemy(attacker.ConnectionInfo, target.ConnectionInfo, _compete?.AreCompeting(attacker, target) == true,
             _pkFields is not null ? _pkFields.IsPkField(attacker.ConnectionInfo) && _pkFields.IsPkField(target.ConnectionInfo)
-                : _rules?.CurrentValue?.PkFieldsEverywhere == true));
+                : _rules?.CurrentValue?.PkFieldsEverywhere == true);
+    }
 
     public void OnPkEnabled(GameClient client)
     {
@@ -903,7 +917,8 @@ public partial class CombatService : ICombatService
         target.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "hp", info.CharacterHp));
 
         var competing = _compete?.AreCompeting(attacker, target) == true;
-        _ethereal?.Hit(target, false, damage, competing: competing);
+        var inDeathmatch = _deathmatch?.IsInDeathmatch(target) == true;
+        _ethereal?.Hit(target, false, damage, competing: competing || inDeathmatch);
         if (!competing && damage > 0)
         {
             _compete?.OnDamagedByOther(target, attacker);
@@ -917,6 +932,10 @@ public partial class CombatService : ICombatService
             {
                 _compete.OnKilledBy(target, attacker);
             }
+            else if (inDeathmatch)
+            {
+                _deathmatch.OnPlayerKilled(attacker, target);
+            }
             else if (_guilds?.WarEnemy(attacker.ConnectionInfo, target.ConnectionInfo) != true)
             {
                 if (_rules?.CurrentValue?.PkServer == true)
@@ -928,7 +947,7 @@ public partial class CombatService : ICombatService
                 if (_rules?.CurrentValue?.PkServer == true)
                     MoralityRules.Set(target, MoralityRules.AfterDeath(info.ImmoralPoint, info.PkCount));
             }
-            if (!competing && _titles is not null)
+            if (!competing && !inDeathmatch && _titles is not null)
                 _ = _titles.RecordAsync(attacker, Progression.TitleEvents.PlayerKilled(victimImmorality));
         }
 

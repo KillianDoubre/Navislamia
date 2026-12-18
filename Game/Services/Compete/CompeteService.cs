@@ -106,13 +106,16 @@ public sealed class CompeteService : ICompeteService
 
     private readonly ILogger _logger = Log.ForContext<CompeteService>();
     private readonly IPlayerVisibilityService _players;
+    private readonly Deathmatch.IDeathmatchCatalog _deathmatch;
     private readonly Func<DateTime> _clock;
     private readonly System.Threading.Lock _lock = new();
     private readonly List<CompeteInfo> _competes = new();
     private readonly HashSet<GameClient> _losers = new();
 
-    public CompeteService(IPlayerVisibilityService players, Func<DateTime> clock = null, bool runTicks = true)
+    public CompeteService(IPlayerVisibilityService players, Func<DateTime> clock = null, bool runTicks = true,
+        Deathmatch.IDeathmatchCatalog deathmatch = null)
     {
+        _deathmatch = deathmatch;
         _players = players;
         _clock = clock ?? (() => DateTime.UtcNow);
         if (runTicks)
@@ -147,12 +150,24 @@ public sealed class CompeteService : ICompeteService
     {
         const ushort requestId = (ushort)Network.Packets.Enums.GamePackets.TM_CS_COMPETE_REQUEST;
         var info = client.ConnectionInfo;
+        if (_deathmatch?.IsInDeathmatch(info.X, info.Y) == true)
+        {
+            client.SendResult(requestId, (ushort)ResultCode.NotInCompetablePlace);
+            return;
+        }
+
         var target = _players?.Registry.Clients.FirstOrDefault(other =>
             !ReferenceEquals(other, client)
             && string.Equals(other.ConnectionInfo.CharacterName, request.Requestee, StringComparison.OrdinalIgnoreCase));
         if (target is null)
         {
             client.SendResult(requestId, (ushort)ResultCode.NotExist);
+            return;
+        }
+
+        if (_deathmatch?.IsInDeathmatch(target.ConnectionInfo.X, target.ConnectionInfo.Y) == true)
+        {
+            client.SendResult(requestId, (ushort)ResultCode.TargetNotInCompeteablePlace);
             return;
         }
 

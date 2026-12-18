@@ -2056,6 +2056,12 @@ public class GameClient : Client
     /// </summary>
     private void HandleStartBooth(byte[] packet)
     {
+        if (_networkService.DeathmatchService?.IsInDeathmatch(this) == true)
+        {
+            SendResult((ushort)GamePackets.TM_CS_START_BOOTH, (ushort)ResultCode.NotActableInDeathmatch);
+            return;
+        }
+
         if (!BoothRules.TryAcceptStartBooth(packet, ConnectionInfo.CharacterLevel, out var request,
                 out var result))
         {
@@ -2524,6 +2530,13 @@ public class GameClient : Client
         _logger.Debug(
             "TM_CS_INSTANCE_GAME_ENTER ({id}) Length: {length} received from {clientTag}: instanceGameType={type}",
             (ushort)GamePackets.TM_CS_INSTANCE_GAME_ENTER, buffer.Length, ClientTag, request.InstanceGameType);
+        if (Navislamia.Game.Services.Deathmatch.DeathmatchRules.IsDeathmatchType(request.InstanceGameType)
+            && _networkService.DeathmatchService is { } deathmatch)
+        {
+            deathmatch.InstanceGameEnter(this, request.InstanceGameType);
+            return;
+        }
+
         _networkService.HuntaholicService?.InstanceGameEnter(this, request.InstanceGameType);
     }
 
@@ -2542,6 +2555,12 @@ public class GameClient : Client
 
         _logger.Debug("TM_CS_INSTANCE_GAME_EXIT ({id}) Length: {length} received from {clientTag}",
             (ushort)GamePackets.TM_CS_INSTANCE_GAME_EXIT, buffer.Length, ClientTag);
+        if (_networkService.DeathmatchService is { } deathmatch && deathmatch.IsInDeathmatch(this))
+        {
+            deathmatch.InstanceGameExit(this);
+            return;
+        }
+
         _networkService.HuntaholicService?.InstanceGameExit(this);
     }
 
@@ -2603,9 +2622,11 @@ public class GameClient : Client
         // save) and the rank among the online players, the RankingManager this server does not have.
         var holicPoint = GameInstanceGamePackets.ToWireHolicPoint(ConnectionInfo.HuntaholicPoint);
         var ranking = _networkService.HuntaholicService?.Ranking(this) ?? 0u;
+        var kills = (uint)Math.Max(0, ConnectionInfo.DeathmatchKills);
+        var deaths = (uint)Math.Max(0, ConnectionInfo.DeathmatchDeaths);
         await Task.CompletedTask;
 
-        Connection.Send(GameInstanceGamePackets.BuildScoreResponse(holicPoint, ranking, 0u, 0u));
+        Connection.Send(GameInstanceGamePackets.BuildScoreResponse(holicPoint, ranking, kills, deaths));
         _logger.Debug(
             "TM_SC_INSTANCE_GAME_SCORE_REQUEST ({id}) Length: {length} sent to {clientTag}: holicpoint={holicpoint}",
             (ushort)GamePackets.TM_SC_INSTANCE_GAME_SCORE_REQUEST, GameInstanceGamePackets.ScoreResponseLength,

@@ -55,7 +55,8 @@ internal static class StorageTestHarness
         ISkillCastService skillCastService = null, IDonationRankingService donationRankingService = null,
         Navislamia.Game.Services.Creatures.ICreatureFarmService creatureFarmService = null,
         Navislamia.Game.Services.Creatures.ICreatureFarmDepositService creatureFarmDepositService = null,
-        SecurityNoService securityNoService = null)
+        SecurityNoService securityNoService = null,
+        Navislamia.Game.Services.Deathmatch.IDeathmatchService deathmatchService = null)
     {
         characterService ??= A.Fake<ICharacterService>();
         playerVisibilityService ??= new PlayerVisibilityService(A.Fake<ILogger<PlayerVisibilityService>>());
@@ -105,7 +106,7 @@ internal static class StorageTestHarness
                 playerVisibilityService),
             carriedWeightService, creatureService: creatureService, donationRankingService: donationRankingService,
             creatureFarmService: creatureFarmService, creatureFarmDepositService: creatureFarmDepositService,
-            securityNoService: securityNoService);
+            securityNoService: securityNoService, deathmatchService: deathmatchService);
 
         var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
 

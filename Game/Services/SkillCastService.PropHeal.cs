@@ -19,15 +19,28 @@ public partial class SkillCastService
     private bool FirePropHeal(GameClient client, GameActionPackets.SkillRequest request, CastableBuffFields fields,
         int skillLevel, long instanceId, uint now)
     {
-        // UseProp may delete the prop, so its position is kept first, as the reference does. A prop someone else
-        // used first is gone: the cast fails.
-        if (_dynamicProps is null || !_dynamicProps.TryUse(instanceId, out var prop))
+        // UseProp may delete or hide the prop, so its position is kept first, as the reference does. A prop someone
+        // else used first is gone: the cast fails. Supports both dynamic props (HuntaHolic) and static world healing
+        // props (Deathmatch 126001 / skill 64815).
+        float x, y;
+        byte layer;
+        if (_dynamicProps is not null && _dynamicProps.TryUse(instanceId, out var prop))
+        {
+            (x, y, layer) = (prop.Instance.X, prop.Instance.Y, prop.Layer);
+        }
+        else if (_fieldPropCatalog.TryGetInstance(instanceId, out var staticInstance)
+                 && _fieldPropCatalog.TryGetTemplate(staticInstance.PropId, out var staticTemplate)
+                 && staticTemplate.ActivateSkillId == request.SkillId
+                 && (_propUse is null || _propUse.Use(client, instanceId, staticTemplate)))
+        {
+            (x, y, layer) = (staticInstance.X, staticInstance.Y, client.ConnectionInfo.Layer);
+        }
+        else
         {
             return false;
         }
 
         var info = client.ConnectionInfo;
-        var (x, y, layer) = (prop.Instance.X, prop.Instance.Y, prop.Layer);
 
         if (fields.EffectType == BuffCatalog.RegionHealByFieldProp)
         {

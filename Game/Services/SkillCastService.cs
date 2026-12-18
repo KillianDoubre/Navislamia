@@ -65,6 +65,7 @@ public partial class SkillCastService : ISkillCastService
     private readonly Creatures.ICreatureService _creatures;
     private readonly IBuffPersistence _buffPersistence;
     private readonly Huntaholic.IHuntaholicEvents _huntaholic;
+    private readonly Deathmatch.IDeathmatchEvents _deathmatch;
 
     /// <summary>The props created on a layer at run time: the HuntaHolic healing props (<see cref="SkillCastKind.PropHeal"/>).</summary>
     private readonly IDynamicFieldProps _dynamicProps;
@@ -88,8 +89,10 @@ public partial class SkillCastService : ISkillCastService
         Creatures.ICreatureService creatures = null, Dungeons.IDungeonService dungeons = null,
         Huntaholic.IHuntaholicEvents huntaholic = null, IDynamicFieldProps dynamicProps = null, IEtherealWear ethereal = null,
         Compete.ICompeteService compete = null, IFieldPropUse propUse = null,
-        IEventAreaWorldEffects worldEffects = null, IItemCostLedger costs = null)
+        IEventAreaWorldEffects worldEffects = null, IItemCostLedger costs = null,
+        Deathmatch.IDeathmatchEvents deathmatch = null)
     {
+        _deathmatch = deathmatch;
         _costs = costs;
         _worldEffects = worldEffects;
         _propUse = propUse;
@@ -656,8 +659,8 @@ public partial class SkillCastService : ISkillCastService
                 onFire(client);
                 break;
             case SkillCastKind.InstanceGame:
-                // WARP_TO_HUNTAHOLIC_LOBBY judges again when it fires: a refusal is the skill's failed result.
-                if ((_huntaholic?.FireInstanceSkill(client, request.SkillId) ?? ResultCode.NotActable) != ResultCode.Success)
+                // Instance-game warp/exit spells judge again when they fire: a refusal cancels the cast.
+                if (FireInstanceGameSkill(client, request.SkillId) != ResultCode.Success)
                 {
                     SendSkill(client, request, fields.Kind, targetInstanceId, SkillPacketType.Cancel, 0, 0);
                     return;
@@ -943,6 +946,13 @@ public partial class SkillCastService : ISkillCastService
             return false;
         }
 
+        if (fields.StateId > 0 && _deathmatch?.IsInDeathmatch(client) == true
+            && Deathmatch.DeathmatchRules.IsStateBlockedInDeathmatch(_stateCatalog.GetRule(fields.StateId).TimeType))
+        {
+            error = ResultCode.NotActableInDeathmatch;
+            return false;
+        }
+
         // A return spell is never learned: only an item casts it (onItemUseEffect), at the item's level; a 400 asking
         // for one is refused like any skill not learned.
         if (fields.Kind == SkillCastKind.Return)
@@ -959,9 +969,9 @@ public partial class SkillCastService : ISkillCastService
         // it, so the learned list is the wrong gate and the prop itself is the authorisation.
         else if (fields.Kind == SkillCastKind.InstanceGame)
         {
-            // StructSkill::Cast's IsHuntaholicLobbyEnterableOwner for 64818; 64827 has no check of its own.
+            // Instance-game warp/exit spells (64816/64817 Deathmatch, 64818 HuntaHolic, 64827 exit).
             skillLevel = 1;
-            error = _huntaholic?.CheckInstanceSkill(client, request.SkillId) ?? ResultCode.NotActable;
+            error = CheckInstanceGameSkill(client, request.SkillId);
             if (error != ResultCode.Success)
             {
                 return false;
@@ -1259,9 +1269,11 @@ public partial class SkillCastService : ISkillCastService
             return false;
         }
 
-        // A healing prop has no script: its skill is the effect (REGION_HEAL_BY_FIELD_PROP and friends), so only a
-        // prop created on this layer qualifies, and the script check is the warp props'.
-        if (kind == SkillCastKind.PropHeal && (_dynamicProps is null || !_dynamicProps.TryGet(instanceId, out _)))
+        // A healing prop has no script: its skill is the effect (REGION_HEAL_BY_FIELD_PROP and friends), either a
+        // dynamic prop created on this layer (HuntaHolic) or a static world healing prop (Deathmatch 126001 / 64815).
+        if (kind == SkillCastKind.PropHeal
+            && (_dynamicProps is null || !_dynamicProps.TryGet(instanceId, out _))
+            && !_fieldPropCatalog.TryGetInstance(instanceId, out _))
         {
             error = ResultCode.NotActable;
             return false;
@@ -1445,6 +1457,87 @@ public partial class SkillCastService : ISkillCastService
         return removed;
     }
 
+    public Deathmatch.SavedDeathmatchBuff[] SnapshotAndRemoveForDeathmatchEnter(GameClient client)
+    {
+        var info = client.ConnectionInfo;
+        var now = ServerClock.Now;
+        var saved = new List<Deathmatch.SavedDeathmatchBuff>();
+        var toRemove = new List<int>();
+        lock (info.BuffLock)
+        {
+            foreach (var buff in info.ActiveBuffs)
+            {
+                var rule = _stateCatalog.GetRule(buff.StateId);
+                if (Deathmatch.DeathmatchRules.IsKeptOnEnter(rule.TimeType))
+                {
+                    continue;
+                }
+
+                toRemove.Add(buff.StateId);
+                if (buff.AuraProjection || Deathmatch.DeathmatchRules.IsErasedOnQuit(rule.TimeType))
+                {
+                    continue;
+                }
+
+                var infinite = buff.EndTick == NeverExpires;
+                var remaining = infinite ? 0u : unchecked((int)(buff.EndTick - now)) is > 0 and var left ? (uint)left : 0u;
+                if (infinite || remaining > 0)
+                {
+                    saved.Add(new Deathmatch.SavedDeathmatchBuff(buff.StateId, buff.StateLevel, remaining, infinite));
+                }
+            }
+        }
+
+        foreach (var stateId in toRemove.Distinct())
+        {
+            RemoveState(client, stateId);
+        }
+
+        return saved.ToArray();
+    }
+
+    public void RestoreDeathmatchBuffs(GameClient client, IReadOnlyList<Deathmatch.SavedDeathmatchBuff> saved)
+    {
+        if (saved is null || saved.Count == 0) return;
+        var now = ServerClock.Now;
+        var any = false;
+        foreach (var buff in saved)
+        {
+            var endTick = buff.Infinite ? NeverExpires : unchecked(now + buff.RemainingTicks);
+            if (ApplyState(client, buff.StateId, 0, buff.StateLevel, now, endTick))
+            {
+                any = true;
+            }
+        }
+
+        if (any)
+        {
+            SendStatRefresh(client, client.ConnectionInfo);
+        }
+    }
+
+    private ResultCode CheckInstanceGameSkill(GameClient client, int skillId)
+    {
+        if (Deathmatch.DeathmatchRules.IsWarpSkill(skillId)
+            || (skillId == Deathmatch.DeathmatchRules.ExitSkill && _deathmatch?.IsInDeathmatch(client) == true))
+        {
+            return _deathmatch?.CheckInstanceSkill(client, skillId) ?? ResultCode.NotActable;
+        }
+
+        return _huntaholic?.CheckInstanceSkill(client, skillId) ?? ResultCode.NotActable;
+    }
+
+    private ResultCode FireInstanceGameSkill(GameClient client, int skillId)
+    {
+        if (Deathmatch.DeathmatchRules.IsWarpSkill(skillId)
+            || (skillId == Deathmatch.DeathmatchRules.ExitSkill && _deathmatch?.IsInDeathmatch(client) == true))
+        {
+            return _deathmatch?.FireInstanceSkill(client, skillId) ?? ResultCode.NotActable;
+        }
+
+        return _huntaholic?.FireInstanceSkill(client, skillId) ?? ResultCode.NotActable;
+    }
+
     private void ApplyBuff(GameClient client, CastableBuffFields fields, int skillLevel, uint now)
     {
         var duration = BuffCurve.DurationTicks(fields, skillLevel);
@@ -1566,7 +1659,8 @@ public partial class SkillCastService : ISkillCastService
                 magical ? DamageKind.Magical : DamageKind.Physical,
                 SkillDamageCurve.HitBonus(fields, info.CharacterLevel, player.ConnectionInfo.CharacterLevel),
                 SkillDamageCurve.CriticalBonus(fields, skillLevel), fields.ElementalType);
-            var competing = _compete?.AreCompeting(client, player) == true;
+            var competing = _compete?.AreCompeting(client, player) == true
+                || _deathmatch?.IsInDeathmatch(player) == true;
             _ethereal?.Hit(client, true, playerHit.Damage, EtherealHit.Skill, competing: competing);
             var hp = _combatService.DamagePlayerByPlayer(client, player, playerHit.Damage, magical);
             ProduceAttackEnergy(client, fields, skillLevel);
@@ -1888,6 +1982,10 @@ public partial class SkillCastService : ISkillCastService
     {
         var info = client.ConnectionInfo;
         var rule = _stateCatalog.GetRule(stateId);
+        if (_deathmatch?.IsInDeathmatch(client) == true && Deathmatch.DeathmatchRules.IsStateBlockedInDeathmatch(rule.TimeType))
+        {
+            return false;
+        }
 
         var pulse = suppliedPulse ?? NewStatePulse(stateId, now, sourceHandle, client);
         ushort stateHandle;
