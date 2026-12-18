@@ -182,14 +182,16 @@ public partial class DeathResurrectionTests
     }
 
     [Test]
-    public void A_resurrection_on_a_character_is_its_own_kind_and_the_creature_scroll_is_not()
+    public void A_resurrection_on_a_character_or_summon_is_its_own_kind()
     {
-        CastableSkillRow Row(bool onCharacter) => new(6001, 504, false, 1, null, 0, new decimal[20], 0m, 0m, 0, 0m,
-            0, 0, 0m, 0m, 0m, 0m, 0m, 0, UseOnCharacter: onCharacter);
+        CastableSkillRow Row(bool onCharacter, bool onSummon) => new(6001, 504, false, 1, null, 0, new decimal[20], 0m, 0m, 0, 0m,
+            0, 0, 0m, 0m, 0m, 0m, 0m, 0, UseOnCharacter: onCharacter, UseOnSummon: onSummon);
 
-        BuffCatalog.TryClassify(Row(true), out var fields).Should().BeTrue();
+        BuffCatalog.TryClassify(Row(true, false), out var fields).Should().BeTrue();
         fields.Kind.Should().Be(SkillCastKind.Resurrection);
-        BuffCatalog.TryClassify(Row(false), out _).Should().BeFalse("6013 resurrects summons only");
+        BuffCatalog.TryClassify(Row(false, true), out var summonFields).Should().BeTrue("summon resurrection skills (e.g. 4202) are supported");
+        summonFields.Kind.Should().Be(SkillCastKind.Resurrection);
+        BuffCatalog.TryClassify(Row(false, false), out _).Should().BeFalse("neither character nor summon target");
     }
 
     [Test]

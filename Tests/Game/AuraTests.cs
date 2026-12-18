@@ -97,13 +97,14 @@ public class BuffCatalogTests
     }
 
     [Test]
-    public void Classify_RefusesHarmfulRegionsButIncludesRegionHealing()
+    public void Classify_IncludesHarmfulRegionDebuffsAndRegionHealing()
     {
         var catalog = Create(
             Row(1, BuffCatalog.AddState, target: 2, harmful: true),
             Row(2, BuffCatalog.AddHp, target: 2, stateId: null));
 
-        catalog.TryGet(1, out _).Should().BeFalse("a harmful region skill needs area resolution");
+        catalog.TryGet(1, out var debuff).Should().BeTrue("harmful region debuffs are resolved as area debuffs");
+        debuff.Kind.Should().Be(SkillCastKind.Debuff);
         catalog.TryGet(2, out var heal).Should().BeTrue(); heal.Kind.Should().Be(SkillCastKind.Heal);
     }
 

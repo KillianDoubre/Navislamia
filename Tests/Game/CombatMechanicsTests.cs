@@ -71,11 +71,19 @@ public class CombatMechanicsTests
     [Test]
     public void The_left_hand_swaps_its_own_weapon_for_the_right_one()
     {
-        var total = new StatBlock { AttackPointRight = 300f, AccuracyRight = 80f };
-        var right = new[] { new StatEffect(StatTarget.AttackPointRight, 100f, false), new StatEffect(StatTarget.AccuracyRight, 10f, false) };
-        var left = new[] { new StatEffect(StatTarget.AttackPointRight, 60f, false) };
+        var calc = new StatCalculator(StatCatalogTestFactory.Create());
+        var rightOnly = calc.Compute(new StatCalculatorInput(StatCatalogTestFactory.KnownJob,
+            new[] { (StatCatalogTestFactory.KnownJob, 10) }, 50,
+            new[] { new StatEffect(StatTarget.AttackPointRight, 100f, false), new StatEffect(StatTarget.AccuracyRight, 10f, false) })).Total;
+        var dual = calc.Compute(new StatCalculatorInput(StatCatalogTestFactory.KnownJob,
+            new[] { (StatCatalogTestFactory.KnownJob, 10) }, 50,
+            new[] { new StatEffect(StatTarget.AttackPointRight, 100f, false), new StatEffect(StatTarget.AccuracyRight, 10f, false) },
+            DualWieldMastery: 10,
+            LeftHandDelta: new WeaponContribution(-40f, -10f, 0f))).Total;
 
-        AttackMechanics.LeftHand(total, right, left).Should().Be((260f, 70f));
+        dual.AttackPointRight.Should().BeApproximately(rightOnly.AttackPointRight, 0.01f);
+        dual.AttackPointLeft.Should().BeApproximately((rightOnly.AttackPointRight - 40f) * 0.64f, 0.01f);
+        dual.AccuracyLeft.Should().BeApproximately((rightOnly.AccuracyRight - 10f) * 0.99f, 0.01f);
     }
 
     [Test]

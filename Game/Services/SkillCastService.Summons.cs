@@ -113,8 +113,13 @@ public partial class SkillCastService
             Cast = new PendingCast(request, fields, level, -1, now, unchecked(now + BuffCurve.CastDelayTicks(fields, level)))
         };
         if (!SummonCasterAlive(pending) || !SummonCanCast(actor)) { Fail(ResultCode.NotActable); return; }
-        var offensive = fields.Kind is SkillCastKind.PhysicalAttack or SkillCastKind.MagicAttack or SkillCastKind.Debuff;
-        if (offensive && !(SkillAreaRules.IsArea(fields.EffectType) && fields.RequiredTarget is 0 or 2))
+        var offensive = fields.Kind is SkillCastKind.PhysicalAttack or SkillCastKind.MagicAttack or SkillCastKind.Debuff
+            || (fields.Kind == SkillCastKind.Hate && fields.EffectType is 900 or 904)
+            || (fields.Kind == SkillCastKind.RemoveBadState && fields.EffectType == BuffCatalog.RemoveGoodStateEffect);
+        var needsNoTarget = fields.Kind == SkillCastKind.CreateItem
+            || (fields.Kind == SkillCastKind.Hate && fields.EffectType is 901 or 903)
+            || (IsAreaDebuff(fields) && fields.RequiredTarget is 0 or 2);
+        if (offensive && !needsNoTarget && !(SkillAreaRules.IsArea(fields.EffectType) && fields.RequiredTarget is 0 or 2))
         {
             if (info.TryResolveMonster(request.Target, out var id) && _monsterState.TryGetInstance(id, out var monster))
             {
@@ -126,7 +131,7 @@ public partial class SkillCastService
                 pending.DamageTarget = new DamageTarget(PlayerTargetId(request.Target), Player: player);
             else { Fail(error); return; }
         }
-        else if (!offensive)
+        else if (!offensive && !needsNoTarget)
         {
             if (fields.Kind == SkillCastKind.Resurrection)
             {
@@ -136,6 +141,11 @@ public partial class SkillCastService
                     || _combatService.ArePlayerEnemies(master, target.Owner)
                     || !(SameParty(master, target.Owner) ? fields.UseOnParty : fields.UseOnNeutral))
                 { Fail(ResultCode.NotActable); return; }
+            }
+            else if (fields.Kind == SkillCastKind.RemoveBadState)
+            {
+                var anchor = SummonAnchor(master, actor, request.Target);
+                if (anchor is null || anchor.Hp <= 0 || anchor.Layer != actor.Layer) { Fail(ResultCode.NotActable); return; }
             }
             else
             {
@@ -222,10 +232,31 @@ public partial class SkillCastService
                 || fields.Target is 21 or 32 or 51 && !SameParty(cast.Master, anchor.Owner))
             { CancelSummonCast(cast.Master, cast.Actor.Handle, true); return; }
         }
+        if (fields.Kind == SkillCastKind.CreateItem)
+        {
+            FireCreateItem(cast.Master, fields);
+            SendSummonSkill(cast, SkillPacketType.Fire, hits);
+            CompleteSummonCast(cast);
+            return;
+        }
+        if (fields.Kind == SkillCastKind.Hate)
+        {
+            ApplyHateSkill(cast.Master, fields, cast.Cast.SkillLevel, now, cast.DamageTarget?.Id ?? -1, cast.Actor.Handle);
+            SendSummonSkill(cast, SkillPacketType.Fire, hits);
+            CompleteSummonCast(cast);
+            return;
+        }
+        if (fields.Kind == SkillCastKind.RemoveBadState)
+        {
+            ApplyDispel(cast.Master, cast.Cast.Request, fields, cast.Cast.SkillLevel, now, cast.DamageTarget?.Id ?? -1, cast.Actor.Handle);
+            SendSummonSkill(cast, SkillPacketType.Fire, hits);
+            CompleteSummonCast(cast);
+            return;
+        }
         if (fields.Kind == SkillCastKind.Debuff)
         {
-            if (cast.DamageTarget is null || !DamageTargetAlive(cast.Master, fields, cast.DamageTarget)
-                || cast.DamageTarget.Monster is not null && _monsterState.LifeVersion(cast.DamageTarget.Id) != cast.TargetLife)
+            if (!IsAreaDebuff(fields) && (cast.DamageTarget is null || !DamageTargetAlive(cast.Master, fields, cast.DamageTarget)
+                || cast.DamageTarget.Monster is not null && _monsterState.LifeVersion(cast.DamageTarget.Id) != cast.TargetLife))
             { CancelSummonCast(cast.Master, cast.Actor.Handle, true); return; }
             ApplySummonDebuff(cast, now);
         }
@@ -236,6 +267,20 @@ public partial class SkillCastService
             hits.Add((-1, hit.Value));
         }
         else if (fields.Kind == SkillCastKind.Aura) ToggleSummonAura(cast, now);
+        else if (fields.Kind == SkillCastKind.Heal && IsGroundHealZone(fields.EffectType))
+        {
+            ScheduleGroundHealZone(cast.Master, cast.Cast.Request, fields, cast.Cast.SkillLevel, now,
+                cast.Actor.Stats.MagicPoint, cast.Actor.Handle);
+        }
+        else if (fields.Kind == SkillCastKind.Heal && IsChainHeal(fields.EffectType))
+        {
+            var anchor = SummonAnchor(cast.Master, cast.Actor, cast.Cast.Request.Target);
+            foreach (var hit in ApplyChainHeal(cast.Master, anchor, fields, cast.Cast.SkillLevel, now,
+                cast.Actor.Stats.MagicPoint, cast.Actor.Handle))
+            {
+                hits.Add((-1, hit));
+            }
+        }
         else
         {
             foreach (var target in SummonSupportTargets(cast, now))
@@ -246,12 +291,23 @@ public partial class SkillCastService
                         cast.Actor.Stats.MagicPoint, cast.Actor.Handle)));
                     NotifySkillHit(new Combat.CombatActor(cast.Master, cast.Actor.Handle), new Combat.CombatActor(target.Owner, target.Summon?.Handle ?? 0), fields);
                 }
-                else if (ApplySupportState(target, fields.StateId, fields.SkillId,
-                    BuffCurve.StateLevel(fields, cast.Cast.SkillLevel), now,
-                    unchecked(now + BuffCurve.DurationTicks(fields, cast.Cast.SkillLevel)), cast.Actor.Handle))
+                else
                 {
-                    RefreshSupportStats(target);
-                    NotifySkillHit(new Combat.CombatActor(cast.Master, cast.Actor.Handle), new Combat.CombatActor(target.Owner, target.Summon?.Handle ?? 0), fields);
+                    var appliedAny = false;
+                    var end = unchecked(now + BuffCurve.DurationTicks(fields, cast.Cast.SkillLevel));
+                    foreach (var (stateId, _) in ResolveSkillStates(fields))
+                    {
+                        if (ApplySupportState(target, stateId, fields.SkillId,
+                            BuffCurve.StateLevel(fields, cast.Cast.SkillLevel), now, end, cast.Actor.Handle))
+                        {
+                            appliedAny = true;
+                        }
+                    }
+                    if (appliedAny)
+                    {
+                        RefreshSupportStats(target);
+                        NotifySkillHit(new Combat.CombatActor(cast.Master, cast.Actor.Handle), new Combat.CombatActor(target.Owner, target.Summon?.Handle ?? 0), fields);
+                    }
                 }
             }
         }
@@ -337,7 +393,8 @@ public partial class SkillCastService
                 var kind = f.Kind == SkillCastKind.MagicAttack ? DamageKind.Magical : DamageKind.Physical;
                 // ProvideAttackerInfo: the summon's hunting expertise against the target's creature type.
                 var expertise = _creatures?.ExpertiseOf(cast.Master.ConnectionInfo, cast.Card) ?? Creatures.CreatureExpertise.None;
-                var raw = damage * expertise.DamageAgainst(target.Player is not null ? Creatures.CreatureExpertise.Human
+                var mult = ExtendedDamageMultiplier(f, cast.Cast.SkillLevel, target.Player, target.Id);
+                var raw = damage * mult * expertise.DamageAgainst(target.Player is not null ? Creatures.CreatureExpertise.Human
                     : target.Monster.Value.CreatureGroup);
                 var hit = target.Player is { } opponent
                     ? _combatService.RollSummonHitOnPlayer(cast.Master, opponent, stats, cast.Card.Level, raw, kind,
@@ -350,6 +407,7 @@ public partial class SkillCastService
                     : _combatService.ApplyDamage(cast.Master, target.Id, cast.Master.ConnectionInfo.GetMonsterHandle(target.Id), hit.Damage, 0);
                 NotifySkillHit(new Combat.CombatActor(cast.Master, cast.Actor.Handle), target.Player is { } playerVictim
                     ? new Combat.CombatActor(playerVictim) : new Combat.CombatActor(cast.Master, MonsterId: target.Id), f, hit);
+                ApplyExtendedAttackEffects(cast.Master, f, cast.Cast.SkillLevel, hit, target.Player, target.Id, hp, now, cast.Actor.Handle);
                 if (target.Monster is not null && hp > 0) _monsterState.AddSummonHate(target.Id, cast.Master, cast.Actor.Handle,
                     HateRules.SkillHate(f.HateMod, f.HateBasic, f.HatePerSkl, cast.Cast.SkillLevel, hit.Damage));
                 _ethereal?.Hit(cast.Master, true, hit.Damage, EtherealHit.Skill, cast.Card);
@@ -364,29 +422,65 @@ public partial class SkillCastService
 
     private void ApplySummonDebuff(SummonCast cast, uint now)
     {
-        var f = cast.Cast.Fields; var target = cast.DamageTarget;
-        var defender = target.Player is { } player ? _statService.Compute(player.ConnectionInfo).Total : _combatService.GetMonsterStats(target.Id);
-        var chance = CastRules.StateLandingChance(f.EffectType, cast.Actor.Stats.MagicAccuracy, defender?.MagicAvoid ?? 0,
-            SkillDamageCurve.HitBonus(f, cast.Card.Level, target.Player?.ConnectionInfo.CharacterLevel ?? target.Monster.Value.Level),
-            f.ProbabilityOnHit, f.ProbabilityIncBySlv, cast.Cast.SkillLevel);
-        if (!CastRules.StateLands(chance, _random.Next(100))) return;
-        var level = BuffCurve.StateLevel(f, cast.Cast.SkillLevel); var end = unchecked(now + BuffCurve.DurationTicks(f, cast.Cast.SkillLevel));
-        if (target.Player is { } victim)
+        var f = cast.Cast.Fields;
+        var states = ResolveSkillStates(f);
+        if (states.Count == 0) return;
+
+        var targets = new List<DamageTarget>();
+        if (IsAreaDebuff(f))
         {
-            if (ApplySupportState(new SupportTarget(victim), f.StateId, f.SkillId, level, now, end, cast.Actor.Handle))
-                RefreshSupportStats(new SupportTarget(victim));
-            return;
+            var radius = Math.Max(f.ValidRange, 5f) * CombatRange.PlayerUnitSize;
+            var center = cast.DamageTarget is not null ? DamagePosition(cast.DamageTarget, now) : cast.Actor.PositionAt(now);
+            targets.AddRange(_monsterState.WithinCurrentRange(center.X, center.Y, radius)
+                .Where(m => m.Layer == cast.Actor.Layer && _monsterState.IsAlive(m.InstanceId) && _monsterState.GetHp(m.InstanceId) > 0)
+                .Select(m => new DamageTarget(m.InstanceId, m)));
+            foreach (var hostile in HostileDamagePlayers(cast.Master, f))
+            {
+                if (hostile.Player.ConnectionInfo.Layer != cast.Actor.Layer) continue;
+                var pos = hostile.Player.ConnectionInfo.PositionAt(now);
+                if (CombatRange.Distance(center.X, center.Y, pos.X, pos.Y) <= radius) targets.Add(hostile);
+            }
         }
-        _monsterState.AddSummonHate(target.Id, cast.Master, cast.Actor.Handle, HateRules.SkillHate(f.HateMod, f.HateBasic, f.HatePerSkl, cast.Cast.SkillLevel, 0));
-        if (!_monsterState.TryAddState(target.Id, f.StateId, f.SkillId, level, now, end,
-            _stateCatalog.GetRule(f.StateId), _stateCatalog.GetRule, out var state, out var removed, cast.Actor.Handle,
-            NewStatePulse(f.StateId, now, cast.Actor.Handle, cast.Master))) return;
-        foreach (var observer in SupportPlayers(cast.Master))
+        else if (cast.DamageTarget is not null)
         {
-            var handle = observer.ConnectionInfo.GetMonsterHandle(target.Id); if (handle == 0) continue;
-            foreach (var old in removed) observer.Connection.Send(GameSkillPackets.BuildStateRemoval(handle, old.StateHandle, (uint)old.StateId));
-            observer.Connection.Send(GameSkillPackets.BuildState(handle, state.StateHandle, (uint)state.StateId,
-                (ushort)state.StateLevel, end, now));
+            targets.Add(cast.DamageTarget);
+        }
+
+        foreach (var target in targets)
+        {
+            foreach (var (stateId, probOverride) in states)
+            {
+                var perState = f with
+                {
+                    StateId = stateId,
+                    ProbabilityOnHit = f.EffectType is 310 or 311 ? probOverride : f.ProbabilityOnHit
+                };
+                var defender = target.Player is { } player ? _statService.Compute(player.ConnectionInfo).Total : _combatService.GetMonsterStats(target.Id);
+                var chance = CastRules.StateLandingChance(perState.EffectType, cast.Actor.Stats.MagicAccuracy, defender?.MagicAvoid ?? 0,
+                    SkillDamageCurve.HitBonus(perState, cast.Card.Level, target.Player?.ConnectionInfo.CharacterLevel ?? target.Monster.Value.Level),
+                    perState.ProbabilityOnHit, perState.ProbabilityIncBySlv, cast.Cast.SkillLevel);
+                if (!CastRules.StateLands(chance, _random.Next(100))) continue;
+                var level = BuffCurve.StateLevel(perState, cast.Cast.SkillLevel);
+                var end = unchecked(now + BuffCurve.DurationTicks(perState, cast.Cast.SkillLevel));
+                if (target.Player is { } victim)
+                {
+                    if (ApplySupportState(new SupportTarget(victim), stateId, perState.SkillId, level, now, end, cast.Actor.Handle))
+                        RefreshSupportStats(new SupportTarget(victim));
+                    continue;
+                }
+
+                _monsterState.AddSummonHate(target.Id, cast.Master, cast.Actor.Handle, HateRules.SkillHate(perState.HateMod, perState.HateBasic, perState.HatePerSkl, cast.Cast.SkillLevel, 0));
+                if (!_monsterState.TryAddState(target.Id, stateId, perState.SkillId, level, now, end,
+                    _stateCatalog.GetRule(stateId), _stateCatalog.GetRule, out var state, out var removed, cast.Actor.Handle,
+                    NewStatePulse(stateId, now, cast.Actor.Handle, cast.Master))) continue;
+                foreach (var observer in SupportPlayers(cast.Master))
+                {
+                    var handle = observer.ConnectionInfo.GetMonsterHandle(target.Id); if (handle == 0) continue;
+                    foreach (var old in removed) observer.Connection.Send(GameSkillPackets.BuildStateRemoval(handle, old.StateHandle, (uint)old.StateId));
+                    observer.Connection.Send(GameSkillPackets.BuildState(handle, state.StateHandle, (uint)state.StateId,
+                        (ushort)state.StateLevel, end, now));
+                }
+            }
         }
     }
 

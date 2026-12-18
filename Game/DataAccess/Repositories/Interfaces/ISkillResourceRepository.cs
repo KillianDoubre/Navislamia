@@ -77,7 +77,14 @@ public enum SkillCastKind
     /// (9503).
     /// </summary>
     PropHeal,
-    Energy
+    Energy,
+
+    /// <summary>
+    /// The effects <c>StructSkill::ProcSkill</c> carries out one by one, with neither a plain hit, a heal nor a state of their
+    /// own: traps, ground zones, chains, corpses, hate, dispels, lottery… Dispatched on the effect type
+    /// (<see cref="Navislamia.Game.Services.Buffs.SpecialEffects"/>).
+    /// </summary>
+    Special
 }
 
 public readonly record struct CastableBuffFields(
@@ -116,7 +123,10 @@ public readonly record struct CastableBuffFields(
     int HateBasic = 0,
     decimal HatePerSkl = 0m,
     int ValidRange = 0, bool UseOnSelf = true, bool UseOnParty = true,
-    bool UseOnNeutral = true, bool UseOnCharacter = true, bool UseOnSummon = true, int ElementalType = 0, decimal CostEnergy = 0m, decimal CostEnergyPerSkl = 0m);
+    bool UseOnNeutral = true, bool UseOnCharacter = true, bool UseOnSummon = true, int ElementalType = 0, decimal CostEnergy = 0m, decimal CostEnergyPerSkl = 0m,
+    bool IsSpellAct = false, bool IsCorpse = false, int CostHp = 0, int CostHpPerSkl = 0, decimal CostHpPer = 0m,
+    decimal CostHpPerSklPer = 0m, decimal CostMpPer = 0m, decimal CostMpPerSklPer = 0m, int RequiredHp = 0, int RequiredMp = 0,
+    int CoolTimeGroup = 0);
 
 /// <summary>The raw fields the catalog classifies into a <see cref="SkillCastKind"/>.</summary>
 public readonly record struct CastableSkillRow(
@@ -155,7 +165,10 @@ public readonly record struct CastableSkillRow(
     int HateBasic = 0,
     decimal HatePerSkl = 0m,
     int ValidRange = 0, bool UseOnSelf = true, bool UseOnParty = true,
-    bool UseOnNeutral = true, bool UseOnSummon = true, int ElementalType = 0, decimal CostEnergy = 0m, decimal CostEnergyPerSkl = 0m);
+    bool UseOnNeutral = true, bool UseOnSummon = true, int ElementalType = 0, decimal CostEnergy = 0m, decimal CostEnergyPerSkl = 0m,
+    bool IsSpellAct = false, bool IsCorpse = false, int CostHp = 0, int CostHpPerSkl = 0, decimal CostHpPer = 0m,
+    decimal CostHpPerSklPer = 0m, decimal CostMpPer = 0m, decimal CostMpPerSklPer = 0m, int RequiredHp = 0, int RequiredMp = 0,
+    int CoolTimeGroup = 0);
 
 /// <summary>A resurrection skill (<c>EF_RESURRECTION</c> 504 or <c>EF_RESURRECTION_WITH_RECOVER</c> 30501).</summary>
 public readonly record struct ResurrectionSkillRow(int SkillId, int EffectType, decimal[] Vars);

@@ -177,6 +177,7 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
     private readonly Stats.IItemStatCatalog _itemStats;
     private readonly IEtherealWear _ethereal;
     private readonly IStateCatalog _states;
+    private readonly IStatService _stats;
 
     public CreatureService(ICreatureCatalog catalog, ICharacterService characters, MonsterWorldState world,
         ICombatService combat, SummonWorldService summons, IPlayerVisibilityService players = null,
@@ -186,8 +187,9 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
         Progression.ITitleService titles = null, IItemWearCatalog wearCatalog = null,
         IItemMatchCatalog itemMatch = null, Stats.IItemStatCatalog itemStats = null,
         Casting.ICastInterrupts castInterrupts = null, IEtherealWear ethereal = null, IStateCatalog states = null,
-        Weight.IInventoryChangeFeed inventory = null)
+        Weight.IInventoryChangeFeed inventory = null, IStatService stats = null)
     {
+        _stats = stats;
         _ethereal = ethereal;
         _states = states;
         if (inventory is not null)
@@ -751,8 +753,30 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
             : info.LearnedSkills.SelectMany(s => _passives.ResolveForSummon(s.Key, s.Value)).ToArray();
         // StructSummon::CalculateStat: bit 23 means MaxSP here. Flat additions precede amplification; the master's
         // m_ParameterForSummon (10031/10032) adds to and amplifies max HP, MP, SP and the HP/MP regeneration.
-        var worn = ItemEffectsOf(info, card).Select(e => e.Target == StatTarget.MaxStamina
-            ? e with { Target = StatTarget.MaxSp } : e).ToArray();
+        var skills = SkillsOf(info, card);
+        CreatureItemRatios? itemRatios = null;
+        if (_passives is not null)
+        {
+            foreach (var (skillId, level) in skills)
+            {
+                if (level > 0 && _passives.ItemExpert(skillId) is { } ratios)
+                {
+                    itemRatios = ratios;
+                    break;
+                }
+            }
+        }
+
+        var worn = ItemEffectsOf(info, card).Select(e =>
+        {
+            var mapped = e.Target == StatTarget.MaxStamina ? e with { Target = StatTarget.MaxSp } : e;
+            if (itemRatios is { } r && !mapped.IsPercent)
+            {
+                var scale = r.Of(mapped.Target);
+                if (scale != 1f) mapped = mapped with { Value = mapped.Value * scale };
+            }
+            return mapped;
+        }).ToArray();
         StatCalculator.ApplyEffects(block, worn, masterSp);
 
         if (_passives is null)
@@ -760,13 +784,28 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
             return block;
         }
 
-        // The summon's own passives (StructSummon::applyPassiveSkillEffect): a summon carries no weapon, so only
-        // the passives that need none apply.
-        var effects = SkillsOf(info, card).SelectMany(skill => _passives.Resolve(skill.Key, skill.Value, null))
+        // The summon's own passives (StructSummon::applyPassiveSkillEffect): armor class is checked for 10010.
+        var wornArmor = WornArmorTypeOf(info, card);
+        var wearer = new PassiveWearer(null, false, wornArmor);
+        var effects = skills.SelectMany(skill => wornArmor is null
+                ? _passives.Resolve(skill.Key, skill.Value, null)
+                : _passives.Resolve(skill.Key, wearer, skill.Value))
             .ToArray();
         if (effects.Length > 0)
         {
             StatCalculator.ApplyEffects(block, effects);
+        }
+
+        // Master's 32302 (master stats -> summon) and 32303 (summon stats -> summon).
+        var masterParamEffects = info.LearnedSkills
+            .SelectMany(s => (_passives.ResolveParamBased(s.Key, s.Value) ?? Array.Empty<ParamBasedEffect>())
+                .Select(e => SkillEnchantCatalog.ApplyParam(s.Key, s.Value, e, info.LearnedSkills)))
+            .Where(e => e.Source is ParamSource.Master or ParamSource.Summon)
+            .ToArray();
+        if (masterParamEffects.Length > 0)
+        {
+            var masterBlock = _stats?.Compute(info).Total;
+            ApplySummonParamEffects(block, masterBlock, masterParamEffects);
         }
 
         return block;
@@ -778,6 +817,59 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
         var expertise = CreatureExpertise.From(SkillsOf(info, card)
             .Select(skill => (_passives.HuntingTraining(skill.Key), (int)skill.Value)));
         return expertise.IsEmpty ? CreatureExpertise.None : expertise;
+    }
+
+    private ItemType? WornArmorTypeOf(ConnectionInfo info, CreatureCard card)
+    {
+        if (_itemMatch is null) return null;
+        lock (info.SummonLock)
+        {
+            foreach (var item in card.Equipment)
+            {
+                if (item.Exhausted) continue;
+                if (_itemMatch.TryGetFields(item.ResourceId, out var fields)
+                    && fields.Group == ItemGroup.Armor)
+                {
+                    return fields.Class;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static void ApplySummonParamEffects(StatBlock summon, StatBlock master,
+        IReadOnlyList<ParamBasedEffect> effects)
+    {
+        var additions = new List<StatEffect>();
+        foreach (var effect in effects)
+        {
+            var source = effect.Source == ParamSource.Master ? master : summon;
+            if (source is null) continue;
+            var paramSum = effect.Sum(source, parametersOnly: true);
+            var attrSum = effect.Sum(source, parametersOnly: false);
+            if (effect.TargetA != 0 && effect.RatioA != 0f)
+            {
+                foreach (var target in ParameterBitset.Decode(effect.TargetA))
+                {
+                    var basis = ParameterBitset.IsParameter(target) ? paramSum : attrSum;
+                    if (basis != 0f) additions.Add(new StatEffect(target, basis * effect.RatioA, false));
+                }
+            }
+
+            if (effect.TargetB != 0 && effect.RatioB != 0f)
+            {
+                foreach (var target in ParameterBitset.DecodeSecond(effect.TargetB))
+                {
+                    if (attrSum != 0f) additions.Add(new StatEffect(target, attrSum * effect.RatioB, false));
+                }
+            }
+        }
+
+        if (additions.Count > 0)
+        {
+            StatCalculator.ApplyEffects(summon, additions);
+        }
     }
 
     private StatEffect[] ItemEffectsOf(ConnectionInfo info, CreatureCard card)
@@ -993,9 +1085,12 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
 
         var info = player.ConnectionInfo;
         var (px, py) = info.PositionAt(ServerClock.Now);
+        var (activeRatio, inactiveRatio) = PassiveModifiers.SummonExpRatios(info.RulePassives);
         var supplied = false;
+        var activeIds = new HashSet<long>();
         foreach (var (card, presence) in OutCards(info))
         {
+            activeIds.Add(card.ItemId);
             if (presence.Hp <= 0 || SummonProgression.IsExpLimitReached(card.Exp, _catalog.NeedExp))
             {
                 continue;
@@ -1007,7 +1102,8 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
                 continue;
             }
 
-            var gain = card.Level < info.CharacterLevel ? Math.Max(0, exp) : 0;
+            var scaled = (long)(Math.Max(0, exp) * activeRatio);
+            var gain = card.Level < info.CharacterLevel ? scaled : 0;
             if (ExpSavers.SummonTakesBonus(save, card.Level, info.CharacterLevel))
             {
                 supplied = true;
@@ -1017,6 +1113,32 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
             if (gain > 0)
             {
                 GainExperience(player, card, gain);
+            }
+        }
+
+        // EF_AMPLIFY_EXP_FOR_SUMMON (32001, skill 1821): formed but inactive summons take inactiveRatio of hunting exp.
+        if (inactiveRatio > 0f && exp > 0 && info.SummonSlots is { Length: > 0 })
+        {
+            var inactiveGain = (long)(exp * inactiveRatio);
+            if (inactiveGain > 0)
+            {
+                List<CreatureCard> inactive;
+                lock (info.SummonLock)
+                {
+                    inactive = info.SummonSlots
+                        .Where(slotId => slotId != 0 && !activeIds.Contains(slotId)
+                            && info.CreatureCards.TryGetValue(slotId, out var c) && c.HasSummon)
+                        .Select(slotId => info.CreatureCards[slotId])
+                        .ToList();
+                }
+
+                foreach (var card in inactive)
+                {
+                    if (card.Level < info.CharacterLevel && !SummonProgression.IsExpLimitReached(card.Exp, _catalog.NeedExp))
+                    {
+                        GainExperience(player, card, inactiveGain);
+                    }
+                }
             }
         }
 
@@ -2657,6 +2779,7 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
             CardHandle = card.Handle,
             Code = card.SummonCode,
             Name = card.SummonName,
+            CreatureGroup = resource.Type,
             Level = card.Level,
             Sp = card.Sp,
             Hp = hp,

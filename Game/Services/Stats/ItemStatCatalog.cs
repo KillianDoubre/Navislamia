@@ -202,19 +202,13 @@ public class ItemStatCatalog : IItemStatCatalog
         }
     }
 
-    private static void AppendParameter(bool resistance, bool isPercent, decimal mask, decimal amount,
+    private static void AppendParameter(bool second, bool isPercent, decimal mask, decimal amount,
         ref List<StatEffect> effects)
     {
-        var value = (float)amount;
-        if (mask <= 0 || mask > uint.MaxValue || value == 0f)
-        {
-            return;
-        }
-
-        foreach (var target in (resistance ? ParameterBitset.DecodeResistance((uint)mask) : ParameterBitset.Decode((uint)mask)))
+        foreach (var template in ParameterBitset.Templates(mask, second, amount, 0m, isPercent))
         {
             effects ??= new List<StatEffect>();
-            effects.Add(new StatEffect(target, value, isPercent));
+            effects.Add(template.Resolve(0));
         }
     }
 

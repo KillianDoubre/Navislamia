@@ -20,6 +20,11 @@ public enum SkillHitType : byte
 {
     Damage = 0,
     MagicDamage = 1,
+
+    /// <summary>The damage record, then where the target is pushed to (<c>x</c>, <c>y</c>, <c>speed</c>, <c>knock_back_time</c>).</summary>
+    DamageWithKnockBack = 2,
+
+    /// <summary>An outcome without an amount: <c>bResult</c> and a <see cref="SkillResultType"/>.</summary>
     Result = 10,
     AddHp = 20,
     AddMp = 21,
@@ -29,7 +34,27 @@ public enum SkillHitType : byte
     /// <c>SHT_REBIRTH</c>: <c>TS_SC_SKILL__HIT_REBIRTH</c> = target_hp, nIncHP, nIncMP, nRecoveryEXP, target_mp,
     /// every field int32 at Epic 7.3 (rzu <c>TS_SC_SKILL.h</c>, <c>target_mp</c> int32 from EPIC_7_1).
     /// </summary>
-    Rebirth = 23
+    Rebirth = 23,
+
+    /// <summary>The caster's charge: <c>bResult</c>, <c>x</c>, <c>y</c>, <c>face</c>, <c>speed</c>.</summary>
+    Rush = 30,
+    ChainDamage = 40,
+    ChainMagicDamage = 41,
+    ChainHeal = 42
+}
+
+/// <summary><c>SkillResult::SuccessType</c>, the second field of a <see cref="SkillHitType.Result"/>.</summary>
+public enum SkillResultType
+{
+    AddState = 10,
+    RemoveState = 11,
+    AddHate = 12,
+    TurnOn = 21,
+    TurnOff = 22,
+    SummonDead = 30,
+    TargetDead = 31,
+    CreateItem = 40,
+    RespawnMonster = 41
 }
 
 /// <summary>
@@ -43,7 +68,13 @@ public enum SkillHitType : byte
 /// is the damage hit's <c>flag</c> (int32 @14), with the <c>ATTACK_INFO__FLAG</c> values.
 /// </remarks>
 public readonly record struct SkillHit(SkillHitType Type, uint TargetHandle, int TargetStat, int IncStat,
-    byte Flag = 0, int IncMp = 0, int RecoveryExp = 0, int TargetMp = 0, byte ElementalType = 0);
+    byte Flag = 0, int IncMp = 0, int RecoveryExp = 0, int TargetMp = 0, byte ElementalType = 0,
+    float X = 0, float Y = 0, float Face = 0, byte Speed = 0, uint KnockBackTime = 0, uint From = 0)
+{
+    /// <summary>A hit with no amount: whether it took, and what it did.</summary>
+    public static SkillHit Outcome(uint target, bool success, SkillResultType type) =>
+        new(SkillHitType.Result, target, success ? 1 : 0, (int)type);
+}
 
 /// <summary>
 /// <c>TS_SC_SKILL</c> (401) and <c>TS_SC_STATE</c> (505), Epic 7.3 layouts.
@@ -117,13 +148,46 @@ public static class GameSkillPackets
                 var record = s.Slice(HeaderSize + SkillFixedSize + UnionSize + i * HitStride, HitStride);
                 record[0] = (byte)entry.Type;
                 BinaryPrimitives.WriteUInt32LittleEndian(record.Slice(1, 4), entry.TargetHandle);
-                if (entry.Type is SkillHitType.Damage or SkillHitType.MagicDamage)
+                if (entry.Type is SkillHitType.Damage or SkillHitType.MagicDamage or SkillHitType.DamageWithKnockBack
+                    or SkillHitType.ChainDamage or SkillHitType.ChainMagicDamage)
                 {
                     // HIT_DAMAGE_INFO: target_hp, damage_type, damage, flag, elemental_damage[7].
                     BinaryPrimitives.WriteInt32LittleEndian(record.Slice(5, 4), entry.TargetStat);
                     record[9] = entry.ElementalType;
                     BinaryPrimitives.WriteInt32LittleEndian(record.Slice(10, 4), entry.IncStat);
                     BinaryPrimitives.WriteInt32LittleEndian(record.Slice(14, 4), entry.Flag);
+                    if (entry.Type == SkillHitType.DamageWithKnockBack)
+                    {
+                        BinaryPrimitives.WriteSingleLittleEndian(record.Slice(32, 4), entry.X);
+                        BinaryPrimitives.WriteSingleLittleEndian(record.Slice(36, 4), entry.Y);
+                        record[40] = entry.Speed;
+                        BinaryPrimitives.WriteUInt32LittleEndian(record.Slice(41, 4), entry.KnockBackTime);
+                    }
+                    else if (entry.Type is SkillHitType.ChainDamage or SkillHitType.ChainMagicDamage)
+                    {
+                        BinaryPrimitives.WriteUInt32LittleEndian(record.Slice(32, 4), entry.From);
+                    }
+                }
+                else if (entry.Type == SkillHitType.Result)
+                {
+                    // HIT_RESULT: bResult, success_type.
+                    record[5] = entry.TargetStat != 0 ? (byte)1 : (byte)0;
+                    BinaryPrimitives.WriteInt32LittleEndian(record.Slice(6, 4), entry.IncStat);
+                }
+                else if (entry.Type == SkillHitType.Rush)
+                {
+                    // HIT_RUSH: bResult, x, y, face, speed.
+                    record[5] = entry.TargetStat != 0 ? (byte)1 : (byte)0;
+                    BinaryPrimitives.WriteSingleLittleEndian(record.Slice(6, 4), entry.X);
+                    BinaryPrimitives.WriteSingleLittleEndian(record.Slice(10, 4), entry.Y);
+                    BinaryPrimitives.WriteSingleLittleEndian(record.Slice(14, 4), entry.Face);
+                    record[18] = entry.Speed;
+                }
+                else if (entry.Type == SkillHitType.ChainHeal)
+                {
+                    BinaryPrimitives.WriteInt32LittleEndian(record.Slice(5, 4), entry.TargetStat);
+                    BinaryPrimitives.WriteInt32LittleEndian(record.Slice(9, 4), entry.IncStat);
+                    BinaryPrimitives.WriteUInt32LittleEndian(record.Slice(13, 4), entry.From);
                 }
                 else if (entry.Type == SkillHitType.AddHpMpSp)
                 {

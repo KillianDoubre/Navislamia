@@ -32,4 +32,21 @@ public interface ISkillPassiveCatalog
     /// seconds lengthen the double summon. 0 for any other skill.
     /// </summary>
     decimal FirstVar(int skillId) => 0m;
+
+    /// <summary>The same, with the armour known too (<c>EF_ARMOR_MASTERY</c>, 10010, a creature's).</summary>
+    IReadOnlyList<StatEffect> Resolve(int skillId, PassiveWearer wearer, int skillLevel) =>
+        Resolve(skillId, skillLevel, wearer.Weapon, wearer.Shield);
+
+    /// <summary>The effects a passive takes from other stats (32301-32304), empty for any other skill.</summary>
+    IReadOnlyList<ParamBasedEffect> ResolveParamBased(int skillId, int skillLevel) => System.Array.Empty<ParamBasedEffect>();
+
+    /// <summary>What a passive bound to states (32292) gives while one of them is active.</summary>
+    IReadOnlyList<StatEffect> ResolveWhile(int skillId, int skillLevel, IReadOnlyCollection<int> activeStates) =>
+        System.Array.Empty<StatEffect>();
+
+    /// <summary>The item ratios of an <c>EF_SUMMON_ITEM_EXPERT</c> skill (10046), null for any other.</summary>
+    CreatureItemRatios? ItemExpert(int skillId) => null;
+
+    /// <summary>A passive that is a rule (<see cref="PassiveModifiers"/>), null for any other or without its weapon.</summary>
+    ActivePassive ResolveRule(int skillId, int skillLevel, PassiveWearer wearer) => null;
 }

@@ -17,6 +17,7 @@ public partial class CombatService
         uint attackType = EnergyProcs.NormalAttack, int element = 0, bool attackProcs = true, int skillId = 0)
     {
         if (attacker.Owner is null || target.Owner is null) return;
+        if ((hit.Flags & HitFlags.Miss) == 0) RecoverFromHit(attacker, target, hit, attackType, attackProcs);
         if ((hit.Flags & HitFlags.Miss) == 0 && attackProcs)
         {
             RunStateProcs(attacker, target, StateProcEvent.Attack, attackType, element);

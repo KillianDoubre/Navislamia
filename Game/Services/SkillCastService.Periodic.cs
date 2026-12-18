@@ -83,6 +83,12 @@ public partial class SkillCastService
         {
             if (target.Hp <= 0) break;
             var state = original;
+            var stateRule = _stateCatalog.GetRule(state.StateId);
+            if (stateRule.EffectType == Combat.StateCombatModifiers.AreaStatePulse)
+            {
+                ProcessAreaStatePulse(target, state, stateRule, list, gate, now);
+                continue;
+            }
             var rule = _stateCatalog.Periodic(state.StateId);
             if (!Due(state, rule, now, out var fire, out var final)) continue;
             var caster = StateCaster(target.Owner, state.SourceHandle);
@@ -173,6 +179,82 @@ public partial class SkillCastService
     }
 
     private static int SaturatedAdd(int first, int second) => (int)Math.Min(int.MaxValue, (long)first + second);
+
+    /// <summary>
+    /// State effect 88 (area state pulse): every <c>value_2</c> seconds, applies state <c>value_0</c> for
+    /// <c>value_6</c> seconds to nearby units within <c>value_1 * 12</c> (hostiles for harmful states, allies for beneficial).
+    /// </summary>
+    private void ProcessAreaStatePulse(SupportTarget bearer, ActiveBuff state, Casting.StateRule rule,
+        List<ActiveBuff> list, System.Threading.Lock gate, uint now)
+    {
+        var values = rule.Values;
+        if (values is null || values.Length == 0) return;
+        decimal Val(int i) => i < values.Length ? values[i] : 0m;
+        var pulsedStateId = (int)Val(0);
+        if (pulsedStateId <= 0) return;
+
+        var intervalSec = Math.Max(1m, Val(2));
+        var intervalTicks = Math.Max(1u, ServerClock.FromSeconds(intervalSec));
+        var lastFire = state.Pulse?.LastFire ?? state.StartTick;
+        if (unchecked((int)(now - unchecked(lastFire + intervalTicks))) < 0) return;
+
+        var pulse = state.Pulse ?? new StatePulse(state.StartTick, 0);
+        lock (gate)
+        {
+            var index = list.IndexOf(state);
+            if (index < 0) return;
+            if (state.Pulse is null) list[index] = state with { Pulse = pulse };
+            pulse.LastFire = now;
+            pulse.LastUpdateTick = now;
+        }
+
+        var radius = Math.Max(3f, (float)Val(1)) * CombatRange.PlayerUnitSize;
+        var durationSec = Math.Max(3m, Val(6));
+        var durationTicks = ServerClock.FromSeconds(durationSec);
+        var end = unchecked(now + durationTicks);
+        var (cx, cy) = bearer.Position(now);
+        var pulsedRule = _stateCatalog.GetRule(pulsedStateId);
+        var level = Math.Max(1, state.StateLevel);
+
+        if (pulsedRule.IsHarmful)
+        {
+            var synthetic = new DataAccess.Repositories.Interfaces.CastableBuffFields(
+                state.SkillId, DataAccess.Repositories.Interfaces.SkillCastKind.Debuff, pulsedStateId, 0,
+                Array.Empty<decimal>(), durationSec, 0m, level, 0m, 0, 0, 0m, 0m, 0m, 0m, 0m, 1,
+                ProbabilityOnHit: (int)(Val(8) > 0m ? Val(8) : 100m), IsHarmful: true);
+
+            foreach (var monster in _monsterState.WithinCurrentRange(cx, cy, radius))
+            {
+                if (monster.Layer != bearer.Layer || !_monsterState.IsAlive(monster.InstanceId) || _monsterState.GetHp(monster.InstanceId) <= 0)
+                    continue;
+                ApplyDebuffToMonster(bearer.Owner, synthetic, 1, now, monster.InstanceId, bearer.Summon?.Handle ?? 0);
+            }
+
+            foreach (var hostile in HostileDamagePlayers(bearer.Owner, synthetic with { UseOnCharacter = true }))
+            {
+                if (hostile.Player.ConnectionInfo.Layer != bearer.Layer) continue;
+                var pos = hostile.Player.ConnectionInfo.PositionAt(now);
+                if (CombatRange.Distance(cx, cy, pos.X, pos.Y) <= radius)
+                {
+                    ApplyPlayerDebuff(bearer.Owner, hostile.Player, synthetic, 1, now);
+                }
+            }
+        }
+        else
+        {
+            foreach (var ally in SupportUnits(bearer.Owner))
+            {
+                if (ally.Layer != bearer.Layer || ally.Hp <= 0 || _combatService.ArePlayerEnemies(bearer.Owner, ally.Owner))
+                    continue;
+                var pos = ally.Position(now);
+                if (CombatRange.Distance(cx, cy, pos.X, pos.Y) > radius) continue;
+                if (ApplySupportState(ally, pulsedStateId, state.SkillId, level, now, end, bearer.Handle))
+                {
+                    RefreshSupportStats(ally);
+                }
+            }
+        }
+    }
 
     private void SendUnitPulse(SupportTarget target, ActiveBuff state, uint source, StateResultType type, int amount,
         int value, bool final, int total, long monster)

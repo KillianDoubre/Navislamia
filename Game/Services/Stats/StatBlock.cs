@@ -59,6 +59,9 @@ public class StatBlock
     public float PhysicalPenetration { get; set; }
     public float PhysicalPenetrationRatio { get; set; }
 
+    public float HpRegenStop { get; set; }
+    public float MpRegenStop { get; set; }
+
     public float MaxHp { get; set; }
     public float MaxMp { get; set; }
     public float MaxSp { get; set; }
@@ -113,6 +116,17 @@ public class StatBlock
             case StatTarget.MaxSp: MaxSp += value; break;
             case StatTarget.MaxStamina: MaxStamina += value; break;
             case StatTarget.MaxChaos: MaxChaos += value; break;
+            case StatTarget.PerfectBlock: PerfectBlock += value; break;
+            case StatTarget.PhysicalDefIgnore: PhysicalDefIgnore += value; break;
+            case StatTarget.PhysicalDefIgnoreRatio: PhysicalDefIgnoreRatio += value; break;
+            case StatTarget.MagicalDefIgnore: MagicalDefIgnore += value; break;
+            case StatTarget.MagicalDefIgnoreRatio: MagicalDefIgnoreRatio += value; break;
+            case StatTarget.PhysicalPenetration: PhysicalPenetration += value; break;
+            case StatTarget.PhysicalPenetrationRatio: PhysicalPenetrationRatio += value; break;
+            case StatTarget.MagicalPenetration: MagicalPenetration += value; break;
+            case StatTarget.MagicalPenetrationRatio: MagicalPenetrationRatio += value; break;
+            case StatTarget.HpRegenStop: HpRegenStop += value; break;
+            case StatTarget.MpRegenStop: MpRegenStop += value; break;
         }
     }
 
@@ -167,6 +181,17 @@ public class StatBlock
         StatTarget.MaxSp => MaxSp,
         StatTarget.MaxStamina => MaxStamina,
         StatTarget.MaxChaos => MaxChaos,
+        StatTarget.PerfectBlock => PerfectBlock,
+        StatTarget.PhysicalDefIgnore => PhysicalDefIgnore,
+        StatTarget.PhysicalDefIgnoreRatio => PhysicalDefIgnoreRatio,
+        StatTarget.MagicalDefIgnore => MagicalDefIgnore,
+        StatTarget.MagicalDefIgnoreRatio => MagicalDefIgnoreRatio,
+        StatTarget.PhysicalPenetration => PhysicalPenetration,
+        StatTarget.PhysicalPenetrationRatio => PhysicalPenetrationRatio,
+        StatTarget.MagicalPenetration => MagicalPenetration,
+        StatTarget.MagicalPenetrationRatio => MagicalPenetrationRatio,
+        StatTarget.HpRegenStop => HpRegenStop,
+        StatTarget.MpRegenStop => MpRegenStop,
         _ => 0f
     };
 }

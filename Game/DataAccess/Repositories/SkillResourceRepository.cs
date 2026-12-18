@@ -112,7 +112,10 @@ public class SkillResourceRepository : ISkillResourceRepository
                 skill.HateMod,
                 skill.HateBasic,
                 skill.HatePerSkill, skill.ValidRange, skill.UseOnSelf, skill.UseOnParty,
-                skill.UseOnNeutral, skill.UseOnSummon, (int)skill.ElementalType, skill.CostEnergy, skill.CostEnergyPerSkl))
+                skill.UseOnNeutral, skill.UseOnSummon, (int)skill.ElementalType, skill.CostEnergy, skill.CostEnergyPerSkl,
+                // The column named is_physical_act here is the table's is_spell_act: set on the spells, clear on the blows.
+                skill.IsPhysicalAct, skill.IsCorpse, skill.CostHp, skill.CostHpPerSkl, skill.CostHpPer, skill.CostHpPerSklPer,
+                skill.CostMpPer, skill.CostMpPerSklPer, skill.RequiredHp, skill.RequiredMp, skill.CoolTimeGroupId))
             .ToList();
     }
 
@@ -173,7 +176,10 @@ public class SkillResourceRepository : ISkillResourceRepository
                 skill.HateMod,
                 skill.HateBasic,
                 skill.HatePerSkill, skill.ValidRange, skill.UseOnSelf, skill.UseOnParty,
-                skill.UseOnNeutral, skill.UseOnSummon, (int)skill.ElementalType, skill.CostEnergy, skill.CostEnergyPerSkl))
+                skill.UseOnNeutral, skill.UseOnSummon, (int)skill.ElementalType, skill.CostEnergy, skill.CostEnergyPerSkl,
+                // The column named is_physical_act here is the table's is_spell_act: set on the spells, clear on the blows.
+                skill.IsPhysicalAct, skill.IsCorpse, skill.CostHp, skill.CostHpPerSkl, skill.CostHpPer, skill.CostHpPerSklPer,
+                skill.CostMpPer, skill.CostMpPerSklPer, skill.RequiredHp, skill.RequiredMp, skill.CoolTimeGroupId))
             .ToList();
     }
 

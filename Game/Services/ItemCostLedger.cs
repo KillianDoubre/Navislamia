@@ -18,6 +18,9 @@ public interface IItemCostLedger
 
     /// <summary>Erases <paramref name="count"/> units, stack by stack, with their 254/255; false when fewer were there.</summary>
     Task<bool> SpendAsync(GameClient client, int itemCode, long count);
+
+    /// <summary>Grants <paramref name="count"/> units of <paramref name="itemCode"/> to the player's bag (9001 item creation skills).</summary>
+    Task<bool> GrantAsync(GameClient client, int itemCode, long count) => Task.FromResult(false);
 }
 
 public sealed class ItemCostLedger : IItemCostLedger
@@ -65,5 +68,27 @@ public sealed class ItemCostLedger : IItemCostLedger
         }
 
         return count <= 0;
+    }
+
+    public async Task<bool> GrantAsync(GameClient client, int itemCode, long count)
+    {
+        if (itemCode <= 0 || count <= 0) return false;
+        try
+        {
+            var item = await _characters.AddItemAsync(client.ConnectionInfo.CharacterName, itemCode, count);
+            if (item is null) return false;
+            foreach (var packet in GameCharacterPackets.BuildInventory(new[] { item }))
+            {
+                client.Connection.Send(packet);
+            }
+
+            return true;
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(exception, "Could not grant created item {itemCode} x{count} for {clientTag}",
+                itemCode, count, client.ClientTag);
+            return false;
+        }
     }
 }

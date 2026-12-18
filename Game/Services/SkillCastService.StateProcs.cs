@@ -17,6 +17,22 @@ public partial class SkillCastService
                 | (fields.Kind == SkillCastKind.PhysicalAttack ? EnergyProcs.PhysicalSkill : EnergyProcs.MagicalSkill),
             fields.ElementalType, skillId: fields.SkillId);
 
+    /// <summary>HP and MP given to or taken from a living summon, between one point of HP and its maxima.</summary>
+    public void ChangeSummonVitals(CombatActor unit, int hp, int mp)
+    {
+        var info = unit.Owner.ConnectionInfo;
+        Creatures.CreatureCard card; SummonPresence summon;
+        lock (info.SummonLock)
+        {
+            card = info.CreatureCards.Values.FirstOrDefault(c => c.SummonHandle == unit.SummonHandle);
+            summon = Array.Find(info.Summons, s => s.Handle == unit.SummonHandle);
+        }
+        if (card is null || summon is not { Hp: > 0 }) return;
+        _creatures?.SetSummonVitals(unit.Owner, card,
+            (int)Math.Clamp((long)summon.Hp + hp, 1L, Math.Max(summon.Hp, SupportAmount(summon.Stats.MaxHp))),
+            (int)Math.Clamp((long)summon.Mp + mp, 0L, Math.Max(summon.Mp, SupportAmount(summon.Stats.MaxMp))));
+    }
+
     /// <summary>StructStateProc::Proc: AddState from the proc owner, then subtract MP even if stacking refuses.</summary>
     public void ApplyCombatState(CombatActor target, CombatActor source, StateProc proc)
     {
@@ -69,16 +85,7 @@ public partial class SkillCastService
         { _monsterState.ChangeMp(source.MonsterId, -proc.MpCost, SupportAmount(stats?.MaxMp ?? 0)); return; }
         if (source.IsSummon)
         {
-            var info = source.Owner.ConnectionInfo;
-            Creatures.CreatureCard card; SummonPresence summon;
-            lock (info.SummonLock)
-            {
-                card = info.CreatureCards.Values.FirstOrDefault(c => c.SummonHandle == source.SummonHandle);
-                summon = Array.Find(info.Summons, s => s.Handle == source.SummonHandle);
-            }
-            if (card is null || summon is null) return;
-            _creatures?.SetSummonVitals(source.Owner, card, summon.Hp,
-                (int)Math.Clamp((long)summon.Mp - proc.MpCost, 0, SupportAmount(stats?.MaxMp ?? 0)));
+            ChangeSummonVitals(source, 0, -proc.MpCost);
         }
         else
         {

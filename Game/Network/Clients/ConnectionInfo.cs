@@ -28,6 +28,12 @@ public class ConnectionInfo
     public IReadOnlyList<StatEffect> ItemEffects { get; set; } = Array.Empty<StatEffect>();
     public IReadOnlyList<StatEffect> PassiveEffects { get; set; } = Array.Empty<StatEffect>();
     public IReadOnlyList<StatEffect> BuffEffects { get; set; } = Array.Empty<StatEffect>();
+
+    /// <summary>What the passives take from other stats, the character's own or its main summon's (32301, 32304).</summary>
+    public IReadOnlyList<ParamBasedEffect> ParamEffects { get; set; } = Array.Empty<ParamBasedEffect>();
+
+    /// <summary>The learned passives that are rules and not stats (<see cref="PassiveModifiers"/>).</summary>
+    public IReadOnlyList<ActivePassive> RulePassives { get; set; } = Array.Empty<ActivePassive>();
     public int MainTitleId { get; set; }
     public IReadOnlyList<StatEffect> TitleEffects { get; set; } = Array.Empty<StatEffect>();
 
@@ -36,6 +42,8 @@ public class ConnectionInfo
 
     /// <summary>The tick before which the main title may not change again (<c>m_tRemainTitleTime</c>). Session only.</summary>
     public uint MainTitleLockedUntil { get; set; }
+
+    /// <summary><c>GetWeaponClass</c>: the main-hand weapon's class, the double one with its twin in the other hand.</summary>
     public ItemType? EquippedWeapon { get; set; }
 
     /// <summary><c>IsWearShield</c>: a shield (class 210) in the shield slot, what shield-only passives ask for.</summary>
@@ -974,6 +982,8 @@ public class ConnectionInfo
         ItemEffects = Array.Empty<StatEffect>();
         PassiveEffects = Array.Empty<StatEffect>();
         BuffEffects = Array.Empty<StatEffect>();
+        ParamEffects = Array.Empty<ParamBasedEffect>();
+        RulePassives = Array.Empty<ActivePassive>();
         MainTitleId = 0;
         TitleSignature = null;
         TitleHeldItems = null;

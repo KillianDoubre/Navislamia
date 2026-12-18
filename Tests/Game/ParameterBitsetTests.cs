@@ -16,14 +16,14 @@ public class ParameterBitsetTests
     [TestCase(16, StatTarget.Critical)]
     [TestCase(21, StatTarget.MaxHp)]
     [TestCase(22, StatTarget.MaxMp)]
-    [TestCase(29, StatTarget.MaxWeight)]
+    [TestCase(30, StatTarget.MaxWeight)]
     public void Resolve_MapsBitToTheTooltipBitsetEntry(int bit, StatTarget expected)
     {
         ParameterBitset.Resolve(bit).Should().Be(expected);
     }
 
     [TestCase(26)]
-    [TestCase(30)]
+    [TestCase(29)]
     [TestCase(31)]
     [TestCase(-1)]
     [TestCase(99)]
@@ -55,7 +55,7 @@ public class ParameterBitsetTests
     [Test]
     public void Decode_SkipsBitsWithNoEpic73Field()
     {
-        ParameterBitset.Decode(1073741824).Should().BeEmpty();
+        ParameterBitset.Decode(536870912).Should().BeEmpty();
         ParameterBitset.Decode(0).Should().BeEmpty();
     }
 }
