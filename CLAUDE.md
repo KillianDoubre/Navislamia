@@ -154,8 +154,8 @@ The summon socle's server-to-client layouts live in `GameSummonPackets`, sized f
 (306)` 15, `TS_SC_SUMMON_EVOLUTION (307)` 38, `TS_SC_MOUNT_SUMMON (320)` 24,
 `TS_SC_UNMOUNT_SUMMON (321)` 16. Epic 7.3 gives the name field 19 bytes — 18 usable
 characters plus the nul terminator — and `bool` one byte, which is what fixes the 320 size.
-301 and 305 are emitted by `CreatureService` (formation, login, summon, unsummon; see *Apprivoisement et
-invocation des créatures*); 307, 320 and 321 by evolution and riding (`socle-invocations-progression.md`); 302 and
+301 and 305 are emitted by `CreatureService` (formation, login, summon, unsummon; see *Taming, formation
+and summoning*); 307, 320 and 321 by evolution and riding (`socle-invocations-progression.md`); 302 and
 306 by the card and double-summon rules (`socle-duree-invocations.md`). `BuildAddSummonInfo` takes `code`
 and `summon_handle` from its caller instead of inventing either.
 
@@ -244,61 +244,59 @@ NPC and monster services use the shared immutable `SpatialIndex<T>` and per-clie
 Database queries project only packet fields. Monster queries are restricted to resource IDs referenced
 by the loaded catalog. See `docs/world-spawning.md` for the current architecture and import procedure.
 
-## Visibilité entre joueurs (`TM_SC_ENTER` 3 / `TM_SC_MOVE` 8 / `TM_SC_LEAVE` 9)
+## Visibility between players (`TM_SC_ENTER` 3 / `TM_SC_MOVE` 8 / `TM_SC_LEAVE` 9)
 
-Les joueurs se voient. **Aucune trame nouvelle** : la variante joueur de `TS_SC_ENTER` fait **118 octets**
-(`type` @7 = 0, `handle` @8 = `character.Id`, `x/y/z` @12/16/20, **`layer` @24 avant `objType` @25** = 0,
-`PLAYER_INFO` de 92 octets @26, `name` sur **19** octets) et `TS_SC_ENTER_PLAYER` la porte déjà champ pour
-champ ; `TS_SC_LEAVE` fait 11 octets et `TS_SC_MOVE` `19 + 8 × N`. Ce qui manquait était serveur :
-`PlayerVisibilityIndex` (grille **mutable** avec la couche dans la clé de cellule, `Add`/`Move`/`Remove`),
-`PlayerRegistry` (handle → session en O(1)) et `PlayerVisibilityService`, joignable par
-`NetworkService.PlayerVisibilityService` et injecté dans `WarpService`.
+Players see each other. **No new frame**: the player variant of `TS_SC_ENTER` is **118 bytes**
+(`type` @7 = 0, `handle` @8 = `character.Id`, `x/y/z` @12/16/20, **`layer` @24 before `objType` @25** = 0,
+92-byte `PLAYER_INFO` @26, `name` on **19** bytes) and `TS_SC_ENTER_PLAYER` already carries it field for
+field; `TS_SC_LEAVE` is 11 bytes and `TS_SC_MOVE` `19 + 8 × N`. What was missing was on the server side:
+`PlayerVisibilityIndex` (a **mutable** grid with the layer in the cell key, `Add`/`Move`/`Remove`),
+`PlayerRegistry` (handle → session in O(1)) and `PlayerVisibilityService`, reachable through
+`NetworkService.PlayerVisibilityService` and injected into `WarpService`.
 
-- **Réciproque** (A voit B ⟺ B voit A, `SendEnterMessageEachOtherFunctor` de NGemity), sur la fenêtre des
-  autres types (`WorldVisibility.ViewRange`, 540), et **évènementielle** : entrée en jeu (fin de
-  `GameActions.OnLogin`), `TM_CS_MOVE_REQUEST`, `TM_CS_REGION_UPDATE`, warp (`LeaveEverything` puis
-  `EnterWorld`), sortie (lobby **et** déconnexion, **avant** la sauvegarde asynchrone). Aucun minuteur.
-- Le handle d'un joueur est **le même pour tous les observateurs** (`character.Id`), contrairement aux PNJ,
-  monstres et props (un handle par client, à partir de `0x40000000`). `SpawnedPlayers` le garde sous
-  `PlayerVisibilityLock`. La marche diffusée porte `start_time = ServerClock.Now + ClientClockOffset` **du
-  destinataire**, les points reçus tels quels, la vitesse `EchoedMoveSpeed`.
-- **Un `TM_CS_MOVE_REQUEST` dont le `handle` n'est pas celui du personnage est abandonné** (sans écho) :
-  sinon un client ferait marcher l'acteur d'un autre chez tous les observateurs. Une session sans personnage
-  (handle 0) garde son écho.
-- **Verrous** : jamais deux verrous de visibilité imbriqués ; chaque trame est enfilée **sous le verrou de
-  son destinataire**. `Connection.Send` ne fait qu'enfiler dans un canal non borné, donc tenir le verrou ne
-  coûte rien, et c'est ce qui garde l'ordre : la première version envoyait après avoir relâché les verrous,
-  et un `ENTER` bâti par un thread pouvait partir après le `LEAVE` bâti par un autre — un fantôme jusqu'à la
-  reconnexion (corrigé à la revue du 2026-09-30).
-- Les traits fixes d'un pair viennent de `ConnectionInfo.Appearance` (`PlayerAppearance`, posé à l'entrée en
-  jeu : la session ne garde aucune `CharacterEntity`) ; niveau, job, PV/PM, statut sont relus en direct.
-  `max_mp` = PM courants et `is_first_enter = 1`, comme l'entrée locale.
-- **Diffusé aux observateurs** : l'équipement (`TS_SC_WEAR_INFO` 202, gardé en
-  `ConnectionInfo.WearFrame` à l'entrée et refait à chaque équipement, envoyé juste après l'`ENTER` d'un
-  pair), les PV/PM en **`TS_SC_HPMP` (509, 36 octets)** — ce que la référence diffuse
-  (`Messages::BroadcastHPMPMessage`) : le joueur garde ses `TS_SC_PROPERTY`, ses observateurs reçoivent la
-  509 (`GameClient.SendVitalProperty`) —, la régénération (516), le niveau (1002, `BroadcastLevelMsg`),
-  l'émotion (1201), le chat local et les objets au sol ; assis et mode PK (500, `SendActorStatus`, à l'entrée
-  comme au changement).
-- **Combat diffusé** (`docs/packet-specs/socle-diffusion-combat.md`) : coups, compétences, poursuites et mort
-  des monstres partent aussi aux joueurs qui voient la scène, **reconstruits pour chacun** avec son handle du
-  monstre et son horloge (`ObserverFrames`, `MonsterAiService.ToOtherWatchers`). La mort d'un joueur se voit
-  par le coup fatal (`target_hp = 0`) et le 509 : le client n'a pas de paquet de mort.
-- **Compagnons diffusés** (`docs/packet-specs/socle-diffusion-compagnons.md`) : l'`ENTER` du familier et des
-  invocations suit celui du maître, leur `LEAVE` précède le sien, et appel, rangement et marche du familier
-  partent aux observateurs (`CompanionFrames`, handle global). La visibilité lit `ActivePet` et `Summons`
-  **sans verrou** — l'inverse de l'ordre de verrouillage du familier serait un interblocage.
-- **Icônes d'états diffusées** : états (505) et auras (407) d'un joueur à ses observateurs, et à l'entrée d'un pair
-  dans une vue (`CompanionFrames.States`) ; malus et bonus d'un monstre aux observateurs qui le voient, **et à
-  l'entrée du monstre dans une vue** (`docs/packet-specs/socle-etats-monstre-entree.md`) : `MonsterSpawnService.Sync`
-  fait suivre l'`ENTER` d'un 505 par état actif, avec le handle de ce client, comme `SendEnterMsg` de l'officiel
-  (NGemity n'en fait rien). Les trames partent sous `MonsterVisibilityLock` et **après** l'enregistrement du
-  handle (`WorldObjectStreamer`, `onEntered`) : une pose concurrente retrouve l'observateur par ce handle.
-  Ordre des verrous `MonsterVisibilityLock` → `_stateLock`, jamais l'inverse. Un état échu que le tick de 500 ms
-  n'a pas encore retiré n'est pas annoncé (décision du dépôt).
-- **Hors lot** : un pair déjà en marche (vu immobile jusqu'à sa prochaine trame).
-  `BoothWatchService` cherche encore le propriétaire d'un étal par balayage : le registre peut le remplacer.
-- Fiche, sources et réserves : `docs/packet-specs/socle-visibilite-joueurs.md`.
+- **Reciprocal** (A sees B ⟺ B sees A, NGemity's `SendEnterMessageEachOtherFunctor`), on the same window as the
+  other types (`WorldVisibility.ViewRange`, 540), and **event-driven**: world entry (end of
+  `GameActions.OnLogin`), `TM_CS_MOVE_REQUEST`, `TM_CS_REGION_UPDATE`, warp (`LeaveEverything` then
+  `EnterWorld`), exit (lobby **and** disconnect, **before** the asynchronous save). No timer.
+- A player's handle is **the same for every observer** (`character.Id`), unlike NPCs, monsters and props (one
+  handle per client, from `0x40000000`). `SpawnedPlayers` keeps it under `PlayerVisibilityLock`. The broadcast
+  walk carries `start_time = ServerClock.Now + ClientClockOffset` **of the recipient**, the points received as
+  they are, and the speed `EchoedMoveSpeed`.
+- **A `TM_CS_MOVE_REQUEST` whose `handle` is not the character's is dropped** (no echo): otherwise a client
+  would make someone else's actor walk for every observer. A session without a character (handle 0) keeps its
+  echo.
+- **Locks**: never two visibility locks nested; each frame is queued **under its recipient's lock**.
+  `Connection.Send` only queues on an unbounded channel, so holding the lock costs nothing, and it is what
+  keeps the order: the first version sent after releasing the locks, and an `ENTER` built by one thread could
+  leave after the `LEAVE` built by another — a ghost until reconnect (fixed at the 2026-09-30 review).
+- A peer's fixed traits come from `ConnectionInfo.Appearance` (`PlayerAppearance`, set at world entry: the
+  session keeps no `CharacterEntity`); level, job, HP/MP and status are read live. `max_mp` = current MP and
+  `is_first_enter = 1`, like the local entry.
+- **Broadcast to observers**: the equipment (`TS_SC_WEAR_INFO` 202, kept in `ConnectionInfo.WearFrame` at world
+  entry and rebuilt at each equipment change, sent right after a peer's `ENTER`), HP/MP as **`TS_SC_HPMP`
+  (509, 36 bytes)** — what the reference broadcasts (`Messages::BroadcastHPMPMessage`): the player keeps its
+  `TS_SC_PROPERTY`, its observers get the 509 (`GameClient.SendVitalProperty`) —, the regeneration (516), the
+  level (1002, `BroadcastLevelMsg`), the emotion (1201), local chat and ground items; sitting and PK mode (500,
+  `SendActorStatus`, at entry as on change).
+- **Combat is broadcast** (`docs/packet-specs/socle-diffusion-combat.md`): hits, skills, chases and monster
+  deaths also go to the players who see the scene, **rebuilt for each one** with its own handle of the monster
+  and its clock (`ObserverFrames`, `MonsterAiService.ToOtherWatchers`). A player's death is seen through the
+  killing blow (`target_hp = 0`) and the 509: the client has no death packet.
+- **Companions are broadcast** (`docs/packet-specs/socle-diffusion-compagnons.md`): the `ENTER` of the pet and
+  the summons follows the master's, their `LEAVE` precedes it, and the pet's call, dismissal and walk go to the
+  observers (`CompanionFrames`, global handle). Visibility reads `ActivePet` and `Summons` **without a lock** —
+  the reverse of the pet's locking order would be a deadlock.
+- **State icons are broadcast**: a player's states (505) and auras (407) to its observers, and when a peer enters a
+  view (`CompanionFrames.States`); a monster's debuffs and buffs to the observers who see it, **and when the
+  monster enters a view** (`docs/packet-specs/socle-etats-monstre-entree.md`): `MonsterSpawnService.Sync` follows the
+  `ENTER` with one 505 per active state, with that client's handle, like the official `SendEnterMsg`
+  (NGemity does nothing of it). The frames leave under `MonsterVisibilityLock` and **after** the handle is
+  registered (`WorldObjectStreamer`, `onEntered`): a concurrent application finds the observer through that handle.
+  Lock order `MonsterVisibilityLock` → `_stateLock`, never the reverse. An expired state the 500 ms tick
+  has not removed yet is not announced (repository decision).
+- **Out of scope**: a peer already walking (seen standing until its next frame).
+  `BoothWatchService` still finds a booth's owner by scanning: the registry can replace it.
+- Sheet, sources and caveats: `docs/packet-specs/socle-visibilite-joueurs.md`.
 
 ## NPC packets
 
@@ -627,8 +625,8 @@ every monster in combat. The pure decisions live in `MonsterAiRules` (`Idle`/`Ac
   `ICombatService.DamagePlayer` — the one place a monster's damage reaches a player, which on the killing hit
   applies the official death penalty (`LevelingService.ApplyDeathPenalty`, `socle-perte-experience.md`:
   `need(level) × (0.15 / (level − 1) + 0.0005)`, a level can be lost). **Before swinging, the monster rolls its
-  skills** (see *Monster skills*); the first one that comes up replaces the swing. HP can reach 0: that is the player's death (see *Mort et réapparition du personnage
-  joueur*), and a monster drops a target at 0 HP. **A monster stands still to attack**: if a chase move is still in flight when it strikes, `StopMove`
+  skills** (see *Monster skills*); the first one that comes up replaces the swing. HP can reach 0: that is the player's death (see *Death and respawn of the player
+  character*), and a monster drops a target at 0 HP. **A monster stands still to attack**: if a chase move is still in flight when it strikes, `StopMove`
   freezes it at its current position and a `TS_SC_MOVE` stop is sent, so it does not slide through the
   swing (the reference's `SetMove(current, current, speed 0)` before `Attack`). The player is planted
   the same way — `CombatService` sends a stop-move for the player when a swing lands, only ever in
@@ -1220,7 +1218,7 @@ miss/block/critical. Enhancement terms are zero.
 
 **The portals in the world are not NPCs.** No teleporter NPC exists within 24 839 units of the spawn
 point (94454, 126040, Lost Island — the former default; a new character now starts on the Island of
-Trainees at its race's official point, see *Point de retour*), so a double-click on a portal is not `TS_CS_CONTACT`. They are
+Trainees at its race's official point, see *Return point*), so a double-click on a portal is not `TS_CS_CONTACT`. They are
 **field props**: map objects carrying an id, a position and a script.
 
 **A prop is used by casting a skill on it.** Double-click makes the client cast the prop's
@@ -1490,190 +1488,190 @@ are not established by the reference - do not interpret the value. NavisLamia de
 the frame, and consumes the datagram without any disposition. **Decision of 2026-12-15: 54, 57 and 59 are ignored on purpose**
 (read, bounded, logged at Debug; no answer, sanction or disconnect), noted at each dispatch arm. See `docs/packet-specs/socle-anti-triche.md`.
 
-## Enchères (famille `TM_*_AUCTION_*`, 1300-1310)
+## Auctions (`TM_*_AUCTION_*` family, 1300-1310)
 
-`docs/packet-specs/socle-encheres.md` fixe le format de la famille ; le socle est implémenté.
-Trois points à ne pas redécouvrir :
+`docs/packet-specs/socle-encheres.md` sets the format of the family; the base is implemented.
+Three points not to rediscover:
 
-- Une seule structure d'objet sur le fil vaut **75 octets** à Epic 7.3 : le motif d'objet de base,
-  sans `wear_position` / `own_summon_handle` / `index`. L'inventaire `TM_SC_INVENTORY` y ajoute ces
-  dix octets et porte 85 ; les enchères s'arrêtent à 75. Ce motif est écrit une seule fois, dans
-  `Game/Network/Packets/Game/ItemFixedInfoWriter.cs` (`Size = 75`, `Write`, `FromItem`) : l'inventaire
-  passe par lui, et toute nouvelle famille d'objets doit en faire autant. rzu nomme ce motif
+- A single item structure on the wire is **75 bytes** at Epic 7.3: the base item pattern,
+  without `wear_position` / `own_summon_handle` / `index`. The `TM_SC_INVENTORY` inventory adds those
+  ten bytes and carries 85; auctions stop at 75. The pattern is written once, in
+  `Game/Network/Packets/Game/ItemFixedInfoWriter.cs` (`Size = 75`, `Write`, `FromItem`): the inventory
+  goes through it, and every new item family must do the same. rzu calls this pattern
   `TS_ITEM_FIXED_INFO`, NGemity `TS_ITEM_BASE_INFO`.
-- Le client **lit `appearance_code`** dans ce motif (offset 71) alors que rzu gate le champ à
-  `>= EPIC_7_4`. Le client prime : sans ces 4 octets, chaque entrée d'enchère est désalignée de
-  4 octets, et les réponses valent 4979/3739 au lieu de **5139/3899**.
-- Les trois réponses `1301` (5139), `1303` et `1305` (3899) copient leur tableau en bloc, **sans
-  regarder** `auction_info_count` : `GameAuctionPackets` écrit toujours les 40 emplacements, vides
-  ou non, et plafonne le compte à 40.
+- The client **reads `appearance_code`** in this pattern (offset 71) although rzu gates the field at
+  `>= EPIC_7_4`. The client wins: without those 4 bytes, every auction entry is misaligned by
+  4 bytes, and the answers are 4979/3739 instead of **5139/3899**.
+- The three answers `1301` (5139), `1303` and `1305` (3899) copy their array as a block, **without
+  looking** at `auction_info_count`: `GameAuctionPackets` always writes the 40 slots, empty
+  or not, and caps the count at 40.
 
-Les trois identifiants serveur → client (`1301`, `1303`, `1305`) sont dans `GamePackets` et ont un
-bras `log + continue` dans `GameClient`, comme `TM_SC_REGION_ACK` : le client ne les envoie jamais,
-mais un membre d'enum sans branche atteindrait le `throw "Unknown Packet Type"`. Les sept paquets
-client → serveur de la famille (`1300`, `1302`, `1304`, `1306`, `1308`, `1309`, `1310`) sont déclarés,
-lus et bornés (une fiche chacun). **La mécanique est celle du serveur officiel** (`AuctionService`,
-`docs/packet-specs/socle-encheres-mecanique.md`) : tables `AuctionListings`/`AuctionKeepings`
-(`Version0018_AuctionHouse`), objet en vente = ligne `Items` sans personnage ni compte, taxe 3/4/5 % pour 6/24/72 h,
-mise prélevée tout de suite (×1,01), achat immédiat, annulation, échéance, **tout l'or entre joueurs passe par le
-coffre** (`TM_CS/SC_ITEM_KEEPING_LIST` 1350/1351 de 3 859 octets, `TM_CS_ITEM_KEEPING_TAKE` 1352, 15 jours), seul l'or
-de l'acteur change, écrit dans la même transaction. Recherche par catégorie, nom anglais et « équipable »
+The three server → client ids (`1301`, `1303`, `1305`) are in `GamePackets` and have a
+`log + continue` arm in `GameClient`, like `TM_SC_REGION_ACK`: the client never sends them,
+but an enum member without a branch would reach the `throw "Unknown Packet Type"`. The seven
+client → server packets of the family (`1300`, `1302`, `1304`, `1306`, `1308`, `1309`, `1310`) are declared,
+read and bounded (one sheet each). **The mechanics are the official server's** (`AuctionService`,
+`docs/packet-specs/socle-encheres-mecanique.md`): tables `AuctionListings`/`AuctionKeepings`
+(`Version0018_AuctionHouse`), an item on sale = an `Items` row with neither character nor account, tax 3/4/5 % for
+6/24/72 h, bid taken at once (×1.01), buyout, cancellation, expiry, **all the gold between players goes through the
+keeping** (`TM_CS/SC_ITEM_KEEPING_LIST` 1350/1351 of 3,859 bytes, `TM_CS_ITEM_KEEPING_TAKE` 1352, 15 days), only the
+actor's gold changes, written in the same transaction. Search by category, English name and "wearable"
 (`auction-catalog.73.json`, `tools/export_auction_catalog.py`).
 
-L'hôtel des ventes n'est **pas** porté depuis NGemity : il n'y implémente aucun handler, aucune
-ressource, aucune mécanique (`SecRouteAuction = 130107` y est une constante orpheline). La
-validation vient du client et du modèle déjà présent dans le dépôt (`AuctionEntity`,
-`ItemStorageEntity.RelatedAuctionId`, les neuf `StorageType`, la table `AuctionCateryResource`,
-lue par `AuctionCateryResourceRepository`).
+The auction house is **not** ported from NGemity: it implements no handler, no
+resource, no mechanics there (`SecRouteAuction = 130107` is an orphan constant). The
+validation comes from the client and from the model already in the repository (`AuctionEntity`,
+`ItemStorageEntity.RelatedAuctionId`, the nine `StorageType`, the `AuctionCateryResource` table,
+read by `AuctionCateryResourceRepository`).
 
-## Étal de joueur (socle 700/701)
+## Player booth (base 700/701)
 
-Le client de 7.3 n'ouvre un étal que par `TM_CS_START_BOOTH` (`700`, `59 + 16×N` octets : en-tête 7,
-nom de 49 octets terminé par un nul, `type` 1 ou 2, `count` `uint16`, puis des objets de 16 octets
-`item_handle`/`cnt`/`gold int64`) et `TM_CS_STOP_BOOTH` (`701`, 7 octets). Les deux constructeurs de
-trame sont dans `SFrame.exe` (`0x48CBD0` et `0x48CC20`) et donnent la taille directement.
+The 7.3 client opens a booth only through `TM_CS_START_BOOTH` (`700`, `59 + 16×N` bytes: 7-byte header,
+49-byte nul-terminated name, `type` 1 or 2, `count` `uint16`, then 16-byte items
+`item_handle`/`cnt`/`gold int64`) and `TM_CS_STOP_BOOTH` (`701`, 7 bytes). Both frame
+constructors are in `SFrame.exe` (`0x48CBD0` and `0x48CC20`) and give the size directly.
 
-`TM_CS_CHECK_BOOTH_STARTABLE` (`711`, 7 octets, en-tête seul) **n'a pas de créneau dans le dispatch
-entrant** du client de 7.3, mais le client **construit et émet** la trame (`SFrame.exe 0x48CFD0`, un seul
-site d'appel `0x49A176`) : elle est déclarée, lue, journalisée et laissée sans réponse
-(`docs/packet-specs/711-check-booth-startable.md`). Aucune règle n'en découle.
+`TM_CS_CHECK_BOOTH_STARTABLE` (`711`, 7 bytes, header only) **has no slot in the 7.3 client's incoming
+dispatch**, but the client **builds and sends** the frame (`SFrame.exe 0x48CFD0`, a single
+call site `0x49A176`): it is declared, read, logged and left without an answer
+(`docs/packet-specs/711-check-booth-startable.md`). No rule follows from it.
 
-Pendant qu'un étal est ouvert, le client annonce lui-même que l'équipement/usage d'objets, l'usage de
-compétences et l'accès à un autre magasin sont refusés (`smsg_booth_not_*` dans `db_string.rdb`), ce qui
-correspond au `ResultCode.NotActableWhileUsingBooth` (`55`) déjà déclaré des deux côtés : le socle
-réutilise ce code existant au lieu d'en inventer un.
+While a booth is open, the client itself announces that equipping/using items, using
+skills and accessing another shop are refused (`smsg_booth_not_*` in `db_string.rdb`), which
+matches the `ResultCode.NotActableWhileUsingBooth` (`55`) already declared on both sides: the base
+reuses that existing code instead of inventing one.
 
-Les objets de `703`/`710` mesurent **83** octets par enregistrement (stride `0x53` mesuré dans le
-client) = 75 + `gold int64`, donc la structure d'objet du client **inclut** le `appearance_code` de 4
-octets que rzu gate à `>= EPIC_7_4` ; c'est la même conclusion que les 85 octets de l'inventaire, avec
-laquelle elle s'additionne exactement (75 + 2 + 4 + 4 = 85). Ne pas reconstruire les 71/81 octets de rzu.
+The items of `703`/`710` measure **83** bytes per record (stride `0x53` measured in the
+client) = 75 + `gold int64`, so the client's item structure **includes** the 4-byte
+`appearance_code` rzu gates at `>= EPIC_7_4`; it is the same conclusion as the inventory's 85 bytes, with
+which it adds up exactly (75 + 2 + 4 + 4 = 85). Do not rebuild rzu's 71/81 bytes.
 
 ---
 
 
-`TM_CS_START_BOOTH` (700) et `TM_CS_STOP_BOOTH` (701) sont déclarés dans `GamePackets` **et** dans la
-boucle de réception (`GameClient.OnDataReceived`) : un `700` est lu par `BoothPackets.TryReadStartBooth`
-(59 + 16×N octets, nom brut de 49 octets terminé au premier nul, `type` à 56, `count` à 57, objets à 59
-avec `item_handle`/`cnt`/`gold int64` à +0/+4/+8), jugé par `BoothRules` (type ∈ {1,2}, au moins un
-objet, nom de 6 à 40 octets, niveau ≥ 10 — dans cet ordre, le niveau en dernier) et rangé dans
-`ConnectionInfo` sous son propre verrou. Refus = `TS_SC_RESULT` avec le code et `request_msg_id = 700`
-(`LimitMax` au-delà de 8 objets, `NotEnoughLevel` sous le niveau 10, `InvalidArgument` sinon) ; un `700`
-accepté ne reçoit **aucune** réponse et un `701` répond `Success`, idempotent.
+`TM_CS_START_BOOTH` (700) and `TM_CS_STOP_BOOTH` (701) are declared in `GamePackets` **and** in the
+receive loop (`GameClient.OnDataReceived`): a `700` is read by `BoothPackets.TryReadStartBooth`
+(59 + 16×N bytes, raw 49-byte name ended at the first nul, `type` at 56, `count` at 57, items at 59
+with `item_handle`/`cnt`/`gold int64` at +0/+4/+8), judged by `BoothRules` (type ∈ {1,2}, at least one
+item, name of 6 to 40 bytes, level ≥ 10 — in that order, the level last) and stored in
+`ConnectionInfo` under its own lock. Refusal = `TS_SC_RESULT` with the code and `request_msg_id = 700`
+(`LimitMax` beyond 8 items, `NotEnoughLevel` under level 10, `InvalidArgument` otherwise); an accepted `700`
+gets **no** answer and a `701` answers `Success`, idempotent.
 
-Tant qu'un étal est ouvert, **un seul garde** en tête de la chaîne de dispatch (`BoothRules.GateAction`)
-répond `55` (`ResultCode.NotActableWhileUsingBooth`) aux actions que le client annonce lui-même comme
-refusées : 200, 201, 203, 204, 208, 218, 219, 253, 400, puis 281 (panoplie, le geste de 200) et
-251/252 (marchand, « un autre magasin »). `700` et `701` sont hors de cette liste. Le
-garde n'est pas une protection générique : toute action ajoutée plus tard doit être pesée contre elle.
+While a booth is open, **a single guard** at the head of the dispatch chain (`BoothRules.GateAction`)
+answers `55` (`ResultCode.NotActableWhileUsingBooth`) to the actions the client itself announces as
+refused: 200, 201, 203, 204, 208, 218, 219, 253, 400, then 281 (equipment set, the gesture of 200) and
+251/252 (merchant, "another shop"). `700` and `701` are not on that list. The
+guard is not a generic protection: any action added later must be weighed against it.
 
-Le garde `DefinedPackets[header.ID]` (`GameClient.OnDataReceived`, une table construite une fois depuis
-`GamePackets` ; c'était `Enum.IsDefined`, réflexion et boxing à chaque paquet) précède la
-chaîne : un id **non déclaré** est journalisé en `Debug` puis ignoré, **sans exception**. Le
-`_ => throw new Exception("Unknown Packet Type")` du `switch` final n'est donc atteint que par un
-membre **déclaré** sans bras de dispatch — c'est la raison exacte du critère « enum et dispatch se
-modifient ensemble ».
+The `DefinedPackets[header.ID]` guard (`GameClient.OnDataReceived`, a table built once from
+`GamePackets`; it was `Enum.IsDefined`, reflection and boxing on every packet) comes before the
+chain: an **undeclared** id is logged at `Debug` then ignored, **without an exception**. The
+`_ => throw new Exception("Unknown Packet Type")` of the final `switch` is therefore only reached by a
+**declared** member without a dispatch arm — the exact reason for the rule "enum and dispatch
+change together".
 
-L'état d'étal n'est ni persisté ni diffusé : aucun joueur ne le voit, pas même son propriétaire, et la
-validation des handles contre l'inventaire, le sens du `type` et l'unité du `gold` restent ouverts
-(`docs/packet-specs/socle-booths.md` §7 et §12).
+The booth state is neither persisted nor broadcast: no player sees it, not even its owner, and the
+validation of the handles against the inventory, the meaning of `type` and the unit of `gold` stay open
+(`docs/packet-specs/socle-booths.md` §7 and §12).
 
-### Étal de joueur — visibilité (702/703/704)
+### Player booth — visibility (702/703/704)
 
-`TM_CS_WATCH_BOOTH` (702), `TM_SC_WATCH_BOOTH` (703) et `TM_CS_STOP_WATCH_BOOTH` (704) sont déclarés dans
-`GamePackets` **et** dans la boucle de réception : `702` et `704` sont des trames de 11 octets (en-tête 7,
-`target uint32` à +7), `703` est la seule réponse et fait `14 + 83 × count` octets (`target` à +7,
-`type uint8` à +11, `count uint16` à +12, enregistrements de 83 à +14 : le motif de 75 octets
-d'`ItemFixedInfoWriter`, `appearance_code` inclus, puis le prix déclaré `int64` à +75). Le contenu de `703`
-est **résolu** contre l'inventaire du propriétaire (`ICharacterService.GetItemByHandleAsync`), jamais les
-triplets bruts du `700`. Le client envoie `702` au clic sur le panneau de nom de l'étal (message interne
-`SMSG_WATCH_BOOTH`, drapeau 1 = 702, 0 = 704), jamais au-delà de 100 unités ; `703` est la seule trame de
-la famille qu'il sait afficher.
+`TM_CS_WATCH_BOOTH` (702), `TM_SC_WATCH_BOOTH` (703) and `TM_CS_STOP_WATCH_BOOTH` (704) are declared in
+`GamePackets` **and** in the receive loop: `702` and `704` are 11-byte frames (7-byte header,
+`target uint32` at +7), `703` is the only answer and is `14 + 83 × count` bytes (`target` at +7,
+`type uint8` at +11, `count uint16` at +12, records of 83 at +14: the 75-byte pattern of
+`ItemFixedInfoWriter`, `appearance_code` included, then the declared price `int64` at +75). The content of `703`
+is **resolved** against the owner's inventory (`ICharacterService.GetItemByHandleAsync`), never the
+raw triplets of the `700`. The client sends `702` on a click on the booth's name sign (internal message
+`SMSG_WATCH_BOOTH`, flag 1 = 702, 0 = 704), never beyond 100 units; `703` is the only frame of
+the family it can display.
 
-`BoothWatchService` retrouve le propriétaire en cherchant la session dont `CharacterHandle` vaut `target`
-et qui tient un étal ouvert (aucun index handle → session n'existe). Choix du lot, faute de référence
-(NGemity ne traite rien de la famille) : un étal inconnu ou fermé répond `TS_SC_RESULT(702, NotExist)` avec
-le handle, un objet déclaré qui n'est plus dans le sac est **omis** (le `count` suit), et `704` répond
-`Success`. Rien n'est envoyé au propriétaire ni à personne d'autre ; l'observation s'oublie sur `704` et
-avec la session. Le verrou d'actions (`BoothRules.GateAction`) couvre désormais `702`. **Pas testable en jeu
-tant qu'aucun joueur n'en voit un autre** : il faut voir l'étal pour cliquer dessus. Voir
+`BoothWatchService` finds the owner by looking for the session whose `CharacterHandle` is `target`
+and which holds an open booth (no handle → session index exists). Choices of this batch, for lack of a reference
+(NGemity handles nothing of the family): an unknown or closed booth answers `TS_SC_RESULT(702, NotExist)` with
+the handle, a declared item no longer in the bag is **omitted** (the `count` follows), and `704` answers
+`Success`. Nothing is sent to the owner or to anybody else; the watching is forgotten on `704` and
+with the session. The action lock (`BoothRules.GateAction`) now covers `702`. **Not testable in game
+as long as no player sees another**: the booth has to be seen to be clicked. See
 `docs/packet-specs/socle-booths-visibilite.md`.
 
-### Étal de joueur — commerce (705-710)
+### Player booth — trade (705-710)
 
-`BoothTradeService` (`docs/packet-specs/705-buy-from-booth.md`). Tailles mesurées dans le client : **705 =
-13 + 75 × N** (le `13 + 85 × N` de `socle-booths.md`, tiré de rzu, était faux : le client n'envoie que les 75
-premiers octets de chaque enregistrement de 703), 706 = 19, 707 = 11 + 4 × H, 708 = 11 + 53 × N (compte
-`uint32`), 709 = 11, 710 = 14 + 83 × N.
+`BoothTradeService` (`docs/packet-specs/705-buy-from-booth.md`). Sizes measured in the client: **705 =
+13 + 75 × N** (the `13 + 85 × N` of `socle-booths.md`, taken from rzu, was wrong: the client only sends the first 75
+bytes of each 703 record), 706 = 19, 707 = 11 + 4 × H, 708 = 11 + 53 × N (`uint32`
+count), 709 = 11, 710 = 14 + 83 × N.
 
-- **`type` 1 = vente, 2 = achat**, déduit et non prouvé (1 est le défaut de la fenêtre de création, et 703 ne
-  garde que `type == 1`, comme le `is_sell` de 710) : à confirmer en jeu par le `type=` journalisé.
-- **L'étal se voit par le statut** : `ActorStatus.ForPlayer(info)` compose désormais le bit d'étal
-  (`PlayerSellBooth` 1<<10 / `PlayerBuyBooth` 1<<9) avec PK, assis, combat et marche — les quatre sites
-  d'envoi passent par cette surcharge. Ouverture et fermeture publient un 500 au propriétaire et à ses
-  observateurs (`IPlayerVisibilityService.SendToObservers`) ; 707 reçoit les noms des étals ouverts.
-- **Commerce** : il faut regarder l'étal (702). Le `gold` déclaré est un **prix unitaire**. Ordre : réserver
-  les unités de l'étal sous `BoothLock` (`ConnectionInfo.UpdateBooth` + `BoothTradeRules`, pur), puis l'or sous
-  `GoldLock` de chaque session (`TryDebitGold` / `TryCreditGold`, plafond officiel 10 000 000 000, `GoldRules`), puis
-  `ICharacterService.TransferItemsAsync` : tout ou rien, sous les **deux** verrous de personnage pris dans un
-  ordre fixe (`CharacterGate.RunPairAsync` — une tranche n'est pas réentrante, deux noms sur la même tranche
-  ne la prennent qu'une fois), pile entière = même ligne, partie de pile = nouvelle ligne aux mêmes attributs,
-  **les deux soldes écrits dans la même sauvegarde**. Tout échec rend l'or et les unités.
-- **`CharacterGold` passe désormais par `GoldLock`** (`AddGold` pour le butin et `/gold`) : deux commerces
-  simultanés auraient sinon dépensé les mêmes pièces.
-- Réponses : client ← 1001, 207 ou 254/255, `TS_SC_RESULT(705|706, Success, handle de l'étal)` ; propriétaire
-  ← 1001, 207 ou 254/255, 710 (`target` = le client) ; fenêtres ouvertes ← 703 rafraîchie. Étal épuisé, 701,
-  lobby et déconnexion → `CloseBooth` : statut sans bit puis 709 aux spectateurs.
-- 705/706 sont dans le verrou d'actions de l'étal ; un seul commerce par client à la fois
-  (`BoothTradeInProgress`). Aucun poids n'est jugé.
+- **`type` 1 = selling, 2 = buying**, deduced and not proven (1 is the creation window's default, and 703 only
+  keeps `type == 1`, like the `is_sell` of 710): to be confirmed in game through the logged `type=`.
+- **The booth is seen through the status**: `ActorStatus.ForPlayer(info)` now composes the booth bit
+  (`PlayerSellBooth` 1<<10 / `PlayerBuyBooth` 1<<9) with PK, sitting, battle and walking — the four send
+  sites go through this overload. Opening and closing publish a 500 to the owner and its
+  observers (`IPlayerVisibilityService.SendToObservers`); 707 gets the names of the open booths.
+- **Trade**: the booth must be watched (702). The declared `gold` is a **unit price**. Order: reserve
+  the booth's units under `BoothLock` (`ConnectionInfo.UpdateBooth` + `BoothTradeRules`, pure), then the gold under
+  each session's `GoldLock` (`TryDebitGold` / `TryCreditGold`, official cap 10,000,000,000, `GoldRules`), then
+  `ICharacterService.TransferItemsAsync`: all or nothing, under **both** character locks taken in a
+  fixed order (`CharacterGate.RunPairAsync` — a stripe is not reentrant, two names on the same stripe
+  take it only once), a whole pile = the same row, part of a pile = a new row with the same attributes,
+  **both balances written in the same save**. Any failure gives the gold and the units back.
+- **`CharacterGold` now goes through `GoldLock`** (`AddGold` for loot and `/gold`): two simultaneous
+  trades would otherwise have spent the same coins.
+- Answers: customer ← 1001, 207 or 254/255, `TS_SC_RESULT(705|706, Success, booth handle)`; owner
+  ← 1001, 207 or 254/255, 710 (`target` = the customer); open windows ← refreshed 703. Booth sold out, 701,
+  lobby and disconnect → `CloseBooth`: status without the bit then 709 to the watchers.
+- 705/706 are in the booth's action lock; one trade at a time per customer
+  (`BoothTradeInProgress`). No weight is judged.
 
-## Quêtes — cycle 7.3 (600/601/603/604/605 et dialogues PNJ)
+## Quests — 7.3 cycle (600/601/603/604/605 and NPC dialogs)
 
-- `QuestService` lit les 765 définitions importées et `QuestLinkResource`. Au contact, il ajoute les
-  offres admissibles au dialogue du PNJ ; `quest_info(code)` ouvre `QUEST|code|textID`, titre conservé,
-  types 3/7/8 et boutons littéraux `START`, `REJECT`, `NULL`, `REWARD`, `OK`. **Les déclencheurs sont
-  ceux de l'officiel à la lettre** (`QuestTriggers` : `start_quest( %d, %d )`, `end_quest( %d, %d )`,
-  `REWARD` = le code) : le client refabrique `end_quest( %d, %d )` lui-même, et une chaîne sans espaces
-  n'était dans aucun menu annoncé — le bouton « Complete » ne faisait rien (fiche, revue du 2026-10-07).
-- Les commandes de dialogue sont une grammaire fermée et doivent avoir été annoncées. Acceptation
-  et remise vérifient aussi le PNJ visible et le code de quête du dialogue courant. Une réponse
-  asynchrone périmée ne peut pas rouvrir un dialogue fermé ou remplacé.
-- Acceptation : plafond de 20, prérequis OU/ET, répétabilité, délais d'acceptation et de répétition,
-  niveau, niveau de métier, métier, race, classe et profondeur de métier (lues dans `JobResource`).
-- Objectifs : 101 chasse totale ; 102 chasse individuelle ; 103 collecte (six couples) ; 106/107/109
-  objets de chasse ; 201 compétences ; 301 équipement porté amélioré ; 302 enchantement ; 401 contact ;
-  501 profondeur/niveau de métier ; 601 chaos ; 901 contrats de chasse aléatoires.
-- La mort d'un monstre crédite les membres proches du groupe. `TryKill` attribue la mort une seule
-  fois. Les groupes de cibles négatifs et les tirages 901 utilisent `RandomPoolResources` (1 637 cibles
-  importées). Les six `Value` du contrat aléatoire persistent ses trois couples cible/quantité ;
-  abandonner puis reprendre conserve le tirage. Le multiplicateur de récompense suit les coefficients
-  du catalogue. Les objets de quête tombent pour chaque membre concerné et restent personnels.
-- Chaque changement d'inventaire recalcule les collectes et envoie 601. Les objets portés, équipés
-  par une créature, stockés ou en vente ne sont pas consommables. Perdre un objet requis remet la quête
-  en cours. Le délai de type 1 est sauvegardé et suspendu hors ligne ; le type 2 conserve une échéance
-  UTC. Les quêtes non terminables expirées passent à l'état 100.
-- 605 choisit `-1` ou un emplacement 0..5 réellement rempli. Une transaction sous `CharacterGate`
-  consomme les objets, crée les récompenses (niveau du bon emplacement), crédite EXP/JP/or/points
-  Huntaholic, écrit `CharacterQuestCompletions` et retire la quête active. Deux remises concurrentes
-  ne paient qu'une fois. Résultat 605 puis liste 600 ; les progrès sont envoyés en 601.
-- **Marqueurs « ! » / « ? »** (`socle-marqueurs-quete.md`) : aucun paquet, le statut du PNJ **tel que ce joueur le
-  voit** (bits 8/9/10 : à prendre, en cours, à rendre ; un seul, à rendre d'abord, `GetStatusCode`). `QuestService`
-  les calcule pour tous les PNJ liés (`ConnectionInfo.NpcQuestMarks`), l'`ENTER` les porte, une 500 part aux PNJ en vue
-  quand ils changent : liste des quêtes, état non « en cours », niveau (`ILevelingService.LevelChanged`).
-- 600 garde ses entrées de 61 octets et ses deux comptes u16 ; 601 fait 40 octets. 603 retire la quête
-  puis resynchronise 600 ; 604 reste sans réponse ; 602 n'est jamais émis.
-- Migrations : `QuestLifecycle` (historique, temps restant, échéance, index unique des seules quêtes
-  actives), `QuestGoldReward` (colonne or et reprise des 765 montants importés), `RandomQuestPools`
-  (table et 1 637 cibles). Elles sont appliquées par le démarrage existant du serveur.
-- Les 52 quêtes 701 sont proposées et leur progression externe est persistante via
-  `set_quest_status` et `IQuestService.RunScriptAsync`. Les scénarios particuliers restent liés aux
-  systèmes de donjon/événement correspondants. Six contrats 901 ont trop peu de cibles dans la plage
-  niveau ±4 et sont refusés.
-- **Faveur et plafond d'or** (fiche §12) : la remise crédite `favor` au PNJ (groupe 999) dans
-  `CharacterFavors` et retire `favor` au groupe de haine ; `limit_favor` est jugé au démarrage (aucune quête
-  Epic 7 n'en porte) ; une remise qui dépasserait l'or porté maximal répond `END|TOO_MUCH_MONEY|code` et ne
-  consomme rien. Le poids n'est pas jugé, comme chez l'officiel.
-- Vérification : `QuestLifecycleTests`, tests de groupe, modèles EF et essai PostgreSQL explicite
-  avec migrations des deux contextes et échec SQL forcé pendant la récompense. Détail :
+- `QuestService` reads the 765 imported definitions and `QuestLinkResource`. On contact, it adds the
+  eligible offers to the NPC's dialog; `quest_info(code)` opens `QUEST|code|textID`, title kept,
+  types 3/7/8 and the literal buttons `START`, `REJECT`, `NULL`, `REWARD`, `OK`. **The triggers are
+  the official ones to the letter** (`QuestTriggers`: `start_quest( %d, %d )`, `end_quest( %d, %d )`,
+  `REWARD` = the code): the client rebuilds `end_quest( %d, %d )` itself, and a string without spaces
+  was in no advertised menu — the "Complete" button did nothing (sheet, 2026-10-07 review).
+- Dialog commands are a closed grammar and must have been advertised. Acceptance
+  and hand-in also check the visible NPC and the quest code of the current dialog. A stale asynchronous
+  answer cannot reopen a dialog that was closed or replaced.
+- Acceptance: cap of 20, OR/AND prerequisites, repeatability, acceptance and repetition delays,
+  level, job level, job, race, class and job depth (read from `JobResource`).
+- Objectives: 101 total hunt; 102 individual hunt; 103 collection (six pairs); 106/107/109
+  hunt items; 201 skills; 301 enhanced worn equipment; 302 enchantment; 401 contact;
+  501 job depth/level; 601 chaos; 901 random hunting contracts.
+- A monster's death credits the nearby party members. `TryKill` attributes the death only
+  once. Negative target groups and the 901 rolls use `RandomPoolResources` (1,637 imported
+  targets). The random contract's six `Value` persist its three target/quantity pairs;
+  abandoning then taking it again keeps the roll. The reward multiplier follows the catalogue's
+  coefficients. Quest items drop for each member concerned and stay personal.
+- Each inventory change recomputes the collections and sends 601. Items worn, equipped
+  by a creature, stored or on sale cannot be consumed. Losing a required item puts the quest
+  back in progress. The type 1 delay is saved and suspended offline; type 2 keeps a UTC
+  deadline. Expired quests that cannot be finished go to state 100.
+- 605 chooses `-1` or a slot 0..5 that is really filled. A transaction under `CharacterGate`
+  consumes the items, creates the rewards (level of the right slot), credits EXP/JP/gold/HuntaHolic
+  points, writes `CharacterQuestCompletions` and removes the active quest. Two concurrent hand-ins
+  pay only once. Result 605 then list 600; progress is sent in 601.
+- **"!" / "?" markers** (`socle-marqueurs-quete.md`): no packet, the NPC's status **as this player sees
+  it** (bits 8/9/10: to take, in progress, to hand in; a single one, hand-in first, `GetStatusCode`). `QuestService`
+  computes them for every linked NPC (`ConnectionInfo.NpcQuestMarks`), the `ENTER` carries them, a 500 goes to the NPCs in
+  view when they change: quest list, a state other than "in progress", level (`ILevelingService.LevelChanged`).
+- 600 keeps its 61-byte entries and its two u16 counts; 601 is 40 bytes. 603 removes the quest
+  then resynchronizes 600; 604 stays unanswered; 602 is never sent.
+- Migrations: `QuestLifecycle` (history, remaining time, deadline, unique index on active quests
+  only), `QuestGoldReward` (gold column and backfill of the 765 imported amounts), `RandomQuestPools`
+  (table and 1,637 targets). They are applied by the server's existing startup.
+- The 52 quests of type 701 are offered and their external progress is persistent through
+  `set_quest_status` and `IQuestService.RunScriptAsync`. The particular scenarios stay tied to the
+  corresponding dungeon/event systems. Six 901 contracts have too few targets in the level ±4
+  range and are refused.
+- **Favor and gold cap** (sheet §12): the hand-in credits `favor` to the NPC (group 999) in
+  `CharacterFavors` and takes `favor` from the hate group; `limit_favor` is judged at the start (no Epic 7
+  quest carries one); a hand-in that would exceed the maximum carried gold answers `END|TOO_MUCH_MONEY|code` and
+  consumes nothing. Weight is not judged, as on the official server.
+- Verification: `QuestLifecycleTests`, party tests, EF models and an explicit PostgreSQL run
+  with the migrations of both contexts and a forced SQL failure during the reward. Detail:
   `docs/packet-specs/socle-cycle-quete.md`, §11.
 
 ## GM commands
@@ -1858,7 +1856,7 @@ hard-code; `InitialCatalog` is still overridden by them. A second game server se
 - Features beyond login, character handling, world entry, movement, chat, stats and object streaming
   remain POC work
 
-## Paquets
+## Packets
 
 ### Event areas (7.3): `TM_CS_ENTER_EVENT_AREA` (15) and `TM_CS_LEAVE_EVENT_AREA` (16)
 
@@ -1896,1173 +1894,1196 @@ counter, but the socle persists nothing.
 The full spec (offsets, sources, version gating, NGemity deltas, scope, open questions) is in
 `docs/packet-specs/socle-zones-evenement.md`.
 
-### Paquet 57 — `TM_CS_CHECK_ILLEGAL_USER`
+### Packet 57 — `TM_CS_CHECK_ILLEGAL_USER`
 
-- Trame cliente de **11** octets : en-tête 7 + `log_code` `uint32` à l'offset 7. Taille fixe, aucun
-  rembourrage, un seul champ.
-- `log_code` est un nom **rzu** ; le client n'envoie que `0` sur le seul chemin d'émission connu.
-  Sa sémantique et le sort du paquet côté serveur ne sont pas établis : ne rien en déduire.
-- **Aucune réponse** : il n'existe aucune trame serveur → client de cette famille (ni rzu, ni
-  NGemity, ni `op_codes.md`), et le répartiteur entrant du client 7.3 place 57 sur le chemin par
-  défaut. Le proxy rzu, lui, **jette** le paquet.
-- Gating : 57 à l'Epic 7.3, `1057` seulement à partir d'`EPIC_9_6_3` — **ne pas déclarer 1057**.
-- Le client 7.3 **émet** 57 depuis sa surveillance interne (événement `game_security_msg`, jamais une
-  action du joueur) et affiche une boîte de message du vocabulaire `msgboxdetect_*` /
-  `smsq_protect*`. Ce qui déclenche cet événement n'est pas dans le client extrait (module
-  anti-triche absent, `data.000` chiffré) : ne pas conclure à l'absence d'émission.
-- Traitement : `GameActionPackets.TryReadCheckIllegalUser` (11 octets exacts, toute autre longueur
-  refusée et journalisée en `Warning`), puis `log_code` journalisé en `Debug` et abandon — **pas de
-  réponse, pas de sanction, pas de déconnexion**. Toute politique (enregistrer, sanctionner) reste à
-  trancher.
-- Le savoir durable d'un paquet va dans sa fiche `docs/packet-specs/<id>-<nom>.md`, pas ici.
+- Client frame of **11** bytes: 7-byte header + `log_code` `uint32` at offset 7. Fixed size, no
+  padding, a single field.
+- `log_code` is an **rzu** name; the client only sends `0` on the only known emission path.
+  Its semantics and what the server does with the packet are not established: deduce nothing from it.
+- **No answer**: no server → client frame of this family exists (neither in rzu, nor
+  NGemity, nor `op_codes.md`), and the 7.3 client's incoming dispatcher puts 57 on the default
+  path. The rzu proxy **drops** the packet.
+- Gating: 57 at Epic 7.3, `1057` only from `EPIC_9_6_3` — **do not declare 1057**.
+- The 7.3 client **emits** 57 from its internal monitoring (event `game_security_msg`, never an
+  action of the player) and shows a message box from the `msgboxdetect_*` /
+  `smsq_protect*` vocabulary. What triggers that event is not in the extracted client (anti-cheat
+  module missing, `data.000` ciphered): do not conclude that it is never sent.
+- Handling: `GameActionPackets.TryReadCheckIllegalUser` (exactly 11 bytes, any other length
+  refused and logged at `Warning`), then `log_code` logged at `Debug` and dropped — **no
+  answer, no sanction, no disconnect**. Any policy (record, sanction) is still to be
+  decided.
+- A packet's durable knowledge goes in its sheet `docs/packet-specs/<id>-<name>.md`, not here.
 
-### Paquet 59 — `TM_CS_XTRAP_CHECK`
+### Packet 59 — `TM_CS_XTRAP_CHECK`
 
-- Trame cliente de **135** octets : en-tête 7 (`Length` 135, `ID` 59, checksum 194) + `pCheckBuffer`
-  `uint8[128]` à l'offset 7, **sans champ de longueur**. Taille constante, aucun rembourrage, aucune
-  variante : ne pas l'aligner sur `TM_CS_ANTI_HACK` (54), qui porte un `nLength`.
-- Gating rzu : **59** à l'Epic 7.3, `1059` seulement à partir d'`EPIC_9_6_3` (`0x090603` > `0x070300`)
-  — **ne pas déclarer 1059**. La paire est 58 (`TM_SC_XTRAP_CHECK`, même anatomie, checksum 193),
-  **non déclarée** : ce serveur ne l'émet jamais.
-- **Aucun producteur de 59 dans le client 7.3** (`SFrame.exe` sha256 `41e0af2e…` : aucun constructeur
-  d'id 59, la chaîne de nom n'est référencée qu'une fois, par la table id→nom) et **aucun handler dans
-  rzu ni NGemity** : il n'y a **aucune logique à porter**, seulement une borne d'entrée à tenir.
-- Traitement : lecture défensive seule (`GameXtrapPackets.TryReadXtrapCheck`, longueur exacte, tampon
-  rendu intact) puis abandon — **pas de réponse, pas de sanction, pas de déconnexion**. Le contenu de
-  `pCheckBuffer` n'est **pas établi** et n'est **jamais** journalisé : une trame valide ne laisse que sa
-  longueur et la taille du tampon, en `Debug` ; une trame d'une autre longueur, sa longueur seule, en
-  `Warning`, et elle est consommée entièrement pour garder la suivante alignée.
-- Le client 7.3 **parse 58 dans une branche `switch` vide** : toute réponse serait sans effet
-  observable. « Le client ne réagit pas » ne veut pas dire « le paquet est inutile » : un client patché,
-  une autre région ou un module tiers peuvent émettre 59.
-- Le savoir durable d'un paquet va dans sa fiche `docs/packet-specs/<id>-<nom>.md`, pas ici.
+- Client frame of **135** bytes: 7-byte header (`Length` 135, `ID` 59, checksum 194) + `pCheckBuffer`
+  `uint8[128]` at offset 7, **with no length field**. Constant size, no padding, no
+  variant: do not align it on `TM_CS_ANTI_HACK` (54), which carries an `nLength`.
+- rzu gating: **59** at Epic 7.3, `1059` only from `EPIC_9_6_3` (`0x090603` > `0x070300`)
+  — **do not declare 1059**. Its pair is 58 (`TM_SC_XTRAP_CHECK`, same anatomy, checksum 193),
+  **not declared**: this server never emits it.
+- **No producer of 59 in the 7.3 client** (`SFrame.exe` sha256 `41e0af2e…`: no constructor
+  of id 59, the name string is referenced only once, by the id→name table) and **no handler in
+  rzu or NGemity**: there is **no logic to port**, only an input bound to hold.
+- Handling: defensive read only (`GameXtrapPackets.TryReadXtrapCheck`, exact length, buffer
+  returned intact) then dropped — **no answer, no sanction, no disconnect**. The content of
+  `pCheckBuffer` is **not established** and is **never** logged: a valid frame only leaves its
+  length and the buffer size, at `Debug`; a frame of another length, its length alone, at
+  `Warning`, and it is consumed entirely to keep the next one aligned.
+- The 7.3 client **parses 58 in an empty `switch` branch**: any answer would have no observable
+  effect. "The client does not react" does not mean "the packet is useless": a patched client,
+  another region or a third-party module can emit 59.
+- A packet's durable knowledge goes in its sheet `docs/packet-specs/<id>-<name>.md`, not here.
 
-### Paquet 60 — `TM_CS_REQUEST` (client → serveur)
+### Packet 60 — `TM_CS_REQUEST` (client → server)
 
-Seule trame **variable** de la famille : `t` (`uint8`, offset 7) + `command` (`endstring`, offset 8,
-`L` octets + **1 NUL terminal**), **`Length = 9 + L`**, checksum = somme des 6 premiers octets. Gating :
-**60** pour `version < EPIC_9_6_3`, 1060 au-delà — Epic 7.3 garde **60** ; aucun champ n'a de gating
-propre. Borne réelle : tampon de réception de 32768 octets → `L ≤ 32759`.
+The only **variable** frame of the family: `t` (`uint8`, offset 7) + `command` (`endstring`, offset 8,
+`L` bytes + **1 terminal NUL**), **`Length = 9 + L`**, checksum = sum of the first 6 bytes. Gating:
+**60** for `version < EPIC_9_6_3`, 1060 beyond — Epic 7.3 keeps **60**; no field has a gating of
+its own. Real bound: 32768-byte receive buffer → `L ≤ 32759`.
 
-`endstring` n'a **aucun préfixe de longueur** : la fin du champ est la fin du **datagramme**, donc
-`L = packet.Length - 9`, jamais « jusqu'au premier NUL » et jamais « jusqu'à la fin du tampon ». Une
-trame dont le dernier octet n'est pas le NUL, ou de moins de 9 octets, est refusée.
+`endstring` has **no length prefix**: the end of the field is the end of the **datagram**, so
+`L = packet.Length - 9`, never "up to the first NUL" and never "up to the end of the buffer". A
+frame whose last byte is not the NUL, or of less than 9 bytes, is refused.
 
-Le client 7.3 ne nomme ni n'émet 60, et n'a aucun bras en réception (une trame d'id 60 y tombe sur
-« message non traité ») : **le serveur ne répond jamais par une trame d'id 60**. Ni rzu ni Chihiro n'ont
-de consommateur ; le seul producteur connu est l'outil de supervision NGemity, qui envoie `t = 'u'` et
-une requête SQL chiffrée zlib + chiffrement simple encodée en hexadécimal — c'est un canal
-d'**opérateur/SQL**, pas un canal de jeu.
+The 7.3 client neither names nor emits 60, and has no receive arm (a frame of id 60 falls there into
+"unhandled message"): **the server never answers with a frame of id 60**. Neither rzu nor Chihiro has
+a consumer; the only known producer is NGemity's supervision tool, which sends `t = 'u'` and
+an SQL query, zlib compressed then simply ciphered, hex encoded — it is an
+**operator/SQL** channel, not a game channel.
 
-Règle tenue par `GameRequestPackets` / `GameClient.HandleRequest` : **lire et borner, journaliser
-`Length`, `t` et la longueur de `command`, n'exécuter aucune commande, ne pas répondre, ne pas
-sanctionner, ne jamais journaliser le contenu**. Le `t` fait **1 octet** — ce n'est **pas** un
-`ResultCode`. Liste blanche et réponse restent des politiques ouvertes.
+Rule held by `GameRequestPackets` / `GameClient.HandleRequest`: **read and bound, log
+`Length`, `t` and the length of `command`, run no command, do not answer, do not
+sanction, never log the content**. `t` is **1 byte** — it is **not** a
+`ResultCode`. Allow-list and answer stay open policies.
 
-### Chat et régénération
+### Chat and regeneration
 
-- **Chat** (`GameClient.HandleChatRequest`, règles de NGemity `WorldSession::onChatRequest`) : normal et
-  cri (`TM_SC_CHAT_LOCAL` 21) vers l'émetteur et les pairs en vue ; global (4) à tous ; groupe (0x0A) aux
-  joueurs de même `PartyId` (tenu par `PartyService`) et guilde (0x0B) de même `GuildId` ; **chuchotement (3)** : la cible est lue
-  **jusqu'au premier NUL dans ses 21 octets** (`request_id` suit, un octet non nul s'ajoutait au nom), la
-  ligne part vers elle seule et l'émetteur reçoit `TS_SC_RESULT(20, Success | NotExist)`, **jamais d'écho**.
-- **Régénération** (`PlayerRegenerationService`, démarré par `Application`) : toutes les 3 s,
-  `(max × pourcentage / 100 + points) × 3 / 60`, doublé assis, au moins 1, rien pour un mort — la formule
-  de `Unit::regenHPMP` (`et / 6000` sur un pas de 300 ticks). `TS_SC_REGEN_HPMP` (516, **27 octets** :
-  handle, `hp_regen`, `mp_regen`, `hp`, `mp`, tous `int32` à Epic 7.3) part au joueur et à ses
-  observateurs, comme la référence diffuse à la région. Le cumul « 3 % ou plein » de NGemity n'est pas
-  repris : une trame par pas qui change quelque chose.
+- **Chat** (`GameClient.HandleChatRequest`, rules of NGemity's `WorldSession::onChatRequest`): normal and
+  shout (`TM_SC_CHAT_LOCAL` 21) to the sender and the peers in view; global (4) to everyone; party (0x0A) to the
+  players of the same `PartyId` (held by `PartyService`) and guild (0x0B) of the same `GuildId`; **whisper (3)**: the
+  target is read **up to the first NUL in its 21 bytes** (`request_id` follows, a nonzero byte was appended to the
+  name), the line goes to it alone and the sender gets `TS_SC_RESULT(20, Success | NotExist)`, **never an echo**.
+- **Regeneration** (`PlayerRegenerationService`, started by `Application`): every 3 s,
+  `(max × percentage / 100 + points) × 3 / 60`, doubled when sitting, at least 1, nothing for a dead player — the
+  formula of `Unit::regenHPMP` (`et / 6000` on a 300-tick step). `TS_SC_REGEN_HPMP` (516, **27 bytes**:
+  handle, `hp_regen`, `mp_regen`, `hp`, `mp`, all `int32` at Epic 7.3) goes to the player and its
+  observers, as the reference broadcasts to the region. NGemity's "3 % or full" accumulation is not
+  taken over: one frame per step that changes something.
 
-### Groupe (party) — commandes de chat et lignes `@PARTY`
+### Party — chat commands and `@PARTY` lines
 
-- **Aucun opcode** : la fenêtre de groupe du 7.3 envoie `/pcreate`, `/pinvite`, `/pjoin %d %d`,
-  `/pleave`, `/pkick`, `/ppromote`, `/pdestroy`, `/pshare`, `/plist` en chat et lit des `TS_SC_CHAT`
-  **type 100** (`ChatType.PartySystem`) d'émetteur `@PARTY`. `PartyService` les reçoit **avant** les
-  commandes MJ (`/pk`, `/position` n'en sont pas).
-- **Formats du serveur officiel** (`CaptainHerlockServer.exe` du dump Part 4, lu avec sa PDB), **pas** de
-  NGemity, qui les a simplifiés : `CREATE|groupe|chef|0|`, `INVITE|invitant|groupe|id|motdepasse|`,
-  `PINFO|id|groupe|chef|partage|niv.max|niv.min|type|` + une entrée par membre
-  (`handle|nom|race|métier|PV%|PM%|x|y|2|`, hors ligne `0|nom|niveau|métier|0|0|0|0|0|`), `MINFO|`+entrée,
-  `NEW`, `JOIN`, `LEAVE`, `KICK|groupe|membre|`, `PROMOTE`, `DESTROY`, `MODE`, `LOGIN|groupe|membre|`,
-  `LOGOUT`. Règles : chef seul pour inviter/exclure/promouvoir/dissoudre/partager, **le chef ne peut pas
-  partir**, 8 membres, `/pjoin` exige le mot de passe de l'invitation. PV/PM en pourcentage tronqué à
-  l'octet, **1 tant que non nul** ; `MINFO` rediffusé quand un pourcentage change (PV, PM, régénération).
-- **Persistés** (`socle-groupe.md` §6) : un groupe survit à la sortie de ses membres (LOGOUT, puis LOGIN et PINFO
-  au retour) **et au redémarrage** : `Parties` + `Characters.PartyId` comme la table `Party` et `Character.party_id`
-  de l'officiel, écrits par une file unique après chaque changement (`IPartyStore`), relus avant l'ouverture du réseau
-  (`IPartyService.LoadAsync`, règles de `PartyManager::loadPartyList`). Seuls les groupes ordinaires sont stockés ; le
-  mot de passe d'invitation est retiré au rechargement. `ConnectionInfo.PartyId` vient toujours du service. Les membres
-  en ligne à 540 unités du monstre partagent l'expérience, les JP et le chaos. L'or se partage au
-  ramassage entre membres à 400 unités du ramasseur, indépendamment du mode. Les membres du groupe
-  peuvent ramasser le butin du monstre ; `monopoly` l'attribue au ramasseur, `random` tire un
-  bénéficiaire proche et `linear` tourne entre les bénéficiaires proches.
-- Fiche, adresses des fonctions officielles, écarts et `NON ÉTABLI` : `docs/packet-specs/socle-groupe.md`.
+- **No opcode**: the 7.3 party window sends `/pcreate`, `/pinvite`, `/pjoin %d %d`,
+  `/pleave`, `/pkick`, `/ppromote`, `/pdestroy`, `/pshare`, `/plist` as chat and reads `TS_SC_CHAT`
+  of **type 100** (`ChatType.PartySystem`) from sender `@PARTY`. `PartyService` receives them **before** the
+  GM commands (`/pk`, `/position` are not among them).
+- **Formats of the official server** (`CaptainHerlockServer.exe` from the Part 4 dump, read with its PDB), **not** of
+  NGemity, which simplified them: `CREATE|party|leader|0|`, `INVITE|inviter|party|id|password|`,
+  `PINFO|id|party|leader|share|max lv|min lv|type|` + one entry per member
+  (`handle|name|race|job|HP%|MP%|x|y|2|`, offline `0|name|level|job|0|0|0|0|0|`), `MINFO|`+entry,
+  `NEW`, `JOIN`, `LEAVE`, `KICK|party|member|`, `PROMOTE`, `DESTROY`, `MODE`, `LOGIN|party|member|`,
+  `LOGOUT`. Rules: only the leader invites/kicks/promotes/disbands/shares, **the leader cannot
+  leave**, 8 members, `/pjoin` requires the invitation's password. HP/MP as a percentage truncated to
+  the byte, **1 as long as it is nonzero**; `MINFO` broadcast again when a percentage changes (HP, MP, regeneration).
+- **Persisted** (`socle-groupe.md` §6): a party survives its members' exit (LOGOUT, then LOGIN and PINFO
+  on their return) **and the restart**: `Parties` + `Characters.PartyId` like the official `Party` table and
+  `Character.party_id`, written by a single queue after each change (`IPartyStore`), read back before the network opens
+  (`IPartyService.LoadAsync`, rules of `PartyManager::loadPartyList`). Only ordinary parties are stored; the
+  invitation password is drawn again on reload. `ConnectionInfo.PartyId` always comes from the service. The members
+  online within 540 units of the monster share experience, JP and chaos. Gold is shared at
+  pickup among members within 400 units of the picker, whatever the mode. Party members
+  can pick up the monster's loot; `monopoly` gives it to the picker, `random` draws a
+  nearby beneficiary and `linear` rotates among the nearby beneficiaries.
+- Sheet, addresses of the official functions, deviations and `NON ÉTABLI`: `docs/packet-specs/socle-groupe.md`.
 
-### Amis et liste de blocage — commandes de chat et lignes `@FRIEND`
+### Friends and block list — chat commands and `@FRIEND` lines
 
-- **Aucun opcode**, comme le groupe : `/add_friend`, `/del_friend`, `/add_denial`, `/del_denial`, et des `TS_SC_CHAT`
-  d'émetteur `@FRIEND`, type **140** pour `FLIST|nom|statut|…` (1 en ligne, 0 hors ligne, **2 en ligne mais bloquant
-  le lecteur**), `DLIST|nom|…` et `FSTATUS|nom|1|`/`0|`, type **13** pour les messages (`@467\v#@friend_name@#\vNom`).
-  Règles du serveur officiel (`GameMessage.cpp` `onAddFriend`…, `DB_Friends.cpp`) : 25 entrées, nom 4-18,
-  `@482`/`@481`/`@478`/`@469`/`@473`, entrée en jeu = `FLIST` + `DLIST` + `FSTATUS` aux joueurs qui vous ont en ami
-  (sauf ceux que vous bloquez), sortie = `FSTATUS 0`, chuchotement d'un joueur bloqué = `TS_SC_RESULT(AccessDenied)`.
-- `FriendService` (listes en mémoire des joueurs en jeu), `FriendStore` sur **`CharacterFriends`** (ids de personnage,
-  pas les noms de l'officiel : renommage et suppression suivent seuls ; `Version0023_CharacterFriends`).
-- **Suppression de personnage** : seul un nom de la liste du compte **authentifié** est accepté ; avant, n'importe quel
-  personnage pouvait être supprimé par son nom, et la liste 2001 suivait le compte nommé dans la trame.
-- Fiche : `docs/packet-specs/socle-amis.md`.
+- **No opcode**, like the party: `/add_friend`, `/del_friend`, `/add_denial`, `/del_denial`, and `TS_SC_CHAT`
+  from sender `@FRIEND`, type **140** for `FLIST|name|status|…` (1 online, 0 offline, **2 online but blocking
+  the reader**), `DLIST|name|…` and `FSTATUS|name|1|`/`0|`, type **13** for the messages (`@467\v#@friend_name@#\vName`).
+  Rules of the official server (`GameMessage.cpp` `onAddFriend`…, `DB_Friends.cpp`): 25 entries, name 4-18,
+  `@482`/`@481`/`@478`/`@469`/`@473`, world entry = `FLIST` + `DLIST` + `FSTATUS` to the players who have you as a friend
+  (except those you block), exit = `FSTATUS 0`, whisper from a blocked player = `TS_SC_RESULT(AccessDenied)`.
+- `FriendService` (in-memory lists of the players in game), `FriendStore` on **`CharacterFriends`** (character ids,
+  not the official's names: renaming and deletion follow by themselves; `Version0023_CharacterFriends`).
+- **Character deletion**: only a name from the **authenticated** account's list is accepted; before, any
+  character could be deleted by its name, and the 2001 list followed the account named in the frame.
+- Sheet: `docs/packet-specs/socle-amis.md`.
 
-### Poids porté
+### Carried weight
 
-- **Un objet pèse `weight` × quantité, un objet porté ne pèse rien** ; le max (`10 × (niveau + force)`, sacs,
-  états) était déjà dans `StatCalculator`. `ConnectionInfo.CarriedWeight` suit le sac : **`CharacterService`
-  publie après chaque opération d'inventaire** (`RunInventoryAsync` / `RunPairInventoryAsync` →
-  `IInventoryChangeFeed`), l'entrepôt aussi, et `CarriedWeightService` relit le sac du joueur en ligne. Une
-  nouvelle opération d'objets dans `CharacterService` doit passer par ces deux méthodes, sinon le poids la
-  manque.
-- Effets, tous ceux du serveur officiel : **marche ×0,5 dès 75 %, ×0,1 à 100 %** (`ConnectionInfo.MoveSpeed`,
-  pour l'écho, les pairs et l'estimation de position — plus la constante `EchoedMoveSpeed` seule ; l'octet de
-  vitesse du fil est la vitesse ÷ 7, comme pour les monstres, `socle-vitesse-echo.md`) ;
-  **`TooHeavy`** au ramassage, à l'achat (valeur = code), à la sortie d'entrepôt, à l'échange et au retrait du
-  sac. Fiche : `docs/packet-specs/socle-poids.md`.
+- **An item weighs `weight` × quantity, a worn item weighs nothing**; the max (`10 × (level + strength)`, bags,
+  states) was already in `StatCalculator`. `ConnectionInfo.CarriedWeight` follows the bag: **`CharacterService`
+  publishes after each inventory operation** (`RunInventoryAsync` / `RunPairInventoryAsync` →
+  `IInventoryChangeFeed`), the storage too, and `CarriedWeightService` re-reads the online player's bag. A
+  new item operation in `CharacterService` must go through these two methods, otherwise the weight
+  misses it.
+- Effects, all of them the official server's: **walk ×0.5 from 75 %, ×0.1 at 100 %** (`ConnectionInfo.MoveSpeed`,
+  for the echo, the peers and the position estimate — no longer the `EchoedMoveSpeed` constant alone; the wire's speed
+  byte is the speed ÷ 7, as for monsters, `socle-vitesse-echo.md`);
+  **`TooHeavy`** at pickup, purchase (value = code), storage withdrawal, trade and withdrawal from the
+  bag. Sheet: `docs/packet-specs/socle-poids.md`.
 
-### Paquet 280 — `TS_TRADE` (échange entre joueurs)
+### Packet 280 — `TS_TRADE` (trade between players)
 
-- **Une seule trame de 97 octets dans les deux sens** (`TM_TRADE`) : `target_player` @7, `mode` @11, puis
-  l'enregistrement d'inventaire de 85 octets @12 — l'objet est **nommé par son `uid` @20**, le compte (et
-  l'or) est @28. Modes 0-11 confirmés par la table de saut d'`onTrade` du serveur officiel ; 2 (`BEGIN`) et
-  9 (`PROCESS`) sont des réponses, ignorées en entrée ; 11 (`MODIFY_COUNT`) n'existe pas chez NGemity.
-- Règles de l'officiel (`CaptainHerlockServer.exe`, §3 de la fiche) : cible à `g_nRegionSize` (ici
-  `WorldVisibility.RegionSize`, 180) sinon `TooFar`, absente → `NotExist`, déjà en échange → `AccessDenied` ;
-  offre et or bornés par la pile et le solde ; confirmation à deux fenêtres verrouillées ; poids → `TooHeavy` ;
-  plafond d'or →
-  `TooMuchMoney` (53). **L'écho d'une offre porte le compte offert**, pas celui de la pile (défaut NGemity).
-- Exécution : l'or sous le verrou d'or de chaque session, puis **`CharacterService.ExchangeItemsAsync`, les
-  deux sens jugés avant tout déplacement et appliqués avec les deux soldes en une sauvegarde** ; tout échec
-  rend l'or. **Écart** : une acceptation doit répondre à une demande (l'officiel ouvre la fenêtre de
-  n'importe qui). Règle PK et entrepôt ouvert non modélisés. Lobby et déconnexion ferment l'échange.
-- Fiche : `docs/packet-specs/280-trade.md`.
+- **A single 97-byte frame in both directions** (`TM_TRADE`): `target_player` @7, `mode` @11, then
+  the 85-byte inventory record @12 — the item is **named by its `uid` @20**, the count (and
+  the gold) is @28. Modes 0-11 confirmed by the jump table of the official server's `onTrade`; 2 (`BEGIN`) and
+  9 (`PROCESS`) are answers, ignored on input; 11 (`MODIFY_COUNT`) does not exist in NGemity.
+- Rules of the official (`CaptainHerlockServer.exe`, §3 of the sheet): target within `g_nRegionSize` (here
+  `WorldVisibility.RegionSize`, 180) otherwise `TooFar`, absent → `NotExist`, already trading → `AccessDenied`;
+  offer and gold bounded by the pile and the balance; confirmation with both windows locked; weight → `TooHeavy`;
+  gold cap → `TooMuchMoney` (53). **The echo of an offer carries the count offered**, not the pile's (an NGemity
+  defect).
+- Execution: the gold under each session's gold lock, then **`CharacterService.ExchangeItemsAsync`, both
+  directions judged before any move and applied with both balances in one save**; any failure
+  gives the gold back. **Deviation**: an acceptance must answer a request (the official opens anybody's
+  window). PK rule and open storage not modelled. Lobby and disconnect close the trade.
+- Sheet: `docs/packet-specs/280-trade.md`.
 
-### Paquet 102 — `TM_SC_CANT_ATTACK` (refus d'attaque)
+### Packet 102 — `TM_SC_CANT_ATTACK` (attack refusal)
 
-- Trame **19 octets** : `attacker_handle` @7, `target_handle` @11, `reason` **i32** @15
-  (`GameStateResultPackets.CantAttack`) ; id 102 sous `EPIC_9_6_3`, aucun champ gaté.
-- Ordre de `onAttackRequest` (source officielle `GameMessage.cpp`) : attaquant mort → rien ; **3** `NOT_OWN` ;
-  **1** `NOT_EXIST` et **5** `NOT_ACTABLE` (remplacés par un `EndAttack` si une attaque est en cours) ; **32**
-  `NOT_ENOUGH_BULLET` (arc/arbalète **d'un joueur** sans flèche) ; un joueur assis se relève ; **6** `ACCESS_DENIED`
-  si `IsAttackable` est faux (monture, incantation, chute 9001, états `EF_MEZZ`/`EF_TRANSFORMATION`/`EF_MISC` listés
-  dans `AttackMechanics.BlocksAttack`, peur). 32 et 6 partent par `Connection.Send` quel que soit l'état de session.
-- En pleine volée, la dernière flèche arrête l'attaque **en silence**. Le client 7.3 n'affiche un message que pour
-  32 (n° 334). Fiche : `docs/packet-specs/102-cant-attack.md` (§10 pour le cas 6).
+- **19-byte** frame: `attacker_handle` @7, `target_handle` @11, `reason` **i32** @15
+  (`GameStateResultPackets.CantAttack`); id 102 under `EPIC_9_6_3`, no gated field.
+- Order of `onAttackRequest` (official source `GameMessage.cpp`): dead attacker → nothing; **3** `NOT_OWN`;
+  **1** `NOT_EXIST` and **5** `NOT_ACTABLE` (replaced by an `EndAttack` if an attack is in progress); **32**
+  `NOT_ENOUGH_BULLET` (bow/crossbow **of a player** without arrows); a sitting player stands up; **6** `ACCESS_DENIED`
+  if `IsAttackable` is false (mount, casting, fall 9001, `EF_MEZZ`/`EF_TRANSFORMATION`/`EF_MISC` states listed
+  in `AttackMechanics.BlocksAttack`, fear). 32 and 6 leave through `Connection.Send` whatever the session state.
+- In the middle of a volley, the last arrow stops the attack **silently**. The 7.3 client only shows a message for
+  32 (no. 334). Sheet: `docs/packet-specs/102-cant-attack.md` (§10 for case 6).
 
-### Paquet 203 — `TM_CS_DROP_ITEM` (objet lâché au sol)
+### Packet 203 — `TM_CS_DROP_ITEM` (item dropped on the ground)
 
-- **`TM_CS_DROP_ITEM` (203) est implémenté** : trame fixe de **15 octets** — en-tête 7, `item_handle`
-  `uint32` à l'offset 7, `count` `int32` à l'offset 11 (gating rzu `version >= EPIC_4_1`, donc
-  `int32` en 7.3 ; le paquet bascule à 1203 seulement à partir d'`EPIC_9_6_3`). Aucune position n'est
-  transmise : l'objet au sol est créé à la position du joueur (`ConnectionInfo.X/Y/Z/Layer`), sans
-  dispersion, avec la durée de vie des drops de monstres (120 s).
-- **Réponses** : `TM_SC_DROP_RESULT` (205), **12 octets** — `item_handle` recopié puis `isAccepted`
-  `uint8` — précédé en cas de succès de `TM_SC_ENTER` (70 octets, objet au sol, `BuildEnterItem`) puis
-  de `TM_SC_ERASE_ITEM` (209, 20 octets pour une paire `handle`/`count`, `BuildEraseItem`). Le retrait
-  passe par `CharacterService.RemoveItemAsync`, qui juge les refus et borne le compte **dans la même
-  section exclusive** que le retrait (un équipement traité entre deux ne peut pas s'intercaler), et
-  renvoie ce qui a réellement été retiré : on n'acquitte `isAccepted = true` que dans ce cas (NGemity acquitte `true` même quand
-  `popItem` a échoué — défaut à ne pas répliquer). Aucun `TS_SC_RESULT` de succès, aucun 254/255.
-- L'objet lâché est vu des joueurs alentour et a un **ordre de ramassage vide**, comme chez l'officiel (seul un butin
-  de monstre reçoit un ordre, `StructMonster::SetPickupOrder`) : n'importe qui le prend tout de suite
-  (`socle-partage-objets-sol.md`, relecture du 2026-10-05).
-- **Réserves vérifiables** (fiche §7) : l'émission du 203 par le client 7.3 n'est pas prouvée (table
-  d'annotation partielle) ; le geste d'émission (aucune classe `SInput*Drop*`) ; le flag de jetabilité
-  (`flag_drop` / `item_use_flag` bit 15) n'est pas exploitable dans le dépôt et **aucun refus « non
-  jetable » n'est implémenté** — le client refuse déjà localement (`smsg_dump_fail`) ; `count > pile`
-  est borné (choix fixé, NGemity refuse en bloc).
-- **Un objet équipé est refusé** (`WearInfo != None` → `205 { handle, 0 }`,
-  `GroundItemDropRules.IsEquipped`) : aucune référence ne le fait, mais sans ce refus la ligne est
-  supprimée alors que ni 202 ni 287 ne partent, et le modèle et les stats gardent l'objet porté.
-- La garde NGemity « carte d'invocation liée » est portée : `ItemGroup.Summoncard = 13` correspond à
-  `GROUP_SUMMONCARD = 13`, et la garde teste le **bit 31** du bitset retail
-  (`GroundItemDropRules.SummonFlagMask = 0x80000000u` = `ITEM_FLAG_SUMMON`). Attention au piège :
-  `ItemFlag.Summon = 31` est l'**index** du bit, pas le masque, et `ItemFlag.None = -1` vaut tous les
-  bits une fois lu en `uint` (il est exclu explicitement). La garde restera inerte tant que rien
-  n'écrit ce bit (`AddItemAsync` ne pose aucun flag).
-- Le savoir durable d'un paquet va dans sa fiche `docs/packet-specs/<id>-<nom>.md`, pas ici.
+- **`TM_CS_DROP_ITEM` (203) is implemented**: fixed frame of **15 bytes** — 7-byte header, `item_handle`
+  `uint32` at offset 7, `count` `int32` at offset 11 (rzu gating `version >= EPIC_4_1`, so
+  `int32` at 7.3; the packet moves to 1203 only from `EPIC_9_6_3`). No position is
+  sent: the ground item is created at the player's position (`ConnectionInfo.X/Y/Z/Layer`), without
+  scatter, with the lifetime of monster drops (120 s).
+- **Answers**: `TM_SC_DROP_RESULT` (205), **12 bytes** — `item_handle` copied back then `isAccepted`
+  `uint8` — preceded on success by `TM_SC_ENTER` (70 bytes, ground item, `BuildEnterItem`) then
+  by `TM_SC_ERASE_ITEM` (209, 20 bytes for one `handle`/`count` pair, `BuildEraseItem`). The removal
+  goes through `CharacterService.RemoveItemAsync`, which judges the refusals and bounds the count **in the same
+  exclusive section** as the removal (an equip handled in between cannot slip in), and
+  returns what was really removed: `isAccepted = true` is only acknowledged in that case (NGemity acknowledges `true`
+  even when `popItem` failed — a defect not to replicate). No success `TS_SC_RESULT`, no 254/255.
+- The dropped item is seen by the players around and has an **empty pickup order**, as on the official (only a
+  monster's loot gets an order, `StructMonster::SetPickupOrder`): anybody takes it at once
+  (`socle-partage-objets-sol.md`, 2026-10-05 rereading).
+- **Verifiable caveats** (sheet §7): the emission of 203 by the 7.3 client is not proven (partial annotation
+  table); the emitting gesture (no `SInput*Drop*` class); the droppability flag
+  (`flag_drop` / `item_use_flag` bit 15) is not usable in the repository and **no "not
+  droppable" refusal is implemented** — the client already refuses locally (`smsg_dump_fail`); `count > pile`
+  is bounded (a settled choice, NGemity refuses as a whole).
+- **A worn item is refused** (`WearInfo != None` → `205 { handle, 0 }`,
+  `GroundItemDropRules.IsEquipped`): no reference does it, but without this refusal the row is
+  deleted while neither 202 nor 287 leaves, and the model and the stats keep the worn item.
+- NGemity's "bound summon card" guard is ported: `ItemGroup.Summoncard = 13` matches
+  `GROUP_SUMMONCARD = 13`, and the guard tests **bit 31** of the retail bitset
+  (`GroundItemDropRules.SummonFlagMask = 0x80000000u` = `ITEM_FLAG_SUMMON`). Beware the trap:
+  `ItemFlag.Summon = 31` is the bit's **index**, not the mask, and `ItemFlag.None = -1` is every
+  bit once read as `uint` (it is excluded explicitly). The guard stays inert as long as nothing
+  writes that bit (`AddItemAsync` sets no flag).
+- A packet's durable knowledge goes in its sheet `docs/packet-specs/<id>-<name>.md`, not here.
 
-### Paquets 211 / 212 — entrepôt de personnage (`TM_SC_OPEN_STORAGE` / `TM_CS_STORAGE`)
+### Packets 211 / 212 — character storage (`TM_SC_OPEN_STORAGE` / `TM_CS_STORAGE`)
 
-- **L'entrepôt de personnage (`TM_CS_STORAGE` 212 / `TM_SC_OPEN_STORAGE` 211) est implémenté.** Le
-  `212` (client → serveur) est une trame fixe de **20 octets** : en-tête 7, `item_handle` `uint32` à
-  l'offset 7, `mode` `uint8` à l'offset 11 (0 = objets inventaire→entrepôt, 1 = entrepôt→inventaire,
-  2 = or inventaire→entrepôt, 3 = or entrepôt→inventaire, 4 = fermeture) et `count` **`int64`** à
-  l'offset 12 (gating rzu `version >= EPIC_4_1_1`). Le `211` (serveur → client) fait **7 octets en
-  7.3, en-tête seul** : le champ `maxStorageItemCount` de rzu n'apparaît qu'à partir d'`EPIC_7_4`
-  (`0x070400`), et son `10000` par défaut n'est donc **pas** une capacité 7.3. Les deux ids basculent
-  à 1211/1212 seulement à partir d'`EPIC_9_6_3`.
-- **Déclencheur : une action de dialogue, pas une fenêtre client.** 20 PNJ du catalogue 7.3
-  (`DevConsole/npc-dialogs.73.json`, contacts `NPC_Storage_*`) proposent une entrée de menu dont le
-  déclencheur est `open_storage()`, et le client 7.3 porte ce littéral en propre. Le serveur doit donc
-  le reconnaître dans `NpcDialogService.Select`, comme il reconnaît déjà `RunTeleport`, puis envoyer
-  `211` + le contenu en `TM_SC_INVENTORY` (207, mêmes tranches que l'inventaire) + la propriété
-  `storage_gold`. Aucun Lua n'est exécuté.
-- **Le stockage est commandé par le compte, pas par le personnage** : rzu (`DB_StorageItem.cpp`) et
-  NGemity (`CharacterDatabase.cpp:93-97`) écrivent tous deux
-  `account_id = ? AND owner_id = 0 AND auction_id = 0 AND keeping_id = 0` sur la **même** table
-  d'objets que l'inventaire (qui est `account_id = 0 AND owner_id = ?`). `ItemStorageEntity` du dépôt
-  est l'entrepôt **des enchères** (`StorageType` 1..4/30..34), pas l'entrepôt de comptoir.
-- **Réponses et refus** : aucun accusé de succès pour le 212 (NGemity ne fait que `Save(true)`) — ce
-  sont les trames d'items (207/255/254) et les propriétés d'or qui informent le client ; les refus sont
-  des `TS_SC_RESULT` portant l'id **212** et un `item_handle` recopié, avec les codes NGemity réels
+- **The character storage (`TM_CS_STORAGE` 212 / `TM_SC_OPEN_STORAGE` 211) is implemented.** The
+  `212` (client → server) is a fixed frame of **20 bytes**: 7-byte header, `item_handle` `uint32` at
+  offset 7, `mode` `uint8` at offset 11 (0 = items inventory→storage, 1 = storage→inventory,
+  2 = gold inventory→storage, 3 = gold storage→inventory, 4 = close) and `count` **`int64`** at
+  offset 12 (rzu gating `version >= EPIC_4_1_1`). The `211` (server → client) is **7 bytes at
+  7.3, header only**: rzu's `maxStorageItemCount` field only appears from `EPIC_7_4`
+  (`0x070400`), so its default `10000` is **not** a 7.3 capacity. Both ids move
+  to 1211/1212 only from `EPIC_9_6_3`.
+- **Trigger: a dialog action, not a client window.** 20 NPCs of the 7.3 catalogue
+  (`DevConsole/npc-dialogs.73.json`, contacts `NPC_Storage_*`) offer a menu entry whose
+  trigger is `open_storage()`, and the 7.3 client carries that literal itself. The server must therefore
+  recognize it in `NpcDialogService.Select`, as it already recognizes `RunTeleport`, then send
+  `211` + the content as `TM_SC_INVENTORY` (207, same chunks as the inventory) + the
+  `storage_gold` property. No Lua is executed.
+- **The storage belongs to the account, not to the character**: rzu (`DB_StorageItem.cpp`) and
+  NGemity (`CharacterDatabase.cpp:93-97`) both write
+  `account_id = ? AND owner_id = 0 AND auction_id = 0 AND keeping_id = 0` on the **same** item
+  table as the inventory (which is `account_id = 0 AND owner_id = ?`). The repository's `ItemStorageEntity`
+  is the **auctions'** storage (`StorageType` 1..4/30..34), not the counter storage.
+- **Answers and refusals**: no success acknowledgement for the 212 (NGemity only does `Save(true)`) — the
+  item frames (207/255/254) and the gold properties are what informs the client; refusals are
+  `TS_SC_RESULT` carrying id **212** and a copied `item_handle`, with NGemity's real codes
   `NotActable` (5), `NotExist` (1), `AccessDenied` (6), `TooMuchMoney` (53), `NotEnoughMoney` (10).
-  **Correction de prémisse** : NGemity déclare `NOT_ACTABLE_WHILE_USING_STORAGE` (51) et
-  `TARGET_IS_USING_STORAGE` (88) mais ne les envoie **jamais** ; le client 7.3 sait les afficher, donc
-  les employer reste possible, mais ce serait un choix du dépôt et non un portage.
-- **Réserves vérifiables** (fiche §7) : la tolérance du client 7.3 à une charge après l'en-tête du
-  `211` n'est pas établie (on envoie la forme stricte à 7 octets) ; la **capacité maximale** de
-  l'entrepôt en 7.3 n'est établie par aucune source (le `10000` de rzu est ≥ 7.4, la mise en page du
-  client n'est pas extraite) et **aucune borne serveur n'est inventée** ; le geste exact qui émet le
-  `212` n'a pas été identifié ; le mode 4 (fermeture) doit être accepté sans erreur mais ne doit pas
-  être le seul chemin de libération de l'état serveur ; la persistance de l'or d'entrepôt reste à
-  trancher (NGemity détourne une ligne d'objet de code 0 — défaut visible à ne pas répliquer).
-- **Livré depuis (2026-10-02, `socle-entrepot-or.md`)** : capacité de **1 000 piles** (`StorageRules.Capacity`,
-  refus `TS_SC_RESULT(212, 11)`), modes d'or **2/3** jugés comme l'officiel (`NotEnoughMoney` puis
-  `TooMuchMoney`, plafonds `GoldRules` : 10 000 000 000 porté, 100 000 000 000 stocké), l'or stocké **par
-  compte** dans `AccountStorageGolds`, écrit avec l'or porté en une sauvegarde, et envoyé en `storage_gold`.
+  **Correction of a premise**: NGemity declares `NOT_ACTABLE_WHILE_USING_STORAGE` (51) and
+  `TARGET_IS_USING_STORAGE` (88) but **never** sends them; the 7.3 client can display them, so
+  using them stays possible, but it would be a repository choice and not a port.
+- **Verifiable caveats** (sheet §7): the 7.3 client's tolerance to a payload after the header of the
+  `211` is not established (the strict 7-byte form is sent); the storage's **maximum capacity**
+  at 7.3 is established by no source (rzu's `10000` is ≥ 7.4, the client's layout
+  is not extracted) and **no server bound is invented**; the exact gesture that emits the
+  `212` was not identified; mode 4 (close) must be accepted without an error but must not
+  be the only path that releases the server state; the persistence of the storage gold is still to
+  be decided (NGemity diverts an item row of code 0 — a visible defect not to replicate).
+- **Delivered since (2026-10-02, `socle-entrepot-or.md`)**: capacity of **1 000 piles** (`StorageRules.Capacity`,
+  refusal `TS_SC_RESULT(212, 11)`), gold modes **2/3** judged like the official (`NotEnoughMoney` then
+  `TooMuchMoney`, caps `GoldRules`: 10 000 000 000 carried, 100 000 000 000 stored), the stored gold **per
+  account** in `AccountStorageGolds`, written with the carried gold in one save, and sent as `storage_gold`.
 
-### Paquet 253 — `TM_CS_USE_ITEM` (utilisation d'un objet)
+### Packet 253 — `TM_CS_USE_ITEM` (using an item)
 
-- Trame cliente de **47** octets : en-tête 7, `item_handle` à 7, `target_handle` à 11,
-  `szParameter` sur 32 octets à 15. Le paramètre est consommé pour sa taille seulement : son
-  contenu n'est pas établi.
-- Un succès consomme **un exemplaire**, sauf pour le type `ItemBaseType.Use` (6, réutilisable, 404
-  ressources) comme NGemity `Player::UseItem`. La mise à jour de pile part **avant** le résultat :
-  `TM_SC_UPDATE_ITEM_COUNT` (255, `item_handle` + `count` int64, 19 octets) ou, au dernier
-  exemplaire, `TM_SC_DESTROY_ITEM` (254, `item_handle`, 11 octets) et la ligne supprimée via
+- Client frame of **47** bytes: 7-byte header, `item_handle` at 7, `target_handle` at 11,
+  `szParameter` on 32 bytes at 15. The parameter is consumed for its size only: its
+  content is not established.
+- A success consumes **one unit**, except for type `ItemBaseType.Use` (6, reusable, 404
+  resources) like NGemity's `Player::UseItem`. The pile update leaves **before** the result:
+  `TM_SC_UPDATE_ITEM_COUNT` (255, `item_handle` + `count` int64, 19 bytes) or, on the last
+  unit, `TM_SC_DESTROY_ITEM` (254, `item_handle`, 11 bytes) and the row deleted through
   `DeleteItem`.
-- Puis la réponse en **deux** trames, dans cet ordre : `TS_SC_RESULT` (253, `Success`,
-  `item_handle`) puis `TM_SC_USE_ITEM_RESULT` (283), qui réémet les deux handles.
-- Seul le niveau de l'objet est jugé : `use_min_level` → `LimitMin`, `use_max_level` → `LimitMax`,
-  le plafond testé avant le plancher comme dans NGemity `Player::IsUseableItem`. Un handle inconnu
-  ou non possédé donne `NotExist`.
-- **`ItemResources.ItemUseFlag` est le bitset `item_use_flag`** (`ItemBase::Flag`, `ItemLoader.cpp:176`) et les
-  membres de l'enum `ItemUseFlag` sont des **indices de bit** (`ItemUseRules.HasFlag`), pas des masques — établi par
-  les données : les 12 objets au bit 23 (`UsableInOnlyHuntaholic`) sont les objets « exclusifs Bear Road ». Seuls les
-  bits 22/23 (HuntaHolic, `socle-huntaholic.md` §7) sont jugés ; `ItemUseCatalog.UseFlags` les lit de la table.
-- Le refus `ACCESS_DENIED` sur le type d'objet de NGemity est du **code mort**
-  (`&& false` commenté, `WorldSession.cpp:1327`) : ne pas le porter.
-- **Effets appliqués** (`ItemUseService.ApplyEffects`, après le résultat) : `IncHp`/`IncMp` (1/2, valeur
-  plate), `IncHpPercent`/`IncMpPercent` (101/102, `var1` est un **ratio** : 0,10 = 10 %), `AddState` (6,
-  `state_id`/`state_level`/`state_time` en secondes), et `Skill` (5) : une compétence de récupération
-  `AddHpByItem`/`AddMpByItem` (509/510, montant = `var3`) rend PV/PM, sinon `ISkillCastService.ApplyItemSkill`
-  lance un buff ou un soin sans garde d'apprentissage. `DevConsole/item-use.73.json`
-  (`tools/export_item_use_catalog.py`, 1 788 consommables Epic 7) recouvre les champs de la base et porte
-  ces compétences de récupération. **Sacs** (effet 94 `GenerateItem`, 982 objets) : contenu tiré **avant** la consommation
-  (objet, groupe de butin ou rupees), contenu inconnu = `NotActable` et sac gardé (fiche, *Sacs*).
-- **Parchemin et plumes de retour** (fiche, fin) : leur sort (6007/6020/6021, `SkillCastKind.Return`) est **incanté** par
-  `ISkillCastService.CastItemSkill` avant la consommation (`CastSkill` de `onItemUseEffect`), le parchemin est dépensé à
-  l'utilisation, une plume au moment du sort (`ReturnItems`), qui laisse une plume de retour arrière (910009, position dans
-  les châsses 0-2). **Toute compétence d'objet qui a une incantation, une cible ou un effet hors du chemin direct est
-  incantée** (`IsCastItemSkill` : malus, dégâts, 401 `RemoveBadState`, 304 `CastingCancel`, 6 `RespawnMonster`, 314
-  `StateByItem` payé en objets) ; un sort d'objet n'est jamais appris et n'a pas de recharge de sort (`!m_hCastItem`).
-  Les buffs, soins et résurrections instantanés gardent `ApplyItemSkill`.
-- **Monture par objet** (`docs/packet-specs/socle-monture-objet.md`) : l'effet `TOGGLE_STATE` (8) porte l'objet en
-  `WEAR_RIDE_ITEM` (22) et pose son état `EF_RIDING` (200) sans fin, ou le retire si cet objet porté l'a posé ; refus
-  `AccessDenied` à un cavalier ou en donjon, **avant** l'accusé. `Riding.ItemRiding` (vitesse `value_0 ÷ 7`, plus
-  d'attaque ni de sort, chute à la mort, sur un coup, en lieu interdit, au retrait de l'objet) se déduit de
-  `ConnectionInfo.ItemRide` **et** de `ActiveBuffs` : un état retiré par n'importe quel chemin met pied à terre.
-- **Délai de réutilisation** : par `cool_time_group` **1 à 40 seulement**, `cool_time × 100` ticks, comme
-  NGemity (`Player.cpp:2091-2092`, `2165-2166`) ; un groupe 0 n'arme aucun délai (18 objets Epic 7 ont un
-  `cool_time` sans groupe : un délai que le client ne peut pas afficher refuserait une utilisation qu'il
-  montre prête). Refus = `CoolTime`. `TM_SC_ITEM_COOL_TIME` (217, **40 × `uint32` de temps restant**,
-  167 octets, groupe `g` à l'indice `g − 1`) part à chaque armement et à l'entrée en jeu.
-- Le savoir durable d'un paquet va dans sa fiche `docs/packet-specs/<id>-<nom>.md`, pas ici.
+- Then the answer in **two** frames, in this order: `TS_SC_RESULT` (253, `Success`,
+  `item_handle`) then `TM_SC_USE_ITEM_RESULT` (283), which sends both handles back.
+- Only the item's level is judged: `use_min_level` → `LimitMin`, `use_max_level` → `LimitMax`,
+  the cap tested before the floor as in NGemity's `Player::IsUseableItem`. An unknown
+  or unowned handle gives `NotExist`.
+- **`ItemResources.ItemUseFlag` is the `item_use_flag` bitset** (`ItemBase::Flag`, `ItemLoader.cpp:176`) and the
+  members of the `ItemUseFlag` enum are **bit indices** (`ItemUseRules.HasFlag`), not masks — established by
+  the data: the 12 items with bit 23 (`UsableInOnlyHuntaholic`) are the "Bear Road exclusive" items. Only
+  bits 22/23 (HuntaHolic, `socle-huntaholic.md` §7) and 24/25 (Deathmatch) are judged; `ItemUseCatalog.UseFlags`
+  reads them from the table.
+- NGemity's `ACCESS_DENIED` refusal on the item type is **dead code**
+  (commented `&& false`, `WorldSession.cpp:1327`): do not port it.
+- **Applied effects** (`ItemUseService.ApplyEffects`, after the result): `IncHp`/`IncMp` (1/2, flat
+  value), `IncHpPercent`/`IncMpPercent` (101/102, `var1` is a **ratio**: 0.10 = 10 %), `AddState` (6,
+  `state_id`/`state_level`/`state_time` in seconds), and `Skill` (5): a recovery skill
+  `AddHpByItem`/`AddMpByItem` (509/510, amount = `var3`) gives HP/MP back, otherwise `ISkillCastService.ApplyItemSkill`
+  casts a buff or a heal without the learning guard. `DevConsole/item-use.73.json`
+  (`tools/export_item_use_catalog.py`, 1 788 Epic 7 consumables) overrides the database fields and carries
+  these recovery skills. **Bags** (effect 94 `GenerateItem`, 982 items): content drawn **before** the consumption
+  (item, drop group or rupees), unknown content = `NotActable` and the bag kept (sheet, *Sacs*).
+- **Return scroll and feathers** (sheet, end): their spell (6007/6020/6021, `SkillCastKind.Return`) is **cast** by
+  `ISkillCastService.CastItemSkill` before the consumption (`CastSkill` of `onItemUseEffect`), the scroll is spent at
+  use, a feather at the moment of the spell (`ReturnItems`), which leaves a way-back feather (910009, position in
+  sockets 0-2). **Every item skill with a cast time, a target or an effect outside the direct path is
+  cast** (`IsCastItemSkill`: debuffs, damage, 401 `RemoveBadState`, 304 `CastingCancel`, 6 `RespawnMonster`, 314
+  `StateByItem` paid in items); an item spell is never learned and has no spell cooldown (`!m_hCastItem`).
+  Instant buffs, heals and resurrections keep `ApplyItemSkill`.
+- **Mount by item** (`docs/packet-specs/socle-monture-objet.md`): effect `TOGGLE_STATE` (8) wears the item in
+  `WEAR_RIDE_ITEM` (22) and sets its `EF_RIDING` (200) state without an end, or removes it if this worn item set it;
+  refusal `AccessDenied` to a rider or in a dungeon, **before** the acknowledgement. `Riding.ItemRiding` (speed
+  `value_0 ÷ 7`, no more attack or spell, fall on death, on a hit, in a forbidden place, when the item is taken off) is
+  derived from `ConnectionInfo.ItemRide` **and** `ActiveBuffs`: a state removed by any path dismounts.
+- **Reuse delay**: by `cool_time_group` **1 to 40 only**, `cool_time × 100` ticks, like
+  NGemity (`Player.cpp:2091-2092`, `2165-2166`); a group 0 arms no delay (18 Epic 7 items have a
+  `cool_time` without a group: a delay the client cannot display would refuse a use it
+  shows as ready). Refusal = `CoolTime`. `TM_SC_ITEM_COOL_TIME` (217, **40 × `uint32` of remaining time**,
+  167 bytes, group `g` at index `g − 1`) leaves at each arming and at world entry.
+- A packet's durable knowledge goes in its sheet `docs/packet-specs/<id>-<name>.md`, not here.
 
-### Socle artisanat et enchantement — `TM_CS_MIX` 256, `TM_CS_SOULSTONE_CRAFT` 260, `TM_CS_REPAIR_SOULSTONE` 262, `TM_CS_TRANSMIT_ETHEREAL_DURABILITY` 263 / `…_TO_EQUIPMENT` 264
+### Crafting and enchanting base — `TM_CS_MIX` 256, `TM_CS_SOULSTONE_CRAFT` 260, `TM_CS_REPAIR_SOULSTONE` 262, `TM_CS_TRANSMIT_ETHEREAL_DURABILITY` 263 / `…_TO_EQUIPMENT` 264
 
-Fiche complète et références : `docs/packet-specs/socle-artisanat-objets.md`.
+Full sheet and references: `docs/packet-specs/socle-artisanat-objets.md`.
 
-- **Socle structurel** : `CraftingSocleService` lit la trame à sa taille 7.3, la borne, résout chaque
-  handle non nul contre l'inventaire du personnage, puis **refuse** (`InvalidArgument`, valeur 0) — le
-  moteur d'artisanat n'existe pas. Aucun taux n'est tiré, aucun châssis n'est touché. Depuis le lobe
-  ressources (section suivante), 256 est **résolu** contre `MixResource` avant ce même refus.
-- **Tailles 7.3** : 256 = `15 + 6N` (`N <= 9`) · 260 = 27 · 262 = 31 · 263 = 11 · 264 = **11**.
-  Le champ `target` de 264 et le champ `type` de 257 sont gatés `EPIC_8_1` : la trame 8.1 de 264
-  fait 12 octets et **doit rester refusée**.
-- **256, offset 13 = nombre de slots matériaux** (longueur du tableau écrite par l'émetteur), pas
-  un identifiant de recette ; le socle la compare `(Length - 15) / 6` et refuse une divergence.
-- **Sentinelles nulles** : les slots vides (4 pierres de 260, 6 handles de 262, cible absente de
-  256) sont écrits `0` et ne sont **jamais** résolus — un zéro n'est pas un objet manquant.
-- **257 et 261 sont descendants** (`SessionPacketOrigin::Server`) : leur bras de réception les
-  journalise et les jette. Un membre de `GamePackets` sans bras atteint le `throw
-  Unknown Packet Type` final de `GameClient.Receive`, qui **casse la boucle de réception** :
-  énumération et dispatch se modifient ensemble.
-- **259 a deux sens** : rzu et NGemity y déclarent `TS_SC_SHOW_SOULSTONE_CRAFT_WINDOW` (serveur → client),
-  `op_codes.md:86` et `ClientPackets.h` y mettent `TM_CS_DONATE_REWARD` (client → serveur). Seul le second
-  est déclaré (`docs/packet-specs/259-donate-reward.md`) ; la fenêtre de sertissage n'est pas émise, et 260
-  (`SoulstoneCraftService`, `docs/packet-specs/260-soulstone-craft.md`) n'est pas testable de bout en bout
-  sans le déclencheur de contact PNJ.
-- **Restent à trancher avant tout moteur** (détail en fin de fiche) : taux de réussite, sort des
-  châsses en cas d'échec, coût `price / 10`, unité du `rate` de 264, articulation
+- **Structural base**: `CraftingSocleService` reads the frame at its 7.3 size, bounds it, resolves each
+  nonzero handle against the character's inventory, then **refuses** (`InvalidArgument`, value 0) — the
+  crafting engine does not exist. No rate is rolled, no socket is touched. Since the
+  resources lobe (next section), 256 is **resolved** against `MixResource` before that same refusal.
+- **7.3 sizes**: 256 = `15 + 6N` (`N <= 9`) · 260 = 27 · 262 = 31 · 263 = 11 · 264 = **11**.
+  The `target` field of 264 and the `type` field of 257 are gated `EPIC_8_1`: the 8.1 frame of 264
+  is 12 bytes and **must stay refused**.
+- **256, offset 13 = number of material slots** (length of the array written by the sender), not
+  a recipe id; the base compares it with `(Length - 15) / 6` and refuses a divergence.
+- **Null sentinels**: empty slots (4 stones of 260, 6 handles of 262, absent target of
+  256) are written `0` and are **never** resolved — a zero is not a missing item.
+- **257 and 261 are server → client** (`SessionPacketOrigin::Server`): their receive arm
+  logs and drops them. A `GamePackets` member without an arm reaches the final `throw
+  Unknown Packet Type` of `GameClient.Receive`, which **breaks the receive loop**:
+  enumeration and dispatch change together.
+- **259 has two directions**: rzu and NGemity declare `TS_SC_SHOW_SOULSTONE_CRAFT_WINDOW` there (server → client),
+  `op_codes.md:86` and `ClientPackets.h` put `TM_CS_DONATE_REWARD` (client → server). Only the second
+  is declared (`docs/packet-specs/259-donate-reward.md`); the socketing window is not emitted, and 260
+  (`SoulstoneCraftService`, `docs/packet-specs/260-soulstone-craft.md`) cannot be tested end to end
+  without the NPC contact trigger.
+- **Still to be decided before any engine** (detail at the end of the sheet): success rate, fate of the
+  sockets on failure, `price / 10` cost, unit of 264's `rate`, relation between
   `mix_type` 801/802/803 ↔ 263/264.
 
-### Socle artisanat — ressources et résolution (lobe A) — `MixResource` / `EnhanceResource`, 256 et 257
+### Crafting base — resources and resolution (lobe A) — `MixResource` / `EnhanceResource`, 256 and 257
 
-- Livré : `MixResourceEntity` + migration Arcadia `20260926132113_AddMixResource`, `MixResourceCatalog`,
-  `EnhanceResourceCatalog` (table `EnhanceResources`, présente depuis `Version0001`), `ItemMatchCatalog`,
-  `MixResourceMatcher`, branchés dans `CraftingSocleService`. Un 256 est **résolu** contre la table puis
-  **refusé comme avant** (`InvalidArgument`) : une règle trouvée est journalisée en `Warning` (« resolves to
-  mix rule N … effects not implemented »), une trame sans règle en `Debug`. **Aucune trame 257 n'est émise**
-  tant que les effets n'existent pas. Les catalogues sont chargés au démarrage, après les migrations.
-- **Les deux tables sont vides tant qu'on ne les importe pas** : l'import livré passe par `MigrateDatabase`
-  (SQL Server), mais l'export CSV local porte `MixResource.csv` et `EnhanceResource.csv`, importables comme
-  les colonnes de compétences. Sans données, tout 256 finit en « aucune règle ».
-- **Résolution = mécanique, pas politique** : parcours de `MixResource` dans l'ordre de la table,
-  `sub_material_count == N`, contrôle de la cible, appariement des matériaux et post-arrangement (code 19).
-  **Piège** : la référence apparie **par position** (`MixManager.cpp:263`, même index) ; l'appariement
-  **par permutation** du port vient de `getProperMixInfoSub` (`:300-318`), **jamais appelé** — code mort,
-  comme `CreateItem`. Position ou permutation n'est **pas établi** en 7.3 : à trancher par un essai client.
-- **109 colonnes de `MixResource` lues en position**, jamais par nom isolé (`ArcadiaSchemaPSQL.sql:471-582`,
-  `ObjectMgr.cpp:1108-1146`) ; `sub_material_count` est exactement le nombre de groupes non nuls. Clés :
-  `MixResource.id` unique (754/754, sans clé au schéma de référence) ; `EnhanceResource` en clé composite
-  `(enhance_id, local_flag)`, l'index unique du dump sur `enhance_id` seul étant contredit par son contenu.
-  Noms de table **au pluriel** (les migrations EF font foi, `ArcadiaSchemaPSQL.sql` n'est qu'une référence).
-- **257 en 7.3 = 11 + 4M octets** (count `u32` @7, poignées @11+4j) ; `type` est gaté `>= EPIC_8_1`.
-- **Pièges de la référence, à ne pas porter** : la boucle infinie de `procEnhanceFail`
-  (`MixManager.cpp:459-501`), `max_enhance = 0` sur toute la donnée (l'enchantement ne peut pas réussir),
-  `mix_value_02/03 = 0` pour les 154 lignes 101 alors que le code en tire `irand(value[1], value[2])`. Codes
-  `CHECK_*` : **11, 12 et 15-18 refusés**, **8, 9, 13, 14 implémentés**, **19 et 20 décidés au
-  post-réordonnancement** (20 par un `false` constant, comme la référence) ; la quantité de la trame est
-  remplacée par 1 quand aucun code 10 ne l'a contrôlée, comme NGemity.
-- **Moteur (lot L2, §14-15 de la fiche)** : `CraftingEngine` (pur) exécute 101 (cube, gain tiré dans
-  `[mix_value_02, mix_value_03]`, chance `percentage[enhance]`, échec par `fail_result` : 1/0/4 → bit `FAILED`
-  et châsses gardées, 2 → détruit à +3 ou moins sinon −3, 3 → −3 plancher 0), 103 (cube + poudre, +1, échec −1),
-  311 (bit 0 := `mix_value_03`) et 501 (efface le bit `mix_value_01`, 3 = `FAILED`) ; 102 combine deux cartes
-  de même compétence et amélioration (conditions retail 24/25), consomme le cube et produit une unité
-  distincte à +1 ; échec `SkillCard` : détruite jusqu'à +3, sinon nouvelle unité à −3. **601
-  `MIX_CREATE_ITEM`** (2 610 recettes) crée des objets, groupes de butin compris (`socle-titres-secondaires-evenements.md` §4).
-  **Tous les autres types Epic 7 suivent le `MixManager` officiel** (`socle-artisanat-objets-officiel.md`) : cartes de
-  créature 104/105, niveau 2xx/3xx, recyclage 401/402, apparence 603, éléments 701/702, châsses 703/704, durabilité
-  éthérée 801-806 (pierre éthérée du personnage comprise). Il **remplace** les choix NGemity du 2026-09-29 : matériaux
-  **arrangés** et non appariés par position, conditions 11-38 jugées, tous les matériaux de 101/103 consommés,
-  `procEnhanceFail` officiel (1 vide les châsses sauf ceinture, 0 et 4 ne font rien). Un plan porte des mutations,
-  copies, créations et la pierre, appliquées en une sauvegarde (`ApplyMixAsync`). Un objet naît à sa durabilité éthérée
-  maximale et **s'use au combat** (`EtherealWear`, `socle-usure-chute-scripts-pnj.md`) ; les 0 hérités ont été remplis
-  une fois (`Version0021_EtherealDurabilityBackfill`), donc **0 veut dire épuisé** (plus de stats). L'application applique tout en une
-  sauvegarde, **seulement si la cible est encore dans l'état où le craft a été décidé**. Réponse : 255/254 par pile,
-  207 pour la cible, puis 257 (cible si réussite, vide si échec). Appariement **par position**.
-  `Crafting:LocalFlag` = 1 ; données par `tools/Import-CraftingResources.ps1` (CSV 9.4), `Percentage` jusqu'à 25.
-  Fiche : `docs/packet-specs/socle-artisanat-ressources.md`.
-  Complément 102 : `docs/packet-specs/socle-artisanat-cartes-competences.md` ; une pile peut fournir les
-  deux cartes, les unités restantes gardent leur amélioration, 257 rapporte la nouvelle poignée seulement
-  sur réussite. `ItemMatchFields.SkillId` provient de la ressource, les quantités et états des matériaux
-  sont revérifiés sous le verrou d'inventaire avant toute modification.
+- Delivered: `MixResourceEntity` + Arcadia migration `20260926132113_AddMixResource`, `MixResourceCatalog`,
+  `EnhanceResourceCatalog` (`EnhanceResources` table, present since `Version0001`), `ItemMatchCatalog`,
+  `MixResourceMatcher`, wired into `CraftingSocleService`. A 256 is **resolved** against the table then
+  **refused as before** (`InvalidArgument`): a rule found is logged at `Warning` ("resolves to
+  mix rule N … effects not implemented"), a frame without a rule at `Debug`. **No 257 frame is sent**
+  as long as the effects do not exist. The catalogues are loaded at startup, after the migrations.
+- **Both tables are empty until they are imported**: the delivered import goes through `MigrateDatabase`
+  (SQL Server), but the local CSV export carries `MixResource.csv` and `EnhanceResource.csv`, importable like
+  the skill columns. Without data, every 256 ends as "no rule".
+- **Resolution = mechanics, not policy**: walk `MixResource` in table order,
+  `sub_material_count == N`, check the target, match the materials and post-arrange (code 19).
+  **Trap**: the reference matches **by position** (`MixManager.cpp:263`, same index); the
+  **permutation** matching of the port comes from `getProperMixInfoSub` (`:300-318`), **never called** — dead code,
+  like `CreateItem`. Position or permutation is **not established** at 7.3: to be settled by a client test.
+- **109 columns of `MixResource` read by position**, never by an isolated name (`ArcadiaSchemaPSQL.sql:471-582`,
+  `ObjectMgr.cpp:1108-1146`); `sub_material_count` is exactly the number of nonzero groups. Keys:
+  `MixResource.id` unique (754/754, without a key in the reference schema); `EnhanceResource` with the composite key
+  `(enhance_id, local_flag)`, the dump's unique index on `enhance_id` alone being contradicted by its content.
+  **Plural** table names (the EF migrations are the authority, `ArcadiaSchemaPSQL.sql` is only a reference).
+- **257 at 7.3 = 11 + 4M bytes** (count `u32` @7, handles @11+4j); `type` is gated `>= EPIC_8_1`.
+- **Traps of the reference, not to be ported**: the infinite loop of `procEnhanceFail`
+  (`MixManager.cpp:459-501`), `max_enhance = 0` over the whole data (the enchantment cannot succeed),
+  `mix_value_02/03 = 0` for the 154 rows of type 101 although the code draws `irand(value[1], value[2])` from them.
+  `CHECK_*` codes: **11, 12 and 15-18 refused**, **8, 9, 13, 14 implemented**, **19 and 20 decided at the
+  post-reordering** (20 by a constant `false`, like the reference); the frame's quantity is
+  replaced by 1 when no code 10 checked it, like NGemity.
+- **Engine (batch L2, §14-15 of the sheet)**: `CraftingEngine` (pure) runs 101 (cube, gain drawn in
+  `[mix_value_02, mix_value_03]`, chance `percentage[enhance]`, failure by `fail_result`: 1/0/4 → `FAILED` bit
+  and sockets kept, 2 → destroyed at +3 or less otherwise −3, 3 → −3 with a floor of 0), 103 (cube + powder, +1,
+  failure −1), 311 (bit 0 := `mix_value_03`) and 501 (clears bit `mix_value_01`, 3 = `FAILED`); 102 combines two cards
+  of the same skill and enhancement (retail conditions 24/25), consumes the cube and produces a separate unit
+  at +1; failure `SkillCard`: destroyed up to +3, otherwise a new unit at −3. **601
+  `MIX_CREATE_ITEM`** (2 610 recipes) creates items, drop groups included (`socle-titres-secondaires-evenements.md` §4).
+  **All the other Epic 7 types follow the official `MixManager`** (`socle-artisanat-objets-officiel.md`): creature
+  cards 104/105, level 2xx/3xx, recycling 401/402, appearance 603, elements 701/702, sockets 703/704, ethereal
+  durability 801-806 (the character's ethereal stone included). It **replaces** the NGemity choices of 2026-09-29:
+  materials **arranged** and not matched by position, conditions 11-38 judged, all the materials of 101/103 consumed,
+  the official `procEnhanceFail` (1 empties the sockets except on a belt, 0 and 4 do nothing). A plan carries mutations,
+  copies, creations and the stone, applied in one save (`ApplyMixAsync`). An item is born at its maximum ethereal
+  durability and **wears in combat** (`EtherealWear`, `socle-usure-chute-scripts-pnj.md`); the inherited 0s were filled
+  once (`Version0021_EtherealDurabilityBackfill`), so **0 means worn out** (no more stats). The application writes
+  everything in one save, **only if the target is still in the state the craft was decided on**. Answer: 255/254 per
+  pile, 207 for the target, then 257 (target on success, empty on failure). Matching **by position** in that first
+  version.
+  `Crafting:LocalFlag` = 1; data through `tools/Import-CraftingResources.ps1` (9.4 CSV), `Percentage` up to 25.
+  Sheet: `docs/packet-specs/socle-artisanat-ressources.md`.
+  Supplement for 102: `docs/packet-specs/socle-artisanat-cartes-competences.md`; a pile can supply both
+  cards, the remaining units keep their enhancement, 257 reports the new handle only
+  on success. `ItemMatchFields.SkillId` comes from the resource, the quantities and states of the materials
+  are checked again under the inventory lock before any change.
 
-### Paquet 304 — `TM_CS_SUMMON` (demande d'invocation par carte)
+### Packet 304 — `TM_CS_SUMMON` (summon request by card)
 
-- **Le client 7.3 ne l'émet pas** : l'invocation passe par le sort d'invocation de créature
-  (`db_string.rdb:34762`, compétence 4001, `EF_SUMMON = 601` ; renvoi 4002, `602`), donc par
-  `TM_CS_SKILL` (400). Le client *nomme* 304 dans sa table id → nom mais n'a aucune classe de message
-  pour le construire, alors qu'il en a une pour 303, 323 et 452. NGemity ne le traite pas non plus
-  (« Got unknown packet »).
-- Disposition 7.3 : en-tête 7 + `int8_t is_summon` (7) + `ar_handle_t card_handle` (8-11), **12 octets**.
-  Le sens des deux champs n'est pas établi : ils sont lus bruts (`GameActionPackets.TryReadSummon`,
-  trame de moins de 12 octets refusée, trame plus longue lue sur ses 12 premiers) et seulement
-  journalisés en `Debug`. **Aucune réponse**, aucune invocation, aucune consommation de carte.
-- `1304` est l'id 9.6.3 de ce paquet (`version >= EPIC_9_6_3`). En 7.3, `1304` est
-  `TM_CS_AUCTION_BIDDED_LIST` : il ne doit **jamais** être déclaré comme demande d'invocation, et un
-  test l'assure — il pourra l'être sous son nom d'enchère.
-- Détail et réserves : `docs/packet-specs/304-summon.md`.
+- **The 7.3 client does not emit it**: summoning goes through the creature summoning spell
+  (`db_string.rdb:34762`, skill 4001, `EF_SUMMON = 601`; unsummon 4002, `602`), so through
+  `TM_CS_SKILL` (400). The client *names* 304 in its id → name table but has no message class
+  to build it, while it has one for 303, 323 and 452. NGemity does not handle it either
+  ("Got unknown packet").
+- 7.3 layout: 7-byte header + `int8_t is_summon` (7) + `ar_handle_t card_handle` (8-11), **12 bytes**.
+  The meaning of the two fields is not established: they are read raw (`GameActionPackets.TryReadSummon`,
+  a frame under 12 bytes refused, a longer one read on its first 12) and only
+  logged at `Debug`. **No answer**, no summoning, no card consumption.
+- `1304` is this packet's 9.6.3 id (`version >= EPIC_9_6_3`). At 7.3, `1304` is
+  `TM_CS_AUCTION_BIDDED_LIST`: it must **never** be declared as a summon request, and a
+  test ensures it — it may be declared under its auction name.
+- Detail and caveats: `docs/packet-specs/304-summon.md`.
 
-### Paquet 324 — `TM_CS_GET_SUMMON_SETUP_INFO` / réponse `TM_EQUIP_SUMMON` (303)
+### Packet 324 — `TM_CS_GET_SUMMON_SETUP_INFO` / answer `TM_EQUIP_SUMMON` (303)
 
-- 7.3 = id **324**, **8 octets** : 7 d'en-tête + `show_dialog` (1 octet à l'offset 7). rzu remappe en
-  1324 à partir d'`EPIC_9_6_3` ; le client 7.3 écrit l'id en dur (`0x144` en VA `0x48c662`,
-  `Length = 8` en `0x48c66d`).
-- Le client l'émet à **l'ouverture de la fenêtre de formation des créatures** (Alt + R, bouton
-  `button_formation` ou `button_common_quick_creature_edit`, commande d'interface
-  `req_summon_formation`). Avant ce lot, l'id n'était pas déclaré : chaque ouverture laissait un
-  `Undefined packet ID: 324` et la fenêtre sans réponse.
-- `show_dialog` n'est pas constant (négation du réglage client 44) : le serveur le relit et le rend dans
-  `open_dialog`, jamais le fixer.
-- **Réponse : 303 seul**, 32 octets, `open_dialog` à l'offset 7 puis six handles aux offsets 8, 12, 16,
-  20, 24, 28 (NGemity `WorldSession.cpp:692-695`, `Messages.cpp:122-135`). Aucune écriture en base.
-  `BuildEquipSummon(slots, openDialog)` sert les deux sites : l'entrée en jeu passe `false`.
-- Les six handles (des poignées de **carte**) viennent de `ConnectionInfo.SummonSlots`, posé par
-  `CreatureService` à l'entrée en jeu (traduit des sids d'invocation de `CharacterEntity.SummonSlotItemIds`)
-  et à chaque formation, remis à vide par `ClearCharacterSession`. La 303 d'entrée en jeu part **après** les
-  301 des invocations formées (`SendCharacterInfo`), donc depuis `CreatureService.OnWorldEntryAsync`, plus
-  depuis l'amorçage de `GameActions`.
-- **303 va dans les deux sens.** Le client émet aussi 303 (constructeur VA `0x48cd10`, 32 octets,
-  `open_dialog = 0`, six `card_handle`) quand le joueur valide sa formation ; sans bras, il atteignait le
-  `throw` (observé en jeu : deux `Unknown Packet Type` juste après l'ouverture de la fenêtre).
-  `GameClient.HandleEquipSummon` le lit (`TryReadEquipSummon`, 32 octets exacts), le journalise et
-  le confie à `CreatureService.EquipAsync`, portage de `StructPlayer::EquipSummon` : seules les cartes du
-  joueur portant `ITEM_FLAG_SUMMON` (bit 31, carte apprivoisée) sont liées, dans la limite de Creature
-  Control (1801), une invocation dehors ne peut pas être retirée, et la formation résultante est
-  **toujours** renvoyée avec l'`open_dialog` reçu.
-- Le `throw` final porte désormais l'id (`Unknown Packet Type 303`) : l'erreur nomme le paquet orphelin.
-- **Une carte liée nomme sa créature à l'offset 71 de l'enregistrement d'objet** (`Items.AppearanceCode`, le
-  `summon_code` de l'officiel) : le client 7.3 y lit tous les portraits de créature. Écrit à l'apprivoisement, à
-  l'évolution et resynchronisé à l'entrée en jeu (`CreatureRules.SyncCardSummonCodes`, fiche §16).
-- Détail et réserves : `docs/packet-specs/324-get-summon-setup-info.md`.
+- 7.3 = id **324**, **8 bytes**: 7-byte header + `show_dialog` (1 byte at offset 7). rzu remaps it to
+  1324 from `EPIC_9_6_3`; the 7.3 client hard-codes the id (`0x144` at VA `0x48c662`,
+  `Length = 8` at `0x48c66d`).
+- The client emits it when the **creature formation window opens** (Alt + R, button
+  `button_formation` or `button_common_quick_creature_edit`, interface command
+  `req_summon_formation`). Before this batch the id was not declared: each opening left an
+  `Undefined packet ID: 324` and the window without an answer.
+- `show_dialog` is not constant (negation of client setting 44): the server reads it and returns it in
+  `open_dialog`, never sets it itself.
+- **Answer: 303 alone**, 32 bytes, `open_dialog` at offset 7 then six handles at offsets 8, 12, 16,
+  20, 24, 28 (NGemity `WorldSession.cpp:692-695`, `Messages.cpp:122-135`). No database write.
+  `BuildEquipSummon(slots, openDialog)` serves both sites: world entry passes `false`.
+- The six handles (**card** handles) come from `ConnectionInfo.SummonSlots`, set by
+  `CreatureService` at world entry (translated from the summon sids of `CharacterEntity.SummonSlotItemIds`)
+  and at each formation, emptied by `ClearCharacterSession`. The world-entry 303 leaves **after** the
+  301s of the formed summons (`SendCharacterInfo`), so from `CreatureService.OnWorldEntryAsync`, no longer
+  from the `GameActions` bootstrap.
+- **303 goes both ways.** The client also emits 303 (constructor VA `0x48cd10`, 32 bytes,
+  `open_dialog = 0`, six `card_handle`) when the player confirms the formation; without an arm, it reached the
+  `throw` (observed in game: two `Unknown Packet Type` right after the window opened).
+  `GameClient.HandleEquipSummon` reads it (`TryReadEquipSummon`, exactly 32 bytes), logs it and
+  hands it to `CreatureService.EquipAsync`, a port of `StructPlayer::EquipSummon`: only the player's cards
+  carrying `ITEM_FLAG_SUMMON` (bit 31, tamed card) are bound, within the limit of Creature
+  Control (1801), a summon that is out cannot be removed, and the resulting formation is
+  **always** sent back with the `open_dialog` received.
+- The final `throw` now carries the id (`Unknown Packet Type 303`): the error names the orphan packet.
+- **A bound card names its creature at offset 71 of the item record** (`Items.AppearanceCode`, the
+  official's `summon_code`): the 7.3 client reads every creature portrait there. Written at taming, at
+  evolution and resynchronized at world entry (`CreatureRules.SyncCardSummonCodes`, sheet §16).
+- Detail and caveats: `docs/packet-specs/324-get-summon-setup-info.md`.
 
-### Passifs qui posent un état au combat (2026-10-05)
+### Passives that put a state in combat (2026-10-05)
 
-`Combat/StateProcs` charge les effets de compétence 10048..10062 et lit les déclencheurs des
-états actifs 26, 36..39, 3201..3211 et 3311. `CombatService.NotifyHit` reçoit coups, critiques,
-esquives et blocages des joueurs, invocations et monstres ; mort/meurtre restent dans les chemins
-de dégâts et de récompenses existants. Conditions communes avec l'énergie dans
-`AttackProcConditions` : arme, probabilité entière, PV, masque, élément ; `_KILL_TAG` pour la mort.
-`CastInterrupts.ApplyCombatState` rejoint le moteur de cumul, statistiques et diffusion existant,
-avec source/pulse corrects et coût MP officiel. Pas de cycle DI, de migration ni de nouvel opcode.
-Le déclencheur 314084 pose 314085, dont la fin relève le joueur mort sur place (3321, `AfterPlayerStatesRemoved`).
-Fiche et limites : `docs/packet-specs/socle-passifs-etats-combat.md`. Tests : `StateProcsTests`,
+`Combat/StateProcs` loads skill effects 10048..10062 and reads the triggers of the
+active states 26, 36..39, 3201..3211 and 3311. `CombatService.NotifyHit` receives the hits, criticals,
+evasions and blocks of players, summons and monsters; death/kill stay in the existing damage
+and reward paths. Conditions shared with the energy in
+`AttackProcConditions`: weapon, integer probability, HP, mask, element; `_KILL_TAG` for death.
+`CastInterrupts.ApplyCombatState` joins the existing stacking, stats and broadcast engine,
+with the right source/pulse and the official MP cost. No DI cycle, no migration, no new opcode.
+Trigger 314084 puts 314085, whose end raises the dead player where they fell (3321, `AfterPlayerStatesRemoved`).
+Sheet and limits: `docs/packet-specs/socle-passifs-etats-combat.md`. Tests: `StateProcsTests`,
 `EnergyProcsTests`, `ServiceGraphTests`.
 
-### Paquets 450/451/452 — niveaux de compétences des cartes
+### Packets 450/451/452 — skill levels of the cards
 
-452 (11 octets, handle de carte à +7) répond désormais **451**, depuis
-`GameMessage.cpp:9919-9945` du serveur officiel 2015 : niveaux de base réellement appris,
-liste vide pour une carte sans invocation, résultat NotExist pour un handle absent.
-451 = **9 + 5 × count**, aucun handle ni cooldown ; 403 reste le chargement/apprentissage.
-**450 est commenté dans l'officiel** : déclaré et consommé sans effet, aucune structure ou
-réponse inventée. Détails : `docs/packet-specs/450-skill-level-list.md`,
-`451-skill-level-list.md`, mise à jour en tête de `452-summon-card-skill-list.md`.
+452 (11 bytes, card handle at +7) now answers **451**, from
+`GameMessage.cpp:9919-9945` of the official 2015 server: base levels really learned,
+empty list for a card without a summon, NotExist result for an absent handle.
+451 = **9 + 5 × count**, no handle and no cooldown; 403 stays the loading/learning one.
+**450 is commented out in the official**: declared and consumed without effect, no structure or
+answer invented. Details: `docs/packet-specs/450-skill-level-list.md`,
+`451-skill-level-list.md`, update at the head of `452-summon-card-skill-list.md`.
 
-### Paquets 322/323 — renommage d'une invocation
+### Packets 322/323 — renaming a summon
 
-322 = **11 octets**, handle unique ; fenêtre ouverte par le Lua officiel du dompteur,
-cible détenue conservée en session, refus des montures prêtées (`RidingKind = 2`).
-323 = **26 octets**, nom seul, autorisation consommée une fois. Tarif `niveau × 1000`,
-nom de 4 à 18 caractères ASCII et mots interdits vérifiés ; nom/or sauvegardés ensemble,
-remboursement sur échec. Propriété 507 au maître, nom 30 à ses observateurs si l'invocation
-est sortie. Une sauvegarde de progression ancienne ne réécrit plus son nom.
-Détails et NON ÉTABLI : `docs/packet-specs/322-show-summon-name-change.md`.
+322 = **11 bytes**, a single handle; window opened by the tamer's official Lua,
+owned target kept in session, borrowed mounts refused (`RidingKind = 2`).
+323 = **26 bytes**, name only, authorization consumed once. Price `level × 1000`,
+name of 4 to 18 ASCII characters and banned words checked; name/gold saved together,
+refund on failure. Property 507 to the master, name 30 to its observers if the summon
+is out. An old progress save no longer rewrites its name.
+Details and NON ÉTABLI: `docs/packet-specs/322-show-summon-name-change.md`.
 
-### Paquets 512/514 — cible et SP
+### Packets 512/514 — target and SP
 
-512 = **11 octets**, cible unique du joueur destinataire. `GameClient.SetTarget` l'envoie au joueur seul mais n'a
-plus d'appelant : `/passist` n'écrit que la ligne ASSIST officielle (avec la traduction des handles de monstres),
-comme `onPartyAssist`, dont le C++ ne fait rien d'autre. Aucune boucle d'écho 511/512.
-514 = **15 octets**, handle + deux int16 (SP/maxSP), au maître seul : chargement,
-recalcul, évolution et changement de SP. Base 1000, bonus 10031/10032 du maître,
-options/états du bit 23 interprétés comme MaxSP sur l'invocation. SP sauvegardés dans
-Summons.Sp, setter Lua lié et borné. Fiches : `512-target.md`, `514-sp.md`.
+512 = **11 bytes**, the single target of the receiving player. `GameClient.SetTarget` sends it to the player alone but
+no longer has a caller: `/passist` only writes the official ASSIST line (with the monster handles translated),
+like `onPartyAssist`, whose C++ does nothing else. No 511/512 echo loop.
+514 = **15 bytes**, handle + two int16 (SP/maxSP), to the master alone: loading,
+recalculation, evolution and SP change. Base 1000, the master's 10031/10032 bonuses,
+options/states of bit 23 read as MaxSP on the summon. SP saved in
+Summons.Sp, Lua setter bound and bounded. Sheets: `512-target.md`, `514-sp.md`.
 
-### Paquets 3003/3004 — fenêtres Lua
+### Packets 3003/3004 — Lua windows
 
-Fonctions officielles `dlg_special(window, trigger, argument[, name])` et
-`dlg_general(text[, name])` liées au bac à sable NPC/props/zones. 3003 = **13 + W + A + T**,
-3004 = **9 + L** : longueurs UTF-8 en octets, aucun NUL transmis, limite totale 1024.
-Émissions après réussite du script et de sa sauvegarde ; callback 3001 annoncé exactement,
-consommé une fois, utilisable sans PNJ. Une fenêtre de saisie ajoutant des paramètres au
-callback exige encore sa validation spécifique. Fiches : `3003-show-window.md`,
-`3004-general-message-box.md`. Ce SFrame 7.3 route 3004 malgré la note « Since 7.4 » de rzu.
+Official functions `dlg_special(window, trigger, argument[, name])` and
+`dlg_general(text[, name])` bound to the NPC/props/areas sandbox. 3003 = **13 + W + A + T**,
+3004 = **9 + L**: UTF-8 lengths in bytes, no NUL sent, total limit 1024.
+Sent after the script and its save succeed; callback 3001 advertised exactly,
+consumed once, usable without an NPC. An input window that adds parameters to the
+callback still needs its own validation. Sheets: `3003-show-window.md`,
+`3004-general-message-box.md`. This 7.3 SFrame routes 3004 despite rzu's "Since 7.4" note.
 
-**Fenêtres natives** (`socle-fenetres-script.md`, `ScriptWindows`) : `secret_dungeon_confirm_window`,
-`instance_dungeon_confirm_window`(2), `dungeon_raid_confirm_window`, `recall_feather_confirm_window` (objet 112,
-`RecallFeatherService`) et `number_input_window` (`show_channel_set`), rappels mesurés dans `SFrame.exe` et acceptés
-par égalité stricte, une fois. **`warp_to_instance_dungeon`/`warp_to_secret_dungeon` téléportent sans fenêtre** ;
-seules `enter_instance_dungeon`, `enter_secret_dungeon`, `leave_instance_dungeon` et le raid de `enter_dungeon` en
-ouvrent une (`NpcDialogService.OpensConfirmation`), et aucun Lua Epic 7 n'appelle les trois premières.
+**Native windows** (`socle-fenetres-script.md`, `ScriptWindows`): `secret_dungeon_confirm_window`,
+`instance_dungeon_confirm_window`(2), `dungeon_raid_confirm_window`, `recall_feather_confirm_window` (item 112,
+`RecallFeatherService`) and `number_input_window` (`show_channel_set`), callbacks measured in `SFrame.exe` and accepted
+by strict equality, once. **`warp_to_instance_dungeon`/`warp_to_secret_dungeon` teleport without a window**;
+only `enter_instance_dungeon`, `enter_secret_dungeon`, `leave_instance_dungeon` and the raid of `enter_dungeon`
+open one (`NpcDialogService.OpensConfirmation`), and no Epic 7 Lua calls the first three.
 
-### Apprivoisement et invocation des créatures — étape 0 (fiche `docs/packet-specs/socle-apprivoisement-invocation.md`)
+### Taming and summoning creatures — step 0 (sheet `docs/packet-specs/socle-apprivoisement-invocation.md`)
 
-- Les trois sorts de créature sont **4001** (invocation, effet 601), **4002** (renvoi, effet 602) et **4003**
-  (apprivoisement, effet 603) : les ids sont tranchés par les *effets* et les *nombres* (l'export 9.4 et la
-  table du client 7.3 donnent les mêmes `cost_mp` 60/5/80 et le client porte sur 4003 les deux coefficients
-  d'apprivoisement 0.06/0.03). **Piège :** les libellés du client 7.3 sont décalés d'un cran
-  (`50004001` = « Recall Creature », `50004002` = « Creature Taming ») et « Summon Creature » y est orphelin
-  (`40065065`) ; ne jamais déduire l'id d'un sort de son nom. `4004` (second sort d'effet 603) n'existe pas
-  dans le client 7.3.
-- `TM_SC_TAMING_INFO` = **310** en 7.3 (`1310` à partir d'`EPIC_9_6_3`, à ne pas déclarer), 16 octets :
-  `mode` @7, `tamer_handle` @8, `target_handle` @12. Modes : 0 début, 1 abandon, 2 réussite, 3 échec. Il est
-  **diffusé à la région du monstre**, pas au seul apprivoiseur.
-- La carte liée est un objet du groupe 13 (`Summoncard`) dont le champ `flag` (@34 du motif d'objet de 75
-  octets) porte **le masque rétail** `0x8000_0000` (`ITEM_FLAG_SUMMON`) ; l'apprivoisement en cours utilise
-  `0x2000_0000` (`ITEM_FLAG_TAMING`). `ItemFlag.Summon` vaut 31 (indice de bit) : écrire le membre au lieu du
-  masque casse la lecture de `GroundItemDropRules` et le client.
-- La carte requise par une cible vient de `MonsterResource.taming_id` → `SummonResource.card_id`.
+- The three creature spells are **4001** (summon, effect 601), **4002** (unsummon, effect 602) and **4003**
+  (taming, effect 603): the ids are settled by the *effects* and the *numbers* (the 9.4 export and the
+  7.3 client's table give the same `cost_mp` 60/5/80 and the client carries on 4003 the two taming
+  coefficients 0.06/0.03). **Trap:** the 7.3 client's labels are shifted by one
+  (`50004001` = "Recall Creature", `50004002` = "Creature Taming") and "Summon Creature" is an orphan there
+  (`40065065`); never deduce a spell's id from its name. `4004` (a second spell of effect 603) does not exist
+  in the 7.3 client.
+- `TM_SC_TAMING_INFO` = **310** at 7.3 (`1310` from `EPIC_9_6_3`, not to be declared), 16 bytes:
+  `mode` @7, `tamer_handle` @8, `target_handle` @12. Modes: 0 start, 1 abandon, 2 success, 3 failure. It is
+  **broadcast to the monster's region**, not to the tamer alone.
+- The bound card is an item of group 13 (`Summoncard`) whose `flag` field (@34 of the 75-byte item
+  pattern) carries **the retail mask** `0x8000_0000` (`ITEM_FLAG_SUMMON`); a taming in progress uses
+  `0x2000_0000` (`ITEM_FLAG_TAMING`). `ItemFlag.Summon` is 31 (a bit index): writing the member instead of the
+  mask breaks the reading of `GroundItemDropRules` and the client.
+- The card a target requires comes from `MonsterResource.taming_id` → `SummonResource.card_id`.
 
-### Apprivoisement, formation et invocation — livrés (fiche §15, serveur officiel)
+### Taming, formation and summoning — delivered (sheet §15, official server)
 
-- **Source : le serveur officiel** (`GameProc.cpp` `SetTamer`/`ClearTamer`/`ProcTame`/`AllocNewSummon`,
-  `StructPlayer::EquipSummon`/`DoSummon`), pas NGemity. Données : `DevConsole/creature-catalog.73.json`
-  (`tools/export_creature_catalog.py` : 147 invocations Epic 7 et leurs stats, noms préfixe/suffixe, noms des
-  2 037 monstres apprivoisables), `ICreatureCatalog`. Service : `Game/Services/Creatures/CreatureService.cs`,
-  règles pures dans `CreatureRules`.
-- **4003** : codes officiels dans l'ordre (5, 90, 91, 92 PV non pleins, 93 pas de carte vide, 70 déjà en cours),
-  310 à chaque joueur qui voit le monstre avec **sa** poignée et ligne `TAMING_*|nom|` (type 100, `@PARTY` ou
-  `@SYSTEM`), fenêtre de **5 min renouvelée par chaque coup** de l'apprivoiseur, abandon (310 mode 1) au-delà ou
-  quand le monstre rentre. À la mort : 500 unités au plus, tirage `taming_percentage × (var0 × niv + var1 × enh
-  + 1)` ; **réussite = aucun butin** et une nouvelle carte liée (`ITEM_FLAG_SUMMON`, `Taming = 18`) avec sa ligne
-  `Summons`, en une opération ; échec = une carte consommée.
-- **`CombatService` ne dépend pas des créatures** : il appelle `ICreatureEvents` (`CreatureEvents`, médiateur
-  auquel `CreatureService` s'attache), sinon le cycle d'injection n'échouerait qu'au démarrage.
-  `Tests/Host/ServiceGraphTests.cs` construit le conteneur de DevConsole avec `ValidateOnBuild` pour l'attraper.
-- **4001/4002** visent la **carte** formée ; l'invocation principale est renvoyée avant la suivante, revient à
-  la connexion (bruit 50) et suit le warp. Marche (`TM_CS_MOVE_REQUEST` sur son handle, `speed_sync`) et
-  attaque (`TM_CS_ATTACK_REQUEST` sur son handle) : ses dégâts passent par `ApplyDamage` **au nom du maître**.
-  **Le serveur ne fait jamais marcher une invocation vers sa cible** : hors de portée il envoie au maître une 102
-  `TOO_FAR` (1 par seconde, `StructSummon::onCantAttack`), sur laquelle le client relance l'attaque de la créature et
-  la fait cheminer (`SCreatureStateMachine::OnNetInput`) ; sans elle la créature ne bougeait pas (`102-cant-attack.md` §11).
-  **La portée est celle du joueur** (`CreatureRules.SummonInReach` → `CastRules.InRange`, ×1,2 ou ×1,5), et une créature
-  encore en marche n'est pas jugée (§12) : sans la marge, une créature arrêtée au bord recevait TOO_FAR sans fin.
-- Écarts (fiche §15.5) : ligne `Summons` créée dès l'apprivoisement, `ITEM_FLAG_TAMING` gardé en session.
-- **Suite livrée** (`socle-invocations-progression.md`) : stats officielles (`stat_id`, `CreatureEnhance`,
-  `CreatureLevelBonus`, coefficient 0,7 + Creature Mastery, niveau de combat du maître), expérience de chasse
-  partagée à 525 unités et JP par niveau, coups reçus, mort (pénalité, rappel après 60 s, morte jusqu'à sa
-  résurrection) et régénération ; arbres de compétences par invocation (402 sur son handle, 403 au chargement et 452→451 au flip, table
-  `SummonSkills`) ; monture `/ride` (320/321, Creature Riding 11001, chute 30 %) ; miroir de carte
-  d'apprivoisement ; évolution à 50/100 (307) ; pages du gardien des créatures. **Équipement** (200/201 sur un
-  handle d'invocation, `socle-equipement-invocation.md`) : objets en forme de carte (bit 0), au niveau de
-  l'invocation, emplacements `CreatureEnhance.slot_amount` ; l'objet garde son emplacement d'invocation dans
-  `WearInfo` avec `EquippedBySummonId`, donc **toute lecture côté joueur passe par
-  `ItemWearRules.IsWornByPlayer`/`IsWornByPlayerAt`** — sinon un objet d'invocation à l'emplacement 0 passe pour
-  l'arme du joueur.
+- **Source: the official server** (`GameProc.cpp` `SetTamer`/`ClearTamer`/`ProcTame`/`AllocNewSummon`,
+  `StructPlayer::EquipSummon`/`DoSummon`), not NGemity. Data: `DevConsole/creature-catalog.73.json`
+  (`tools/export_creature_catalog.py`: 147 Epic 7 summons and their stats, prefix/suffix names, names of the
+  2,037 tameable monsters), `ICreatureCatalog`. Service: `Game/Services/Creatures/CreatureService.cs`,
+  pure rules in `CreatureRules`.
+- **4003**: official codes in order (5, 90, 91, 92 HP not full, 93 no empty card, 70 already in progress),
+  310 to each player who sees the monster with **its own** handle and a `TAMING_*|name|` line (type 100, `@PARTY` or
+  `@SYSTEM`), a **5 min window renewed by each hit** of the tamer, abandoned (310 mode 1) beyond it or
+  when the monster goes home. At death: 500 units at most, draw `taming_percentage × (var0 × lv + var1 × enh
+  + 1)`; **success = no loot** and a new bound card (`ITEM_FLAG_SUMMON`, `Taming = 18`) with its
+  `Summons` row, in one operation; failure = one card consumed.
+- **`CombatService` does not depend on the creatures**: it calls `ICreatureEvents` (`CreatureEvents`, a mediator
+  `CreatureService` attaches to), otherwise the injection cycle would only fail at startup.
+  `Tests/Host/ServiceGraphTests.cs` builds DevConsole's container with `ValidateOnBuild` to catch it.
+- **4001/4002** target the formed **card**; the main summon is sent back before the next one, comes back at
+  login (noise 50) and follows the warp. Walk (`TM_CS_MOVE_REQUEST` on its handle, `speed_sync`) and
+  attack (`TM_CS_ATTACK_REQUEST` on its handle): its damage goes through `ApplyDamage` **in the master's name**.
+  **The server never makes a summon walk to its target**: out of reach it sends the master a 102
+  `TOO_FAR` (1 per second, `StructSummon::onCantAttack`), on which the client starts the creature's attack again and
+  walks it there (`SCreatureStateMachine::OnNetInput`); without it the creature did not move (`102-cant-attack.md` §11).
+  **The reach is the player's** (`CreatureRules.SummonInReach` → `CastRules.InRange`, ×1.2 or ×1.5), and a creature
+  still walking is not judged (§12): without the margin, a creature stopped at the edge got TOO_FAR forever.
+- Deviations (sheet §15.5): `Summons` row created at the taming, `ITEM_FLAG_TAMING` kept in session.
+- **Follow-up delivered** (`socle-invocations-progression.md`): official stats (`stat_id`, `CreatureEnhance`,
+  `CreatureLevelBonus`, coefficient 0.7 + Creature Mastery, the master's combat level), hunting experience
+  shared within 525 units and JP per level, hits taken, death (penalty, recalled after 60 s, dead until its
+  resurrection) and regeneration; skill trees per summon (402 on its handle, 403 at loading and 452→451 at the flip,
+  `SummonSkills` table); `/ride` mount (320/321, Creature Riding 11001, 30 % fall); taming card
+  mirror; evolution at 50/100 (307); pages of the creature keeper. **Equipment** (200/201 on a
+  summon handle, `socle-equipement-invocation.md`): card-form items (bit 0), at the summon's
+  level, `CreatureEnhance.slot_amount` slots; the item keeps its summon slot in
+  `WearInfo` with `EquippedBySummonId`, so **every player-side read goes through
+  `ItemWearRules.IsWornByPlayer`/`IsWornByPlayerAt`** — otherwise a summon's item at slot 0 passes for
+  the player's weapon.
 
-### Familier (pet) — 350-352, entrée dans le monde, filtre 355
+### Pet — 350-352, world entry, filter 355
 
-- `TS_SC_ADD_PET_INFO` (351) fait **42 octets en 7.3**, alors que rzu et NGemity en déclarent 38 : le
-  client lit un 5ᵉ `int32` après `code` (`SFrame.exe` @`0x66f600`, fenêtre `paquet+7`…`+0x29`), méthode
-  calibrée sur la 301, dont la fenêtre lue vaut exactement les 39 octets de rzu. Ce 5ᵉ champ n'est nommé
-  par aucune source (`unknown`), et `code` n'est **pas** unifié avec `pet_code` : aucune référence ne le dit.
-- Le familier entre dans le monde par `TS_SC_ENTER` (3), `type = ET_NPC (1)`, `objType = EOT_Pet (7)` :
-  **95 octets**, `master_handle` @64, `pet_code` @68 (8 octets `EncodedInt<EncodingRandomized>`, le même
-  écrivain que `npc_id`/`summon_code` — vérifié dans `TS_SC_ENTER.h`), `name` @76 sur 19 octets. Le
-  `enhance` de l'invocation (@95) **n'existe pas** pour un familier.
-- Il en sort par `TM_SC_UNSUMMON_PET` (350), 11 octets, `handle` @7 : le client retrouve l'acteur, vérifie
-  `objType = 7` et le retire lui-même. `TM_SC_REMOVE_PET_INFO` (352) a la même forme mais **ferme la
-  fenêtre de créature** : les deux ne sont pas interchangeables. Le `TS_SC_LEAVE` (9) envoyé après la 350
-  l'est par symétrie avec les invocations, sans preuve qu'il soit nécessaire.
-- 350, 351 et 352 sont serveur → client (le client n'en construit aucune), mais chacune a un bras
-  « journal + abandon » dans `GameClient.cs`, sans quoi un id déclaré atteindrait le `throw` final.
-- `PetWorldService.Enter`/`Leave` séquencent 351 → 3 et 350 → 9 et **ne décident rien** : placement,
-  statistiques (`max_hp` n'est pas `hp`), `race`, `pet_code`, `cage_handle` et les deux `int32` ouverts de
-  la 351 viennent de `PetWorldEntry`, fournis par l'appelant.
-- **Son appelant est la cage** (`PetSummonService`, fiche §15). Une cage (groupe 18, type `Use`,
-  réutilisable) porte l'effet `SummonPet` (90) **sans familier dans ses valeurs** : le familier est la ligne
-  de `db_pet.rdb` dont `cage_id` est l'objet. **Source : la table du client 7.3**, 106 familiers et 106 cages
-  distinctes, exportée par `tools/export_pet_catalog.py` dans `DevConsole/pet-catalog.73.json` — **pas**
-  l'export 9.4, qui réutilise 27 cages pour deux familiers. Après l'acquittement de la 253, un familier à la
-  fois : la même cage le range, une autre cage l'échange. Il apparaît aux pieds de son maître, `cage_handle`
-  = handle de la cage utilisée, `pet_code` = `id` du client ; il suit une téléportation (`FollowWarp`), pas la
-  marche.
-- **Le flux est l'officiel** (fiche §18, `StructPlayer::Login`/`AddPet`/`SummonPet`/`onSetPetName`) : la 351
-  **enregistre** un familier possédé dans le registre du client (@`0x4be8d0`), qui liera la `TS_SC_ENTER` de ce
-  handle. Une 351 par cage du sac à la connexion (`SendPetInfoAsync`), le handle gardé pour la session
-  (`ConnectionInfo.PetHandles`), `code` = id du familier ; une cage neuve est enregistrée à sa première
-  utilisation. L'appel n'envoie plus que la 3 sous ce handle. Les lots précédents envoyaient 3 puis 351 avec
-  `code = 0`, ce qui expliquerait le familier « non invoqué » du §17.4. **Le plantage mesuré au §16 (351 puis 3,
-  `code = 0`) reste le risque à vérifier en jeu en premier.** Les valeurs sans source (niveau 1, PV 100, PM 0,
-  `unknown` à 0) sont dans `PetSummonDefaults`. `SummonWorldService.Enter` envoie 301 puis 3.
-- `ActorStatus.ForPet()` vaut 0, comme les invocations.
-- **Il suit, ramasse et se nomme** (fiche §17). `PetBehaviorService` (250 ms, `NetworkService` pour la
-  seule liste des clients) fait marcher le familier vers **la destination** de son maître
-  (`ConnectionInfo.DestinationX/Y`, dernier point de passage du `TM_CS_MOVE_REQUEST`), à 2 m près, sans
-  réémettre de `TS_SC_MOVE` tant que la cible n'a pas dérivé de 3 m, et le rappelle au-delà de 540 unités.
-  **Le rayon de ramassage vient de la compétence « Collect Items » (effet 10047, `var1` en mètres : 5/10/15)**,
-  **× 12 unités par mètre** (règle de NGemity pour toute portée de compétence) ; le familier prend le butin
-  de son maître par le ramassage manuel, **`item_taker` = le familier et aucun `TS_SC_RESULT`**. **Le filtre
-  355 suit la règle du client** (fiche §19, `PetPickupFilter`) : un bit par `type` d'objet — Consumable 0x01
-  (`Supply`), Soulstone 0x02, Cube 0x04, Card 0x08, Gear 0x10 (`Armor`), Etc 0x20 —, `0x3f` « All » comparé à
-  l'égalité (seul à laisser passer `Charm`), `Use` toujours ramassé, défaut `0x1f`. Aucun serveur officiel ne lit
-  la 355 : le client filtre sa propre collecte et envoie une 204 dont le `taker_handle` est le familier, que
-  `GroundItemService.TakeAsync(client, taker, item)` juge depuis le familier (`onTakeItem`). Le nom vit dans `Pets` (une ligne
-  par cage) ; un familier jamais nommé reçoit la **353 sur son handle** **au lieu de sortir**, l'objet 920010
-  (`RenamePet`, 120) la rouvre, refusé **avant consommation** sans familier dehors ; la 354 n'est acceptée que
-  pour un handle proposé (`PetNameOffers`), avec **la règle des noms de personnage** (4-18 lettres/chiffres,
-  mots interdits) ; refus = `@1105`/`@1106` + `TS_SC_RESULT(354)`, succès = `TS_SC_CHANGE_NAME` (30, 30 octets,
-  `handle` @7, `name[19]` @11) au maître et aux observateurs, puis le résultat.
-- `TM_CS_SET_PET_FILTER` (355, 15 octets, `handle` @7, valeur @11) est émis par la fenêtre « Pickup Filter »
-  du client (`PET_PICKUP_FILTER`) ; déclaré et lu, sans réponse.
-- 353/354 (nom du familier) ont leur propre fiche et leur propre branche.
-- Détail et réserves : `docs/packet-specs/socle-familier-pet.md` ; tests : `Tests/Game/PetWorldTests.cs`.
+- `TS_SC_ADD_PET_INFO` (351) is **42 bytes at 7.3**, while rzu and NGemity declare 38: the
+  client reads a 5th `int32` after `code` (`SFrame.exe` @`0x66f600`, window `packet+7`…`+0x29`), a method
+  calibrated on the 301, whose read window is exactly rzu's 39 bytes. This 5th field is named
+  by no source (`unknown`), and `code` is **not** unified with `pet_code`: no reference says so.
+- The pet enters the world through `TS_SC_ENTER` (3), `type = ET_NPC (1)`, `objType = EOT_Pet (7)`:
+  **95 bytes**, `master_handle` @64, `pet_code` @68 (8 bytes `EncodedInt<EncodingRandomized>`, the same
+  writer as `npc_id`/`summon_code` — checked in `TS_SC_ENTER.h`), `name` @76 on 19 bytes. The summon's
+  `enhance` (@95) **does not exist** for a pet.
+- It leaves through `TM_SC_UNSUMMON_PET` (350), 11 bytes, `handle` @7: the client finds the actor, checks
+  `objType = 7` and removes it itself. `TM_SC_REMOVE_PET_INFO` (352) has the same shape but **closes the
+  creature window**: the two are not interchangeable. The `TS_SC_LEAVE` (9) sent after the 350
+  is there by symmetry with the summons, without proof that it is needed.
+- 350, 351 and 352 are server → client (the client builds none of them), but each one has a
+  "log + drop" arm in `GameClient.cs`, without which a declared id would reach the final `throw`.
+- `PetWorldService.Enter`/`Leave` sequence 351 → 3 and 350 → 9 and **decide nothing**: placement,
+  stats (`max_hp` is not `hp`), `race`, `pet_code`, `cage_handle` and the two open `int32` of
+  the 351 come from `PetWorldEntry`, supplied by the caller.
+- **Its caller is the cage** (`PetSummonService`, sheet §15). A cage (group 18, type `Use`,
+  reusable) carries the `SummonPet` effect (90) **without a pet in its values**: the pet is the row
+  of `db_pet.rdb` whose `cage_id` is the item. **Source: the 7.3 client's table**, 106 pets and 106 distinct
+  cages, exported by `tools/export_pet_catalog.py` to `DevConsole/pet-catalog.73.json` — **not**
+  the 9.4 export, which reuses 27 cages for two pets. After the acknowledgement of the 253, one pet at
+  a time: the same cage puts it away, another cage swaps it. It appears at its master's feet, `cage_handle`
+  = handle of the cage used, `pet_code` = the client's `id`; it follows a teleport (`FollowWarp`), not the
+  walk.
+- **The flow is the official one** (sheet §18, `StructPlayer::Login`/`AddPet`/`SummonPet`/`onSetPetName`): the 351
+  **registers** an owned pet in the client's registry (@`0x4be8d0`), which will bind the `TS_SC_ENTER` of that
+  handle. One 351 per cage of the bag at login (`SendPetInfoAsync`), the handle kept for the session
+  (`ConnectionInfo.PetHandles`), `code` = the pet's id; a new cage is registered at its first
+  use. Calling it now only sends the 3 under that handle. The earlier batches sent 3 then 351 with
+  `code = 0`, which would explain the "not summoned" pet of §17.4. **The crash measured at §16 (351 then 3,
+  `code = 0`) stays the risk to check first in game.** The values without a source (level 1, HP 100, MP 0,
+  `unknown` at 0) are in `PetSummonDefaults`. `SummonWorldService.Enter` sends 301 then 3.
+- `ActorStatus.ForPet()` is 0, like the summons.
+- **It follows, picks up and has a name** (sheet §17). `PetBehaviorService` (250 ms, `NetworkService` for the
+  client list alone) makes the pet walk towards **its master's destination**
+  (`ConnectionInfo.DestinationX/Y`, last waypoint of the `TM_CS_MOVE_REQUEST`), within 2 m, without
+  sending a `TS_SC_MOVE` again as long as the target has not drifted by 3 m, and recalls it beyond 540 units.
+  **The pickup radius comes from the "Collect Items" skill (effect 10047, `var1` in metres: 5/10/15)**,
+  **× 12 units per metre** (NGemity's rule for every skill range); the pet takes its master's
+  loot through the manual pickup, **`item_taker` = the pet and no `TS_SC_RESULT`**. **Filter
+  355 follows the client's rule** (sheet §19, `PetPickupFilter`): one bit per item `type` — Consumable 0x01
+  (`Supply`), Soulstone 0x02, Cube 0x04, Card 0x08, Gear 0x10 (`Armor`), Etc 0x20 —, `0x3f` "All" compared for
+  equality (the only one to let `Charm` through), `Use` always picked up, default `0x1f`. No official server reads
+  the 355: the client filters its own collection and sends a 204 whose `taker_handle` is the pet, which
+  `GroundItemService.TakeAsync(client, taker, item)` judges from the pet (`onTakeItem`). The name lives in `Pets` (one row
+  per cage); a pet never named gets the **353 on its handle** **instead of coming out**, item 920010
+  (`RenamePet`, 120) opens it again, refused **before consumption** without a pet out; the 354 is only accepted
+  for a handle that was offered (`PetNameOffers`), with **the rule of character names** (4-18 letters/digits,
+  banned words); refusal = `@1105`/`@1106` + `TS_SC_RESULT(354)`, success = `TS_SC_CHANGE_NAME` (30, 30 bytes,
+  `handle` @7, `name[19]` @11) to the master and the observers, then the result.
+- `TM_CS_SET_PET_FILTER` (355, 15 bytes, `handle` @7, value @11) is emitted by the client's "Pickup Filter"
+  window (`PET_PICKUP_FILTER`); declared and read, no answer.
+- 353/354 (the pet's name) have their own sheet and their own branch.
+- Detail and caveats: `docs/packet-specs/socle-familier-pet.md`; tests: `Tests/Game/PetWorldTests.cs`.
 
-### Paquet 408 — `TM_CS_REQUEST_REMOVE_STATE` (annuler un état)
+### Packet 408 — `TM_CS_REQUEST_REMOVE_STATE` (cancelling a state)
 
-- **`TM_CS_REQUEST_REMOVE_STATE` (408) est implémenté** : trame fixe de **15 octets** — en-tête 7,
-  `target` `uint32` à l'offset 7 (handle de la créature dont la fenêtre d'états est affichée),
-  `state_code` `int32` à l'offset 11 (le `StateId`). Aucun gating de champ : rzu ne versionne que
-  l'id (408 pour `< EPIC_9_6_3`, 1408 au-delà), donc **408 en 7.3**. C'est le clic d'une icône d'état
-  dans `window_main_state_h_effect.nui` qui l'émet (les infobulles 9.4 disent « double-cliquer pour
-  annuler »), et le client ne le construit que pour un état dont le mot de drapeaux porte `1 << 5` —
-  `StateTimeType.EraseOnRequest = 32`, le même bit que `AF_ERASE_ON_REQUEST` de NGemity. **Ce drapeau
-  n'était lu par aucune projection du dépôt** : `StateEffectFields` ne transporte que
-  `Id`/`EffectType`/`Values`, et `StateCatalog` ne charge que les états à effet de stat (`EffectType`
-  1 ou 2) alors qu'`ActiveBuffs` en contient d'autres — d'où la seconde projection
-  `GetEraseOnRequestStateIds` → `IStateCatalog.IsEraseOnRequest`. Le savoir du paquet vit dans
+- **`TM_CS_REQUEST_REMOVE_STATE` (408) is implemented**: fixed frame of **15 bytes** — 7-byte header,
+  `target` `uint32` at offset 7 (handle of the creature whose state window is displayed),
+  `state_code` `int32` at offset 11 (the `StateId`). No field gating: rzu only versions
+  the id (408 for `< EPIC_9_6_3`, 1408 beyond), so **408 at 7.3**. The click on a state icon
+  in `window_main_state_h_effect.nui` emits it (the 9.4 tooltips say "double-click to
+  cancel"), and the client only builds it for a state whose flag word carries `1 << 5` —
+  `StateTimeType.EraseOnRequest = 32`, the same bit as NGemity's `AF_ERASE_ON_REQUEST`. **That flag
+  was read by no projection of the repository**: `StateEffectFields` only carries
+  `Id`/`EffectType`/`Values`, and `StateCatalog` only loads the states with a stat effect (`EffectType`
+  1 or 2) while `ActiveBuffs` holds others — hence the second projection
+  `GetEraseOnRequestStateIds` → `IStateCatalog.IsEraseOnRequest`. The packet's knowledge lives in
   `docs/packet-specs/408-request-remove-state.md`.
-- **`state_time_type` n'avait jamais été importé** : `StateResources` portait `0` pour les 1 949
-  lignes, comme toutes ses colonnes scalaires hors `EffectType`/`Values` (le piège des littéraux NOT
-  NULL, une fois de plus), donc la garde refusait **tout**. `tools/Import-StateResourceColumns.ps1`
-  (modèle de `Import-SkillResourceColumns.ps1`, depuis le CSV) importe les 20 colonnes scalaires : 63
-  états portent le bit 32, 350 sont `IsHarmful`. Piège : `StateTimeType` est un enum `short`
-  (`smallint`) et l'état 201085 vaut `33150` (bit 15, au-delà de tout drapeau déclaré) — le script
-  stocke le motif 16 bits tel quel (complément à deux), ce qui garde chaque bit pour le test `&`.
-  **Aucune aura et presque aucun buff castable ne porte le bit** : en jeu, on le teste par `/buff`.
-  **Validé en jeu le 2026-09-23** avec 164401 (Strength Boost) : icône, double-clic sur l'icône →
-  retrait et stats rétablies ; 13472 (sans le bit) ne s'annule pas. 41102536 (Guardian of Gaia)
-  applique ses stats mais **n'affiche aucune icône** dans ce client (id 9.4 inconnu du 7.3, voir
-  *Buffs*) : il est donc inannulable par la fenêtre, et le retrait de `max_hp`/`max_mp` par la 408
-  n'a pas été observé — seul cet état du lot annulable touche les PV/PM max.
-- **Réponse** : `TM_SC_STATE` (505), **63 octets**, `state_level`/`end_time`/`start_time` à zéro —
-  c'est exactement `BuildStateRemoval`, déjà validé en jeu à l'expiration ; NGemity encode le retrait
-  de la même façon (`Messages.cpp:1105-1123`). Suivi de `SendStatRefresh` (`RefreshBuffs` +
-  `TM_SC_STAT_INFO`/`TM_SC_PROPERTY`), puis `TS_SC_RESULT` taggé 408 `Success` (choix du dépôt, isolé
-  dans `SkillCastService.RemoveState(client, request)`). En cas d'échec, `TS_SC_RESULT` taggé 408
-  (`NotExist`/`NotActable`, `InvalidArgument` pour une trame d'une autre longueur) sans aucun effet de
-  bord : le paquet n'a aucune réponse dédiée dans tout le protocole.
-- **Une aura annulée par cette voie doit être défaite comme une aura** : couper `ActiveAuras` et
-  envoyer `TM_SC_AURA` (407) à `false`, comme `RemoveAura` le fait à la bascule. Sans cela, le client
-  garde l'icône d'aura allumée alors que le serveur l'a retirée. **Le groupe d'aura du plan est un
-  `int?`** : le groupe `0` est un vrai groupe (voir *Toggle auras*), et la première version, qui s'en
-  servait comme « pas d'aura », laissait une aura du groupe 0 allumée dans `ActiveAuras`.
-- Aucune diffusion : les états ne partent que vers la connexion du joueur concerné, ici comme pour
-  l'expiration et la bascule (NGemity, lui, diffuse à la région — écart assumé).
-- **Réserves vérifiables** (fiche §7) : l'émission effective de la trame par le client n'est pas
-  prouvée par la seule lecture (le dernier saut message interne → socket n'est pas résolu, l'opcode
-  n'apparaît dans aucun immédiat du `.text`) ; le geste exact de déclenchement ; le fait qu'une cible
-  tierce soit légitime (`window_target_state_h_effect.nui` existe) — décision : n'accepter que son
-  propre handle ; aucune valeur sentinelle « tous les états » — décision : code inconnu =
-  `NotExist` ; le client juge le bit 32 sur **ses propres** données d'état, que rien n'a lues.
+- **`state_time_type` had never been imported**: `StateResources` carried `0` on all 1,949
+  rows, like all its scalar columns except `EffectType`/`Values` (the NOT NULL literals trap,
+  once more), so the guard refused **everything**. `tools/Import-StateResourceColumns.ps1`
+  (modelled on `Import-SkillResourceColumns.ps1`, from the CSV) imports the 20 scalar columns: 63
+  states carry bit 32, 350 are `IsHarmful`. Trap: `StateTimeType` is a `short` enum
+  (`smallint`) and state 201085 is `33150` (bit 15, beyond any declared flag) — the script
+  stores the 16-bit pattern as is (two's complement), which keeps every bit for the `&` test.
+  **No aura and almost no castable buff carries the bit**: in game it is tested through `/buff`.
+  **Validated in game on 2026-09-23** with 164401 (Strength Boost): icon, double-click on the icon →
+  removal and stats restored; 13472 (without the bit) does not cancel. 41102536 (Guardian of Gaia)
+  applies its stats but **shows no icon** in this client (a 9.4 id unknown to 7.3, see
+  *Buffs*): it therefore cannot be cancelled through the window, and the removal of `max_hp`/`max_mp` through the 408
+  was not observed — only that state of the cancellable set touches max HP/MP.
+- **Answer**: `TM_SC_STATE` (505), **63 bytes**, `state_level`/`end_time`/`start_time` at zero —
+  it is exactly `BuildStateRemoval`, already validated in game at expiry; NGemity encodes the removal
+  the same way (`Messages.cpp:1105-1123`). Followed by `SendStatRefresh` (`RefreshBuffs` +
+  `TM_SC_STAT_INFO`/`TM_SC_PROPERTY`), then `TS_SC_RESULT` tagged 408 `Success` (a repository choice, isolated
+  in `SkillCastService.RemoveState(client, request)`). On failure, `TS_SC_RESULT` tagged 408
+  (`NotExist`/`NotActable`, `InvalidArgument` for a frame of another length) without any side
+  effect: the packet has no dedicated answer in the whole protocol.
+- **An aura cancelled this way must be undone like an aura**: cut `ActiveAuras` and
+  send `TM_SC_AURA` (407) with `false`, as `RemoveAura` does at the toggle. Without it, the client
+  keeps the aura icon lit although the server removed it. **The aura group of the plan is an
+  `int?`**: group `0` is a real group (see *Toggle auras*), and the first version, which used it
+  as "no aura", left an aura of group 0 on in `ActiveAuras`.
+- No broadcast: the states only leave to the connection of the player concerned, here as for
+  expiry and toggling (NGemity broadcasts to the region — an assumed deviation).
+- **Verifiable caveats** (sheet §7): the actual emission of the frame by the client is not
+  proven by reading alone (the last hop internal message → socket is not resolved, the opcode
+  appears in no immediate of the `.text`); the exact triggering gesture; whether a third-party
+  target is legitimate (`window_target_state_h_effect.nui` exists) — decision: only accept one's
+  own handle; no sentinel value "all states" — decision: unknown code =
+  `NotExist`; the client judges bit 32 on **its own** state data, which nothing has read.
 
-### Mort et réapparition du personnage joueur
+### Death and respawn of the player character
 
-Le client Epic 7.3 **déclare** `TM_SC_DEAD` (504) mais son répartiteur le libère **sans effet**
-(aucun handler : la table id→nom de `SFrame.exe` mappe 504 vers `TM_SC_DEAD` et le cas `cmp $0x1f8`
-saute directement à la queue de libération). Aucun paquet serveur→client de mort n'existe donc :
-le joueur est mort quand ses points de vie sont à 0, publiés par `TS_SC_ATTACK_EVENT` (`target_hp`)
-et par la propriété `hp`. La phrase précédente de ce fichier (« there is no TS_SC_DEAD in this
-version ») doit se lire ainsi.
+The Epic 7.3 client **declares** `TM_SC_DEAD` (504) but its dispatcher frees it **without effect**
+(no handler: the id→name table of `SFrame.exe` maps 504 to `TM_SC_DEAD` and the case `cmp $0x1f8`
+jumps straight to the freeing tail). No server→client death packet therefore exists:
+the player is dead when its hit points are at 0, published by `TS_SC_ATTACK_EVENT` (`target_hp`)
+and by the `hp` property. This file's earlier sentence ("there is no TS_SC_DEAD in this
+version") must be read that way.
 
-La réapparition est demandée par le client avec `TM_CS_RESURRECTION` (513) : trame fixe de **12
-octets**, `handle` (uint32) à l'offset 7 et `type` (int8) à l'offset 11. En 7.3, `type` remplace la
-paire pré-6.1 `use_state`/`use_potion` (qui ferait 13 octets) : 0 = réapparition à la ville,
-1 = par état, 2 = par objet, 3/4 = compétition/match à mort. NGemity compile en `EPIC_4_1_1`, donc
-son `WorldSession::onRevive` lit `use_state`/`use_potion` et ignore `type` : à traduire, pas à
-recopier.
+The client asks to respawn with `TM_CS_RESURRECTION` (513): fixed frame of **12
+bytes**, `handle` (uint32) at offset 7 and `type` (int8) at offset 11. At 7.3, `type` replaces the
+pre-6.1 pair `use_state`/`use_potion` (which would make 13 bytes): 0 = respawn in town,
+1 = by state, 2 = by item, 3/4 = competition/deathmatch. NGemity compiles as `EPIC_4_1_1`, so
+its `WorldSession::onRevive` reads `use_state`/`use_potion` and ignores `type`: to be translated, not
+copied.
 
-`TM_SC_STATUS_CHANGE` (`500`) avec `1 << 8` est le drapeau mort **d'un monstre** : pour un handle de
-joueur le même bit vaut `TCS_FlagSitdown`. Ne jamais envoyer 500 + `1 << 8` pour un joueur.
+`TM_SC_STATUS_CHANGE` (`500`) with `1 << 8` is the dead flag **of a monster**: for a player
+handle the same bit is `TCS_FlagSitdown`. Never send 500 + `1 << 8` for a player.
 
-La fiche complète (enchaînement côté client, écarts NGemity, découpage, réserves) est dans
+The full sheet (client-side sequence, NGemity deviations, split, caveats) is in
 `docs/packet-specs/socle-mort-respawn.md`.
 
-Le socle est en place : `TM_CS_RESURRECTION` (513) est décodé (trame de 12 octets, toute autre taille
-refusée plutôt que lue), le personnage réapparaît à son **point de retour** (`rx`/`ry`, voir *Point de
-retour*) sur la couche 0 avec ses PV/MP au maximum,
-et un monstre lâche une cible tombée à 0 PV (les PV d'un joueur n'ont plus de plancher à 1). Le
-serveur n'émet toujours aucun paquet de mort.
+The base is in place: `TM_CS_RESURRECTION` (513) is decoded (12-byte frame, any other size
+refused rather than read), the character respawns at its **return point** (`rx`/`ry`, see *Return
+point*) on layer 0 with its HP/MP at the maximum,
+and a monster drops a target fallen to 0 HP (a player's HP no longer has a floor of 1). The
+server still emits no death packet.
 
-**La voie « état » (513 type 1, `RT_UseState`) est livrée** (`docs/packet-specs/socle-effets-resurrection.md`) :
-port de NGemity `Unit::ResurrectByState`. Le mort doit porter un état d'effet `SEF_RESURRECTION`
-(**109**, `StateEffectType.Resurrection`) posé de son vivant — l'état 13472 du buff 3472 (métier 112),
-ou `/buff 13472` pour tester. On garde l'état de **plus haut niveau**, PV rendus
-`(value_0 + value_1 × niveau) × PV max` (planchés à 1, emprunt à `Unit::Resurrect`), PM
-`(value_2 + value_3 × niveau) × PM max` ajoutés aux PM gardés, puis l'état est **consommé**
-(`ISkillCastService.RemoveState`) et 513 répond `Success`. **Sur place, sans `Warp`**, contrairement à
-la ville. Sans état : `NotActable`. La mort ne retire aucun état ici, donc l'état posé avant la mort
-est toujours là.
+**The "state" way (513 type 1, `RT_UseState`) is delivered** (`docs/packet-specs/socle-effets-resurrection.md`):
+a port of NGemity's `Unit::ResurrectByState`. The dead player must carry a state of effect `SEF_RESURRECTION`
+(**109**, `StateEffectType.Resurrection`) put while alive — state 13472 of buff 3472 (job 112),
+or `/buff 13472` to test. The state of the **highest level** is kept, HP given back
+`(value_0 + value_1 × level) × max HP` (floored at 1, borrowed from `Unit::Resurrect`), MP
+`(value_2 + value_3 × level) × max MP` added to the MP kept, then the state is **consumed**
+(`ISkillCastService.RemoveState`) and 513 answers `Success`. **In place, without `Warp`**, unlike
+the town. Without a state: `NotActable`. Death removes no state here, so the state put before death
+is still there.
 
-**La voie « objet » (513 type 2, `RT_UsePotion`) est livrée** : le mort consomme un objet de
-résurrection de son sac et revient **sur place**. Le lien objet → compétence n'est ni
-`ItemResources.SkillId` (vide, et réservé aux cartes de compétence) ni `ItemEffectInstant.Resurrection`
-(4, sur aucun objet) : c'est l'emplacement d'effet `ItemEffectInstant.Skill` (5), `var1` = compétence,
-`var2` = niveau (NGemity `Unit::onItemUseEffect`). Le Parchemin de résurrection 603002 porte
-`opt_type_0 = 5`, 6001, niveau 1 — **10 % des PV max** (`SKILL_RESURRECTION` : `PV max × var0 ×
-niveau`, `PM max × var1 × niveau` ; 30501 a sa propre formule). `ResurrectionItemCatalog` ne retient que
-les compétences 504/30501 qui visent un personnage (`UseOnCharacter`, colonne `tf_avatar`) : sur les
-données réelles, 603002 est le seul objet. Réponse : 255 (ou 254 à la dernière unité), `hp`/`mp`, puis
-513 `Success` ; sans objet, `NotActable`. `ConnectionInfo.ResurrectionInProgress` refuse une seconde
-demande pendant que la première attend la base, sinon deux demandes groupées consommeraient deux
-parchemins. Test en jeu : `/item 603002`, `/die`. **Les voies 3 et 4 ne sont pas des arènes** : les
-arènes de bataille (4701+) sont toutes `Since EPIC_8_1` et n'existent pas en 7.3
-(`socle-arenes-bataille.md`) ; `RT_Compete` relève du duel (4500) et `RT_Deathmatch` des instances
-(4250), qui n'existent pas encore — le refus est la réponse exacte.
+**The "item" way (513 type 2, `RT_UsePotion`) is delivered**: the dead player consumes a resurrection
+item from the bag and comes back **in place**. The item → skill link is neither
+`ItemResources.SkillId` (empty, and reserved for skill cards) nor `ItemEffectInstant.Resurrection`
+(4, on no item): it is the effect slot `ItemEffectInstant.Skill` (5), `var1` = skill,
+`var2` = level (NGemity `Unit::onItemUseEffect`). The Resurrection Scroll 603002 carries
+`opt_type_0 = 5`, 6001, level 1 — **10 % of max HP** (`SKILL_RESURRECTION`: `max HP × var0 ×
+level`, `max MP × var1 × level`; 30501 has its own formula). `ResurrectionItemCatalog` only keeps
+skills 504/30501 that target a character (`UseOnCharacter`, column `tf_avatar`): on the
+real data, 603002 is the only item. Answer: 255 (or 254 on the last unit), `hp`/`mp`, then
+513 `Success`; without an item, `NotActable`. `ConnectionInfo.ResurrectionInProgress` refuses a second
+request while the first awaits the database, otherwise two grouped requests would consume two
+scrolls. In-game test: `/item 603002`, `/die`. **Ways 3 and 4 are not arenas**: the
+battle arenas (4701+) are all `Since EPIC_8_1` and do not exist at 7.3
+(`socle-arenes-bataille.md`); `RT_Compete` belongs to the duel (4500, delivered) and `RT_Deathmatch` to the
+Deathmatch (4250, delivered): each answers `NotActable` outside its own place.
 
-### Point de retour, départ par race et téléporteurs de ville
+### Return point, start by race and town teleporters
 
-Fiche : `docs/packet-specs/socle-point-de-retour.md` (Lua Epic 7 `Live`/`trunk`, `GetLastTownPosition`).
+Sheet: `docs/packet-specs/socle-point-de-retour.md` (Epic 7 Lua `Live`/`trunk`, `GetLastTownPosition`).
 
-- **Le point de retour est la paire de drapeaux officiels `rx`/`ry`**, rangée dans `Characters.FlagList`
-  (`rx:6650`, colonne existante, aucune migration), tenue en session dans `ConnectionInfo.RespawnX/Y`
-  (`RespawnLayer` = 0) et **écrite dès qu'elle change** (`ICharacterService.SaveReturnPointAsync`). La mort de
-  type 0 y ramène, `/home` aussi. `ReturnPointRules` (pur) porte toutes les coordonnées officielles,
-  `ReturnPointService` les applique.
-- **Création** (`on_first_login`) : départ sur l'île des apprentis selon la race (Déva 164474/52932, Asura
-  168356/55399, Gaïa 164335/49510), retour = départ ±30. **Connexion** (`on_login`) : sans `rx`/`ry`, la ville
-  de la race. **Niveau 5** (`on_player_level_up`, une fois par gain avec le niveau atteint) : le camp de l'île.
-  La branche « niveau 18 » du Lua est du code mort (chaîne comparée à un nombre) et n'est pas portée.
-- **Téléporteurs de ville** : leurs dialogues manquaient au catalogue. `tools/export_town_teleporters.py` les
-  y ajoute depuis le Lua Epic 7 (9 contacts + bavardage de Gaïa, PNJ reliés par le `contact_script` Epic 7) ;
-  le téléporteur de l'île (3005) est construit par `TownTeleportRules.BeginnerTeleporter` (quête 1025, profondeur
-  de métier). `Binding_*` fixe le retour et répond par `message()` (`@SCRIPT`, type 40). `RunTeleport`,
-  `RunTeleport_Begin_TO_City` et `RunTeleport_City_To_Camp` **font payer leur coût** (`PropAction.Cost`,
-  `@90010008` sans assez d'or) et dispersent l'arrivée de 10 ou 100 unités. Le raccourci vers le donjon de
-  guilde est omis (déclencheur non servi), les canaux de l'île ne sont pas modélisés (couche 0).
-- **Aucune cinématique d'entrée en jeu n'est déclenchable** : le lecteur `SGameCutScene` du client 7.3 n'est
-  construit que par l'écran de chargement et le lobby (fiche §4), et ni le serveur officiel ni le protocole
-  n'ont de déclencheur.
+- **The return point is the official pair of flags `rx`/`ry`**, stored in `Characters.FlagList`
+  (`rx:6650`, an existing column, no migration), held in session in `ConnectionInfo.RespawnX/Y`
+  (`RespawnLayer` = 0) and **written as soon as it changes** (`ICharacterService.SaveReturnPointAsync`). A type 0
+  resurrection goes back there, `/home` too. `ReturnPointRules` (pure) carries all the official coordinates,
+  `ReturnPointService` applies them.
+- **Creation** (`on_first_login`): start on the Island of Trainees by race (Deva 164474/52932, Asura
+  168356/55399, Gaia 164335/49510), return = start ±30. **Login** (`on_login`): without `rx`/`ry`, the
+  race's town. **Level 5** (`on_player_level_up`, once per gain with the level reached): the island's camp.
+  The Lua's "level 18" branch is dead code (a string compared with a number) and is not ported.
+- **Town teleporters**: their dialogs were missing from the catalogue. `tools/export_town_teleporters.py`
+  adds them from the Epic 7 Lua (9 contacts + Gaia chatter, NPCs linked by the Epic 7 `contact_script`);
+  the island's teleporter (3005) is built by `TownTeleportRules.BeginnerTeleporter` (quest 1025, job
+  depth). `Binding_*` sets the return point and answers through `message()` (`@SCRIPT`, type 40). `RunTeleport`,
+  `RunTeleport_Begin_TO_City` and `RunTeleport_City_To_Camp` **charge their cost** (`PropAction.Cost`,
+  `@90010008` without enough gold) and scatter the arrival by 10 or 100 units. The shortcut to the guild
+  dungeon is omitted (trigger not served), the island's channels are not modelled (layer 0).
+- **No world-entry cutscene can be triggered**: the 7.3 client's `SGameCutScene` player is
+  only built by the loading screen and the lobby (sheet §4), and neither the official server nor the protocol
+  has a trigger.
 
-### Paquet 550 — `TM_CS_GET_REGION_INFO` / réponse `TM_SC_REGION_ACK` (11)
+### Packet 550 — `TM_CS_GET_REGION_INFO` / answer `TM_SC_REGION_ACK` (11)
 
-- 7.3 = ids **550** (CS) / **11** (SC) : rzu remappe en 1550/1011 à partir d'`EPIC_9_6_3`
-  (`TS_CS_GET_REGION_INFO.h:9-11`, `TS_SC_REGION_ACK.h:11-13`) ; `EPIC_7_3 = 0x070300` est sous
-  `0x090603`. NGemity compile en `EPIC_4_1_1` et confirme la branche basse.
-- **15 octets des deux côtés** : en-tête 7, `x` (float) @7 et `y` (float) @11 pour la demande
-  (taille confirmée par le constructeur client VA `0x684b60`, `Length = 0xf`) ; `rx` (int32) @7 et
-  `ry` (int32) @11 pour la réponse. Aucun autre champ, aucun handle.
-- Le client 7.3 construit lui-même la 550 dans `SGameWorld::Process`, à chaque **franchissement de
-  frontière de région** — pas à chaque pas : elle n'est pas un flux, et le client ne redemande pas
-  tant que sa paire d'indices n'a pas changé (caches `0xc4f6e0` / `0xc4f6dc`).
-- **Diviseur : `WorldVisibility.RegionSize` (180)**, la valeur annoncée au login dans
-  `TS_SC_LOGIN_RESULT.RegionSize` (`GameActions.cs:128`). **Jamais** `WorldOption.RegionSize`
-  (150) : c'est le défaut pré-login du client (global `.data` `0xc20508`), et l'utiliser fait
-  dériver la fenêtre de visibilité du client d'un facteur 6/5.
-- Division **tronquée vers zéro** (`(int)(x / 180f)`), jamais arrondie ; **ne pas** caster en `uint`
-  (une position négative deviendrait un indice énorme).
-- `rx`/`ry` sont les indices de la grille de régions **du client** (fenêtre 7 × 7, rayon 3), pas des
-  identifiants de bloc terrain. Ils se calculent sur les `float` **reçus dans la 550**, pas sur
-  `ConnectionInfo.X/Y` (qui peut retarder d'un déplacement).
-- Réponse **au seul client demandeur**, jamais diffusée. `Length != 15` → journal + abandon, sans
-  `TM_SC_RESULT` ; `ConnectionInfo.CharacterHandle == 0` → journal + abandon.
-- NGemity ne lit jamais la 550 (`WorldSession.h:59-122`) et pousse la 11 de sa propre initiative
-  depuis `World::enterProc` (`World.cpp:287-302`) : écart assumé, le push reste hors périmètre.
-- Restes ouverts (voir la fiche) : la 11 est-elle indispensable, redemande-t-elle après un warp,
-  150 vs 180, contrôle de taille côté client.
-- Le savoir durable d'un paquet va dans sa fiche `docs/packet-specs/<id>-<nom>.md`, pas ici.
+- 7.3 = ids **550** (CS) / **11** (SC): rzu remaps to 1550/1011 from `EPIC_9_6_3`
+  (`TS_CS_GET_REGION_INFO.h:9-11`, `TS_SC_REGION_ACK.h:11-13`); `EPIC_7_3 = 0x070300` is under
+  `0x090603`. NGemity compiles as `EPIC_4_1_1` and confirms the low branch.
+- **15 bytes on both sides**: 7-byte header, `x` (float) @7 and `y` (float) @11 for the request
+  (size confirmed by the client constructor VA `0x684b60`, `Length = 0xf`); `rx` (int32) @7 and
+  `ry` (int32) @11 for the answer. No other field, no handle.
+- The 7.3 client builds the 550 itself in `SGameWorld::Process`, at each **region border
+  crossing** — not at each step: it is not a stream, and the client does not ask again
+  as long as its pair of indices has not changed (caches `0xc4f6e0` / `0xc4f6dc`).
+- **Divisor: `WorldVisibility.RegionSize` (180)**, the value announced at login in
+  `TS_SC_LOGIN_RESULT.RegionSize` (`GameActions.cs:128`). **Never** `WorldOption.RegionSize`
+  (150): it is the client's pre-login default (global `.data` `0xc20508`), and using it makes
+  the client's visibility window drift by a factor 6/5.
+- Division **truncated towards zero** (`(int)(x / 180f)`), never rounded; **do not** cast to `uint`
+  (a negative position would become a huge index).
+- `rx`/`ry` are the indices of **the client's** region grid (7 × 7 window, radius 3), not
+  terrain block ids. They are computed on the `float`s **received in the 550**, not on
+  `ConnectionInfo.X/Y` (which can lag by one move).
+- Answer **to the requesting client alone**, never broadcast. `Length != 15` → log + drop, without
+  `TM_SC_RESULT`; `ConnectionInfo.CharacterHandle == 0` → log + drop.
+- NGemity never reads the 550 (`WorldSession.h:59-122`) and pushes the 11 on its own initiative
+  from `World::enterProc` (`World.cpp:287-302`): an assumed deviation, the push stays out of scope.
+- Still open (see the sheet): is the 11 indispensable, does it ask again after a warp,
+  150 vs 180, size check on the client side.
+- A packet's durable knowledge goes in its sheet `docs/packet-specs/<id>-<name>.md`, not here.
 
-### Statut d'acteur et mode PK (sous-socle)
+### Actor status and PK mode (sub-base)
 
-`status` — l'information de créature de `TM_SC_ENTER` (3, offset 26) et `TM_SC_STATUS_CHANGE`
-(500, `handle` @7 puis `status` @11, 15 octets) — est un **instantané complet de l'acteur, jamais
-un delta** : publier un seul bit éteint tous les autres. Il ne se compose donc plus en dur :
+`status` — the creature information of `TM_SC_ENTER` (3, offset 26) and `TM_SC_STATUS_CHANGE`
+(500, `handle` @7 then `status` @11, 15 bytes) — is a **complete snapshot of the actor, never
+a delta**: publishing a single bit turns all the others off. It is therefore no longer composed by hand:
 `ActorStatus.ForPlayer(bool pkModeOn)` / `ForMonster(bool dead = false)` / `ForNpc()`
-(`Game/Network/Packets/Game/ActorStatus.cs`) est le point unique des quatre sites d'envoi
-(`GameActions` deux fois — entrée en jeu et trame 500 —, `CombatService` à la mort du monstre, et
-`GameSpawnPackets.BuildEnterCreature` dont le statut est devenu un paramètre). Les bits vivent dans
-`CreatureStatus` (`Game/Network/Packets/Enums/CreatureStatus.cs`) avec leur source rzu :
-`PlayerPkOn = 1 << 11` est le **seul** bit du mode PK, et `1 << 8` vaut « mort » pour un monstre et
-« assis » pour un joueur — ne jamais envoyer un masque de mort sur un handle de joueur.
+(`Game/Network/Packets/Game/ActorStatus.cs`) is the single point of the four send sites
+(`GameActions` twice — world entry and frame 500 —, `CombatService` at the monster's death, and
+`GameSpawnPackets.BuildEnterCreature`, whose status became a parameter). The bits live in
+`CreatureStatus` (`Game/Network/Packets/Enums/CreatureStatus.cs`) with their rzu source:
+`PlayerPkOn = 1 << 11` is the **only** bit of the PK mode, and `1 << 8` means "dead" for a monster and
+"sitting" for a player — never send a death mask on a player handle.
 
-`ConnectionInfo.PkMode` porte l'état de session : lu depuis `Characters.PkMode` dans
-`GameActions.OnLogin`, remis à `false` par `ClearCharacterSession`, réécrit par
-`CharacterService.SaveProgressAsync` (d'où le paramètre `bool pkMode`). Aucune migration : la
-colonne existe depuis `Version0001_TheBeginning`. Le protocole n'a **aucun paquet serveur PK** —
-`800` et `801` (trames d'en-tête seul) suivent le compte à rebours officiel (`PkModeService`, 10 s pour
-l'allumer en terrain PK, 30 s pour l'éteindre, une seconde demande annule ; `socle-pk-compte-a-rebours.md`),
-chacune avec son `TS_SC_RESULT`, puis `PkMode` change et le masque repart par
-`GameClient.SendActorStatus`, qui passe par `ForPlayer(info)` et part aussi aux observateurs. Le mode PK
-n'ouvre le combat entre joueurs que si les deux sont en terrain PK (`PkFieldService`, polygones `.nfl`
-et `WorldLocation.LocationType`). Un lieu inconnu est protégé ; `GameRules:PkFieldsEverywhere` reste une
-option de débogage désactivée. Compétences offensives, zones, immoralité et compteurs PK/DK sont livrés :
-voir `docs/packet-specs/socle-pvp-terrains-competences-immoralite.md`. Bloody commence à 100 points,
-Demoniac à 1 000 ; la propriété `immoral` transporte les points multipliés par 10 000. Les trois valeurs
-sont sauvegardées avec la progression dans les colonnes existantes, sans migration PvP.
+`ConnectionInfo.PkMode` carries the session state: read from `Characters.PkMode` in
+`GameActions.OnLogin`, set back to `false` by `ClearCharacterSession`, written by
+`CharacterService.SaveProgressAsync` (hence the `bool pkMode` parameter). No migration: the
+column has existed since `Version0001_TheBeginning`. The protocol has **no PK server packet** —
+`800` and `801` (header-only frames) follow the official countdown (`PkModeService`, 10 s to
+turn it on in a PK field, 30 s to turn it off, a second request cancels; `socle-pk-compte-a-rebours.md`),
+each with its `TS_SC_RESULT`, then `PkMode` changes and the mask goes out again through
+`GameClient.SendActorStatus`, which goes through `ForPlayer(info)` and also reaches the observers. The PK mode
+opens combat between players only if both are in a PK field (`PkFieldService`, `.nfl` polygons
+and `WorldLocation.LocationType`). An unknown place is protected; `GameRules:PkFieldsEverywhere` stays a
+debug option, off. Offensive skills, areas, immorality and the PK/DK counters are delivered:
+see `docs/packet-specs/socle-pvp-terrains-competences-immoralite.md`. Bloody starts at 100 points,
+Demoniac at 1,000; the `immoral` property carries the points multiplied by 10,000. The three values
+are saved with the progress in the existing columns, without a PvP migration.
 
-Les tests d'offsets des deux trames sont dans `Tests/Game/PkModeStatusTests.cs`.
+The offset tests of both frames are in `Tests/Game/PkModeStatusTests.cs`.
 
-### Lieu et météo — 900/901/902/903 (`TM_CS/SC_CHANGE_LOCATION`, `TM_SC_WEATHER_INFO`)
+### Location and weather — 900/901/902/903 (`TM_CS/SC_CHANGE_LOCATION`, `TM_SC_WEATHER_INFO`)
 
-Fiches `docs/packet-specs/901-change-location.md` et `902-weather-info.md`. `PlayerLocationService` porte
-`StructPlayer::ChangeLocation` et `WorldLocationManager` du serveur officiel :
+Sheets `docs/packet-specs/901-change-location.md` and `902-weather-info.md`. `PlayerLocationService` ports
+`StructPlayer::ChangeLocation` and `WorldLocationManager` of the official server:
 
-- **901** (15 octets, `prev_location_id` @7, `cur_location_id` @11) part **à chaque** contrôle, lieu changé ou non :
-  sur la 900 (position du client gardée à moins de 120 unités de l'estimation, sinon l'estimation), à l'entrée en jeu,
-  à la fin d'un warp et toutes les 30 000 ticks. Le lieu vient de `MapService.GetLocationId` (polygones `.nfl`, plus
-  petite priorité), tenu dans `ConnectionInfo.LocationId`.
-- Lieu changé et connu : **902** avec sa météo, mode PK coupé hors terrain PK (`IPkModeService.LeavePkField` : tout de
-  suite en match à mort/arène, 30 s ailleurs, allumage annulé), duel fini hors champ (2) et champ de bataille (5).
-- **Météo** : `weather_change_time` est en **minutes** (× 6000 ticks, `LocationLoader`) ; tirage 0..99 sur
-  `weather_ratio[tranche][météo]`, tranche = cycle de 12 h de l'heure locale de `game_time` (2 h 30 aube, 4 h jour,
-  8 h 30 soir, 10 h nuit) ; un changement part aux **seuls joueurs du lieu**. La 903 répond avec la météo courante.
-- `region_id` de la 902 est un `WorldLocation.id` (`x × 10000 + y × 100 + n`), jamais un indice de région de
-  visibilité ; la table a une ligne par `(id, weather_id, time_id)`, repliée par `WorldLocationService`.
+- **901** (15 bytes, `prev_location_id` @7, `cur_location_id` @11) leaves **at each** check, location changed or not:
+  on the 900 (the client's position kept within 120 units of the estimate, otherwise the estimate), at world entry,
+  at the end of a warp and every 30,000 ticks. The location comes from `MapService.GetLocationId` (`.nfl` polygons, lowest
+  priority), held in `ConnectionInfo.LocationId`.
+- Location changed and known: **902** with its weather, PK mode cut outside a PK field (`IPkModeService.LeavePkField`: at
+  once in a deathmatch/arena, 30 s elsewhere, a pending activation cancelled), duel ended out of the field (2) and on a
+  battlefield (5).
+- **Weather**: `weather_change_time` is in **minutes** (× 6000 ticks, `LocationLoader`); draw 0..99 on
+  `weather_ratio[slot][weather]`, slot = a 12 h cycle of the local time of `game_time` (2:30 dawn, 4:00 day,
+  8:30 evening, 10:00 night); a change goes **only to the players of the location**. The 903 answers with the current
+  weather.
+- The 902's `region_id` is a `WorldLocation.id` (`x × 10000 + y × 100 + n`), never a visibility region
+  index; the table has one row per `(id, weather_id, time_id)`, folded by `WorldLocationService`.
 
-### Paquet 1202 — `TM_CS_EMOTION` (émotion)
+### Packet 1202 — `TM_CS_EMOTION` (emotion)
 
-- 7.3 = ids **1202** (CS) / **1201** (SC) : rzu remappe en 2202/2201 à partir d'`EPIC_9_6_3`
-  (`TS_CS_EMOTION.h:8-10`). NGemity compile en `EPIC_4_1_1` et ne voit pas ce gating.
-- Trame cliente de **11** octets : en-tête 7, `emotion` (int32) à 7. Réponse de **15** octets :
-  en-tête 7, `handle` (uint32) à 7, `emotion` (int32) à 11. Aucun tableau, aucune chaîne.
-- La valeur d'émotion est **opaque** : le client 7.3 la résout lui-même (14 animations `emote_*`,
-  14 icônes `icon_emotion_0001..0014`, 11 messages client `smsq_emotion_*` id 700…710). Le serveur
-  la réémet telle quelle — **ne jamais** écrire de table émotion → animation ni de borne
-  d'intervalle : l'ordre des ids n'est pas établi (l'asset d'interface est dans les archives
-  `data.001..008`, absentes).
-- Le serveur répond par un simple **écho** : `handle` = `ConnectionInfo.CharacterHandle`,
-  `emotion` inchangée, checksum recalculé. **Aucun `TM_SC_RESULT`** n'est identifié pour 1202, et
-  aucun refus n'est inventé sur la valeur.
-- La boucle de réception ne garantit que `Length`/`Checksum` : la garde de taille (11 octets) est
-  dans le handler, et elle répond par un `Warning` seul.
-- Portée : la 1201 part vers l'acteur **et** ses observateurs (`SendToObservers(…, includeSelf: true)`),
-  depuis que les joueurs se voient.
-- Aucun traitement dans NGemity ni dans rzu (0 occurrence) : rien à porter. Ne pas confondre avec
-  `CHAT_EMOTION` (0x5, type de chat reçu par la passerelle, `IrcClient.cpp:189`), qui n'est pas le
-  véhicule de l'émotion.
-- Restes ouverts (voir la fiche) : le client émet-il 1202 ou un `CHAT_REQUEST` de type
-  `CHAT_EMOTION` ; la portée réelle de la 1201.
-- Le savoir durable d'un paquet va dans sa fiche `docs/packet-specs/<id>-<nom>.md`, pas ici.
+- 7.3 = ids **1202** (CS) / **1201** (SC): rzu remaps to 2202/2201 from `EPIC_9_6_3`
+  (`TS_CS_EMOTION.h:8-10`). NGemity compiles as `EPIC_4_1_1` and does not see that gating.
+- Client frame of **11** bytes: 7-byte header, `emotion` (int32) at 7. Answer of **15** bytes:
+  7-byte header, `handle` (uint32) at 7, `emotion` (int32) at 11. No array, no string.
+- The emotion value is **opaque**: the 7.3 client resolves it itself (14 animations `emote_*`,
+  14 icons `icon_emotion_0001..0014`, 11 client messages `smsq_emotion_*` id 700…710). The server
+  sends it back as is — **never** write an emotion → animation table or an interval
+  bound: the order of the ids is not established (the interface asset is in the archives
+  `data.001..008`, absent).
+- The server answers with a plain **echo**: `handle` = `ConnectionInfo.CharacterHandle`,
+  `emotion` unchanged, checksum recomputed. **No `TM_SC_RESULT`** is identified for 1202, and
+  no refusal is invented on the value.
+- The receive loop only guarantees `Length`/`Checksum`: the size guard (11 bytes) is
+  in the handler, and it answers with a `Warning` alone.
+- Scope: the 1201 goes to the actor **and** its observers (`SendToObservers(…, includeSelf: true)`),
+  since players see each other.
+- No handling in NGemity or rzu (0 occurrences): nothing to port. Not to be confused with
+  `CHAT_EMOTION` (0x5, a chat type received by the gateway, `IrcClient.cpp:189`), which is not the
+  emotion's vehicle.
+- Still open (see the sheet): does the client emit 1202 or a `CHAT_REQUEST` of type
+  `CHAT_EMOTION`; the real range of the 1201.
+- A packet's durable knowledge goes in its sheet `docs/packet-specs/<id>-<name>.md`, not here.
 
-### Socle instances de jeu — 4250-4253 et famille HuntaHolic 4000-4012
+### Instance games base — 4250-4253 and the HuntaHolic family 4000-4012
 
-**17 opcodes, tous `X(<id>, true)` chez rzu : aucun n'est renuméroté en 7.3.** Ils n'existent
-qu'à partir d'`EPIC_6_3` (4250-4253, 4011, 4012), et `EPIC_7_3 = 0x070300 > EPIC_6_3`, donc tous
-valides. Fiche complète : `docs/packet-specs/socle-instances-jeu.md`.
+**17 opcodes, all `X(<id>, true)` in rzu: none is renumbered at 7.3.** They only exist
+from `EPIC_6_3` (4250-4253, 4011, 4012), and `EPIC_7_3 = 0x070300 > EPIC_6_3`, so all are
+valid. Full sheet: `docs/packet-specs/socle-instances-jeu.md`.
 
-**Le piège de cette famille est le gating des champs de 4253** :
-`TS_SC_INSTANCE_GAME_SCORE_REQUEST` porte cinq champs `version >= EPIC_8_1`
+**The trap of this family is the gating of 4253's fields**:
+`TS_SC_INSTANCE_GAME_SCORE_REQUEST` carries five `version >= EPIC_8_1` fields
 (`battle_arena_point`, `battle_arena_mvp_count`, `battle_arena_record_classic/slaughter/bingo`,
-32 octets au total). En 7.3 le paquet fait **23 octets**, pas 55 : `holicpoint` à 7,
-`bearroad_ranking` à 11, `deathmatch_kill_count` à 15, `deathmatch_death_count` à 19. Le client
-7.3 lit 16 octets de charge utile — c'est la source de vérité.
+32 bytes in all). At 7.3 the packet is **23 bytes**, not 55: `holicpoint` at 7,
+`bearroad_ranking` at 11, `deathmatch_kill_count` at 15, `deathmatch_death_count` at 19. The 7.3
+client reads 16 bytes of payload — it is the source of truth.
 
-**Tailles à écrire en dur** (source : rzu + constructeurs du client 7.3) :
-4250 = 11, 4251 = 7, 4252 = 7, 4253 = 23 ; 4000 = 11, 4001 = 23 + 38·N, 4002 = 45,
+**Sizes to hard-code** (source: rzu + the 7.3 client's constructors):
+4250 = 11, 4251 = 7, 4252 = 7, 4253 = 23; 4000 = 11, 4001 = 23 + 38·N, 4002 = 45,
 4003 = 56, 4004 = 28, 4005 = 7, 4006 = 48, 4007 = 15, 4008 = 7, 4009 = 11, 4010 = 7,
-4011 = 7, 4012 = 7. Les chaînes de 4003/4004 sont des tampons **fixes** de 31 et 17 octets
-(NUL compris) ; `ar_time_t` de 4009 vaut **4 octets** ; le pas du tableau de 4001 est **38**.
+4011 = 7, 4012 = 7. The strings of 4003/4004 are **fixed** buffers of 31 and 17 bytes
+(NUL included); the `ar_time_t` of 4009 is **4 bytes**; the stride of 4001's array is **38**.
 
-**`TM_CS_INSTANCE_GAME_ENTER` (4250) est une réponse du client** : le client copie dans sa charge
-utile un `int32` lu dans le message entrant qui la déclenche. Le serveur ne peut donc pas la
-provoquer tant que ce message n'est pas identifié (`NON ÉTABLI` (b) de la fiche).
+**`TM_CS_INSTANCE_GAME_ENTER` (4250) is an answer of the client**: the client copies into its
+payload an `int32` read from the incoming message that triggers it. The server can therefore not
+provoke it as long as that message is not identified (`NON ÉTABLI` (b) of the sheet).
 
-**Ne pas porter NGemity** : les 17 opcodes y sont déclarés et jamais traités, et le bloc
+**Do not port NGemity**: the 17 opcodes are declared there and never handled, and the block
 `Skill.cpp:1418-1433` (`INSTANCE_GAME_ENTER`, `WARP_TO_HUNTAHOLIC_LOBBY`, `INSTANCE_GAME_EXIT`)
-est entièrement commenté. Les compétences 64818 et 64827 sont définies mais jamais appelées.
+is entirely commented out. Skills 64818 and 64827 are defined but never called.
 
-**Déjà en place dans Navislamia** : `CharacterEntity.HuntaholicPoint` /
+**Already in place in Navislamia**: `CharacterEntity.HuntaholicPoint` /
 `HuntaholicEnterCount` (`CharacterEntity.cs:51-52`), `PartyType.HuntaholicParty`,
 `StateTimeType.EraseOnQuitHuntaholic`, `ItemEffectInstant.IncHuntaholicPoint`,
-`ItemUseFlag.CantUseInHuntaholic`, et les tables de ressources HuntaHolic/InstanceDungeon
-(`ArcadiaSchemaPSQL.sql`). Le travail est purement protocole.
+`ItemUseFlag.CantUseInHuntaholic`, and the HuntaHolic/InstanceDungeon resource tables
+(`ArcadiaSchemaPSQL.sql`). The work is purely protocol.
 
-**Socle minimum** : 4250/4251/4252 + 4253, seuls opcodes sans état et testables seuls. Découpage
-en 6 paquets (S1…S6) : §5.4 de la fiche.
+**Minimum base**: 4250/4251/4252 + 4253, the only opcodes without state and testable alone. Split
+into 6 packages (S1…S6): §5.4 of the sheet.
 
-**Lot S1 implémenté** (`3fc8b8c`) : les 4 ids `TM_CS/SC_INSTANCE_GAME_*` sont dans `GamePackets`
-**et** routés dans `GameClient.OnDataReceived` (aucun n'atteint le `throw` final), les tailles
-11 / 7 / 7 / 23 sont dans `Game/Network/Packets/Game/GameInstanceGamePackets.cs` et verrouillées
-par `Tests/Game/InstanceGamePacketsTests.cs`.
+**Batch S1 implemented** (`3fc8b8c`): the 4 ids `TM_CS/SC_INSTANCE_GAME_*` are in `GamePackets`
+**and** routed in `GameClient.OnDataReceived` (none reaches the final `throw`), the sizes
+11 / 7 / 7 / 23 are in `Game/Network/Packets/Game/GameInstanceGamePackets.cs` and locked
+by `Tests/Game/InstanceGamePacketsTests.cs`.
 
-**Match à mort / Deathmatch implémenté (`Game/Services/Deathmatch/`, 2026-12-18)** : catalogue embarqué des 8 zones (`deathmatch-resources.json`, `tools/export_deathmatch_catalog.py` depuis `DeathmatchResource.csv` : 7 tranches classées `type=1` 1–300 + 1 zone libre `type=2`, couche 0 unique), détection par lieu de type 11 (`WorldLocation`), `4250` types 1/2 → sorts `64816`/`64817`, `4251` → `64827`, entrée sauvegardant PV/PM et états sans `NotErasableOnEnterDeathmatch` (bit 10) puis PV/PM pleins + `PROTECTING_FORCE_OF_BEGINNING` (`201085`, 20 s bloquant les attaques dans les deux sens), sortie/reconnexion nettoyant `EraseOnQuitDeathmatch` (bit 9) et les objets `UsableInOnlyDeathmatch` (bit 25) puis restaurant les états d'avant. En combat : tout joueur est ennemi, aucune perte d'EXP/butin/immoralité, soin de 30 % du tueur, annonce `@9244` à la zone, compteurs `kill`/`dead` persistés dans `Characters.FlagList` et servis par `4253`. Résurrection `513` type 4 (`ResurrectionType.Deathmatch`) dans l'arène avec `201085`. Garde-fous : objets bits 24/25, états bit 11 (`NotActableOnDeathmatch`), groupe (`ERROR_IN_DEATHMATCH`/`ERROR_TARGET_IN_DEATHMATCH`), duel, plumes de rappel, étal. Props statiques de soin `126001` (`64815`, `REGION_HEAL_BY_FIELD_PROP`) pris en charge par `SkillCastService.PropHeal`. De la famille HuntaHolic, 4000, 4003, 4004, 4005, 4008 (fiche seule)
-et 4011 sont lus, bornés et journalisés sans réponse (`GameHuntaholicPackets`) ; le lobby (4001/4002) reste à faire.
+**Deathmatch is implemented** (`Game/Services/Deathmatch/`, `docs/packet-specs/socle-match-a-mort.md`, 2026-12-18):
+an embedded catalogue of the 8 zones (`deathmatch-resources.json`, `tools/export_deathmatch_catalog.py` from
+`DeathmatchResource.csv`: 7 ranked brackets `type=1` 1–300 + 1 free zone `type=2`, a single layer 0), detection by a
+location of type 11 (`WorldLocation`), `4250` types 1/2 → spells `64816`/`64817`, `4251` → `64827`.
 
-**HuntaHolic est livré** (`docs/packet-specs/socle-huntaholic.md`, `Game/Services/Huntaholic/`, portage de
-`HuntaholicManager`) : salles d'un groupe de type 3 (`nom<N_h>`, commandes `/p*` ignorées), chasse sur la couche du
-numéro de salle (`MonsterWorldState.SpawnInstanceMonster`), score 1/5/10/150, maximum, fin, récompenses (points
-`ceil(avantage × score)`, EXP/JP, objets), pénalité d'abandon (entrée et état 313205), sortie par warp, déconnexion et
-résurrection officielles, 4250/4251 par les sorts **lancés par le serveur** 64818/64827 (`SkillCastKind.InstanceGame`),
-PNJ `go_to_huntaholic` (1 000 or) et boîtes de JP. Points et 12 entrées/jour (06:00) en session, sauvés avec
-`Characters.LogoutTime`. `WarpService.Warp(client, x, y, layer)` change de couche ; `IHuntaholicEvents` relie combat,
-warp, sorts et résurrection sans cycle d'injection. 4008 est déclaré (bras propre). **Sortir de HuntaHolic** ramène au
-point de retour `rx`/`ry`, retire les états `EraseOnQuitHuntaholic` et rend les PV/PM d'entrée ; les objets aux bits 22/23
-d'`item_use_flag` sont refusés dedans / dehors (fiche §7). **Props de soin** (§8) : posés sur la couche de la salle au
-départ (`IDynamicFieldProps`, props de couche que `FieldPropService` diffuse), usage unique, retour après `regen_time`,
-effacés au maximum et à la fin ; leurs sorts 64807 (9502, 30 % des PV aux alliés) et 64806 (9503, zone 5 %/3 s pendant
-30 s) sont `SkillCastKind.PropHeal`.
+- **Entry** is refused as `onInstanceGameEnter` does (secret dungeon, instance, siege or raid, attack team with a member
+  in one, Abaddon; **the PK mode does not refuse**). It keeps the HP/MP and the position (flags `hx`/`hy` of `FlagList`,
+  `ConnectionInfo.DeathmatchEntry`), **removes for good** the states without `NotErasableOnEnterDeathmatch` (bit 10)
+  except the auras, then gives full HP/MP + `PROTECTING_FORCE_OF_BEGINNING` (`201085`, 20 s blocking attacks both ways).
+- **Exit and reconnection** clean the `EraseOnQuitDeathmatch` states (bit 9) and the `UsableInOnlyDeathmatch` items
+  (bit 25), give back the HP/MP only and **bring the player back where the entry spell was cast**, at the return point
+  when that is not known. `PlaceAtLoginAsync` receives the placement already decided (HuntaHolic lobby, unknown position)
+  and only changes it in the arena.
+- **In combat** every player is an enemy, there is no EXP/loot/immorality loss, the killer heals 30 %, wear is 5 % on both
+  sides, the announcement `@9244` (`CHAT_NOTICE`) goes to the players who see the loser, and the counters `kill`/`dead`
+  are persisted in `Characters.FlagList` and served by `4253`. Resurrection `513` type 4
+  (`ResurrectionType.Deathmatch`) stays in the arena with `201085`.
+- **Guards**: items bits 24/25, states bit 11 (`NotActableOnDeathmatch`), party
+  (`ERROR_IN_DEATHMATCH`/`ERROR_TARGET_IN_DEATHMATCH`), duel, recall feathers, booth. The static healing props `126001`
+  (`64815`, `REGION_HEAL_BY_FIELD_PROP`) are handled by `SkillCastService.PropHeal`.
 
-### Paquets 240 / 250 — marché NPC (`TM_SC_NPC_TRADE_INFO` / `TM_SC_MARKET`)
+**HuntaHolic is delivered** (`docs/packet-specs/socle-huntaholic.md`, `Game/Services/Huntaholic/`, a port of
+`HuntaholicManager`), its lobby (4000 → 4001/4002) included: rooms of a type 3 party (`name<N_h>`, `/p*` commands ignored), hunt on the layer of the
+room number (`MonsterWorldState.SpawnInstanceMonster`), score 1/5/10/150, maximum, end, rewards (points
+`ceil(advantage × score)`, EXP/JP, items), abandon penalty (an entry and state 313205), exit by warp, official
+disconnection and resurrection, 4250/4251 through the spells **cast by the server** 64818/64827 (`SkillCastKind.InstanceGame`),
+NPC `go_to_huntaholic` (1 000 gold) and JP boxes. Points and 12 entries/day (06:00) in session, saved with
+`Characters.LogoutTime`. `WarpService.Warp(client, x, y, layer)` changes layer; `IHuntaholicEvents` links combat,
+warp, spells and resurrection without an injection cycle. 4008 is declared (its own arm). **Leaving HuntaHolic** goes back
+to the return point `rx`/`ry`, removes the `EraseOnQuitHuntaholic` states and gives the entry HP/MP back; items with bits
+22/23 of `item_use_flag` are refused inside / outside (sheet §7). **Healing props** (§8): placed on the room's layer at
+the start (`IDynamicFieldProps`, layer props `FieldPropService` streams), single use, back after `regen_time`,
+erased at the maximum and at the end; their spells 64807 (9502, 30 % of HP to allies) and 64806 (9503, area 5 %/3 s for
+30 s) are `SkillCastKind.PropHeal`.
 
-- 7.3 : **240** est l'écho d'**une seule** transaction — `is_sell` (`int8` à 7), `code` (`int32` à
-  8), `count` (`int64` à 12), `price` (`int64` à 20), `huntaholic_point` (`int32` à 28, présent car
-  `>= EPIC_5_2`), `target` (`uint32` à 32) : **36 octets**, sans `arena_point` (`>= EPIC_8_1`).
-  **250** ouvre la fenêtre — `npc_handle` (`uint32` à 7), compte `uint16` à 11, puis des lignes de
-  **16 octets** (`code` `int32`, `price` `int64` absolu, `huntaholic_point` `int32`) : `13 + 16n`.
-  Forme **compacte** : rzu ajoute `4n` octets finaux non gatés, dont le client n'a pas besoin
-  (`count << 4` depuis `+0xd`, `0x66ffa5`).
-- Les deux ids sont **strictement serveur → client**. Comme `TM_SC_REGION_ACK` (11), ils ont dans
-  `GameClient.cs:803-811` un bras « anomalie » qui journalise en `Warning` et fait `continue` : ne
-  jamais les laisser atteindre `_ => throw new Exception("Unknown Packet Type")`.
-- **240 est produit par l'achat (251, `MarketTradeService`) et la vente (252, `MarketSellService`)**.
-  L'or passe par `TryDebitGold`/`AddGold` ; l'achat envoie la pile achetée en 207 avant le résultat.
-  La vente ne vérifie pas qu'un marchand est ouvert (fiche 252).
-- Le déclencheur des marchands est le littéral **tronqué** `open_market(` (176 entrées de
-  `DevConsole/npc-dialogs.73.json`) : `PropScript.Parse` l'accepte **avec ou sans** parenthèse
-  fermante et rend `PropActionKind.OpenMarket` avec le nom du marché, vide dans la forme tronquée.
-  `NpcDialogService.Select` route vers `MarketService` et **laisse le dialogue courant**.
-- `MarketService` n'envoie 250 que si le nom résout un catalogue **non vide** ; sinon il refuse en
-  `Warning` — jamais de fenêtre vide, aucun producteur connu d'un `250` de 13 octets (`n = 0`).
-- Le catalogue vient de `DevConsole/market-catalog.73.json` (section `"MarketCatalog"`, 4 404 lignes,
-  90 marchés) via `MarketCatalogOptions` / `MarketCatalog` : regroupement par `name`, tri par
-  `sort_id` (égalité = ordre du fichier), comparaison ordinale, lignes de `code` nul écartées.
-  `price` est le prix **absolu**, pas le `price_ratio` de la base (multiplié par le prix de base à
-  l'ouverture, `ObjectMgr.cpp:851`) ; `huntaholic_point` = `trunc(huntaholic_ratio × ItemResource.huntaholic_point)`
-  (`onMarketInfo` officiel) : les boutiques `bearload_*` se paient en points, débités avec l'or
+### Packets 240 / 250 — NPC market (`TM_SC_NPC_TRADE_INFO` / `TM_SC_MARKET`)
+
+- 7.3: **240** is the echo of **a single** transaction — `is_sell` (`int8` at 7), `code` (`int32` at
+  8), `count` (`int64` at 12), `price` (`int64` at 20), `huntaholic_point` (`int32` at 28, present because
+  `>= EPIC_5_2`), `target` (`uint32` at 32): **36 bytes**, without `arena_point` (`>= EPIC_8_1`).
+  **250** opens the window — `npc_handle` (`uint32` at 7), `uint16` count at 11, then rows of
+  **16 bytes** (`code` `int32`, `price` `int64` absolute, `huntaholic_point` `int32`): `13 + 16n`.
+  **Compact** form: rzu adds `4n` ungated final bytes the client does not need
+  (`count << 4` from `+0xd`, `0x66ffa5`).
+- Both ids are **strictly server → client**. Like `TM_SC_REGION_ACK` (11), they have in
+  `GameClient.cs:803-811` an "anomaly" arm that logs at `Warning` and does `continue`: never
+  let them reach `_ => throw new Exception("Unknown Packet Type")`.
+- **240 is produced by the purchase (251, `MarketTradeService`) and the sale (252, `MarketSellService`)**.
+  The gold goes through `TryDebitGold`/`AddGold`; the purchase sends the pile bought as 207 before the result.
+  The sale does not check that a merchant is open (sheet 252).
+- The merchants' trigger is the **truncated** literal `open_market(` (176 entries of
+  `DevConsole/npc-dialogs.73.json`): `PropScript.Parse` accepts it **with or without** the closing
+  parenthesis and returns `PropActionKind.OpenMarket` with the market name, empty in the truncated form.
+  `NpcDialogService.Select` routes to `MarketService` and **leaves the current dialog**.
+- `MarketService` only sends 250 if the name resolves a **non-empty** catalogue; otherwise it refuses at
+  `Warning` — never an empty window, no known producer of a 13-byte `250` (`n = 0`).
+- The catalogue comes from `DevConsole/market-catalog.73.json` (section `"MarketCatalog"`, 4 404 rows,
+  90 markets) through `MarketCatalogOptions` / `MarketCatalog`: grouped by `name`, sorted by
+  `sort_id` (tie = file order), ordinal comparison, rows with a null `code` left out.
+  `price` is the **absolute** price, not the database's `price_ratio` (multiplied by the base price at
+  opening, `ObjectMgr.cpp:851`); `huntaholic_point` = `trunc(huntaholic_ratio × ItemResource.huntaholic_point)`
+  (official `onMarketInfo`): the `bearload_*` shops are paid in points, debited with the gold
   (`NotEnoughHuntaholicPoint` 58).
-- **Données : `tools/export_market_catalog.py`**, depuis le dépôt SVN Epic 7 Part 4 (voir *Source data*).
-  Les lignes viennent de `MarketResource.rdu`, prix = `floor(price_ratio × ItemResource.price)` de la même
-  époque, lignes dont l'objet est absent du `db_item.rdb` du client 7.3 écartées (104). Le nom de marché de
-  chaque dialogue vient des Lua serveur (`open_market( 'nom' )`, 20 dialogues) ou d'une règle de nommage
-  écrite dans l'outil (30) ; la variante `flat_sum_*` (serveur sans boutique payante,
-  `cash_usable_server == 0`) remplace sa jumelle, et les noms se comparent sans casse comme la collation
-  `_CI_` d'origine. 34 dialogues restent sans marché identifiable (arène 8.1, accessoires de rang,
-  `astarot`/`island`/`sealine`, HuntaHolic…) et gardent leur déclencheur tronqué, refusé.
-  `PropScript` retire les apostrophes du nom.
-- Le savoir durable d'un paquet va dans sa fiche `docs/packet-specs/<id>-<nom>.md`, pas ici.
+- **Data: `tools/export_market_catalog.py`**, from the Epic 7 Part 4 SVN repository (see *Source data*).
+  The rows come from `MarketResource.rdu`, price = `floor(price_ratio × ItemResource.price)` of the same
+  era, rows whose item is absent from the 7.3 client's `db_item.rdb` left out (104). Each dialog's
+  market name comes from the server Lua (`open_market( 'name' )`, 20 dialogs) or from a naming rule
+  written in the tool (30); the `flat_sum_*` variant (server without a paid shop,
+  `cash_usable_server == 0`) replaces its twin, and the names are compared case-insensitively like the original
+  `_CI_` collation. 34 dialogs stay without an identifiable market (8.1 arena, rank accessories,
+  `astarot`/`island`/`sealine`, HuntaHolic…) and keep their truncated trigger, refused.
+  `PropScript` strips the quotes from the name.
+- A packet's durable knowledge goes in its sheet `docs/packet-specs/<id>-<name>.md`, not here.
 
-### Numéro de sécurité — 9004/9005, auth 40001/40000
+### Security number — 9004/9005, auth 40001/40000
 
-Port officiel : `docs/packet-specs/socle-numero-securite.md` et fiches individuelles.
+Official port: `docs/packet-specs/socle-numero-securite.md` and individual sheets.
 `GameRules:UseSecurityNo`, `UseSecurityNoForStorage`, `UseSecurityNoForDeletingCharacter`
-= false ; `CheckStorageSecurityAlways` = true (`GameRule.cpp:106-109`).
-Entrepôt mode 1, suppression mode 2 : attendre le retour auth positif ; résultat 18 associé
-à 9005 ou 2003 en cas de code faux (`GameMessage.cpp:11499-11545`).
-**Ne jamais convertir le code en string ni le journaliser.** Comparaison MD5(sel + code)
-en temps constant ; colonne dédiée `Accounts.SecurityNoHash`, migration auth idempotente
-sur l’ancien schéma EnsureCreated, `PasswordHash` préservé. `SecurityNo:Salt` côté AuthServer.
-Les trames reçues ET les buffers envoyés via `Connection.SendSensitive` sont effacés.
-Une réponse ne reprend que l’opération de la session d’origine ; délai local une minute.
-Premier code / remplacement / suppression : outil AuthServer `--security-no-set <compte>`
-(saisie masquée), `--security-no-clear <compte>`, sans démarrage des listeners.
-La gestion client 9006-9012 existe dans SFrame mais les handlers officiels 2012 ne sont
-pas établis et le bloc 2015 est commenté : tailles bornées, effacement et refus NotActable,
-pas de transport d’écriture auth inventé. Voir les réserves de la fiche.
+= false; `CheckStorageSecurityAlways` = true (`GameRule.cpp:106-109`).
+Storage mode 1, deletion mode 2: wait for the positive auth answer; result 18 tied
+to 9005 or 2003 on a wrong code (`GameMessage.cpp:11499-11545`).
+**Never convert the code to a string and never log it.** MD5(salt + code) comparison
+in constant time; dedicated column `Accounts.SecurityNoHash`, an auth migration idempotent
+on the old EnsureCreated schema, `PasswordHash` preserved. `SecurityNo:Salt` on the AuthServer side.
+The frames received AND the buffers sent through `Connection.SendSensitive` are wiped.
+An answer only resumes the operation of the session it came from; local delay of one minute.
+First code / replacement / removal: the AuthServer tool `--security-no-set <account>`
+(masked input), `--security-no-clear <account>`, without starting the listeners.
+The client management 9006-9012 exists in SFrame but the official 2012 handlers are not
+established and the 2015 block is commented out: bounded sizes, wiping and a NotActable refusal,
+no auth write transport invented. See the sheet's caveats.
 
-### Socle stockage commercial — `TM_SC_COMMERCIAL_STORAGE_INFO` (10003), `TM_SC_COMMERCIAL_STORAGE_LIST` (10004), `TM_CS_TAKEOUT_COMMERCIAL_ITEM` (10005)
+### Commercial storage base — `TM_SC_COMMERCIAL_STORAGE_INFO` (10003), `TM_SC_COMMERCIAL_STORAGE_LIST` (10004), `TM_CS_TAKEOUT_COMMERCIAL_ITEM` (10005)
 
-- 7.3 = **10003 / 10004 / 10005** : rzu bascule cette famille sur 9003/9004/9005 à partir
-  d'`EPIC_9_6_3` (`TS_SC_COMMERCIAL_STORAGE_INFO.h:12-13`, `…_LIST.h:20-21`,
-  `TS_CS_TAKEOUT_COMMERCIAL_ITEM.h:12-13`) et `EPIC_7_3 = 0x070300` est sous `0x090603`.
-  **Piège** : en 7.3, 9004 et 9005 désignent déjà la famille « numéro de sécurité »
-  (`op_codes.md:270-271`) — ne jamais s'en servir comme ids de ce socle. Aucun champ de ces trois
-  paquets n'est gated par version.
-- Tailles, telles que livrées : 10003 = **11 octets** (`total_item_count` u16 @7, `new_item_count`
-  u16 @9) et 10004 = **9 + 10 × n** (`count` u16 @7, puis n entrées de 10 octets = `uint32`
-  `commercial_item_uid` @0, `int32 code` @4, `uint16 count` @8, première entrée à l'offset 9) dans
-  `Game/Network/Packets/Game/GameCommercialStoragePackets.cs` ; 10005 = **13 octets** (`uint32`
-  `commercial_item_uid` @7, `uint16 count` @11) lus par `GameActionPackets.TryReadTakeoutCommercialItem`,
-  seule longueur acceptée. `TM_SC_COMMERCIAL_STORAGE_INFO` est émise à `0/0` à l'entrée en jeu, comme
-  rzu, suivie d'une 10004 vide (9 octets, `count = 0`) — cette seconde ligne est une décision de
-  Navislamia, rzu ne l'émet pas, et se retire d'une ligne (`GameActions.cs:259-260`).
-- Le client 7.3 **ne recoupe jamais** le `count` de la 10004 avec `Length` : écrire exactement
-  `9 + 10 × count` octets. Une liste vide (9 octets, `count = 0`) est un état traité explicitement
-  par le client.
-- **Le serveur n'émet jamais 10005.** La seule trame 10005 du client est un envoi (constructeur de
-  trame client VA `0x48ce60`, appelé une fois depuis l'émetteur VA `0x49dc59`), et le seul
-  traitement identifié d'un message interne `0x2715` en réception est un envoi de `TM_CS_LOGOUT`
-  (`27`). Côté serveur : lecture stricte (`Length == 13`), journalisation, aucune réponse.
-- Aucune demande cliente n'ouvre ce conteneur : la fenêtre est locale au client (commandes
-  `/cshop` / `/cstorage`, verrous de ressource `commercial_shop` et `cash`). Le serveur **pousse** la
-  10003 à l'entrée en jeu, comme rzu (`Character.cpp:308-311`, à `0/0`).
-- **Aucune référence n'implémente la logique du conteneur** : NGemity ne traite rien, rzu n'émet
-  qu'une 10003 constante. Sans boutique, le conteneur est **vide par construction** ; ne rien
-  inventer sur le retrait (coût, plafond, code de résultat, acquittement) — décisions ouvertes dans
-  la fiche.
-- Les trois bras de dispatch sont posés près de `TM_SC_REGION_ACK`, jamais à l'ancre du `switch` final.
-  Le conteneur lui-même est le lot 2, ci-dessous.
-- Le savoir durable de ce socle est dans `docs/packet-specs/socle-stockage-commercial.md`, pas ici.
+- 7.3 = **10003 / 10004 / 10005**: rzu moves this family to 9003/9004/9005 from
+  `EPIC_9_6_3` (`TS_SC_COMMERCIAL_STORAGE_INFO.h:12-13`, `…_LIST.h:20-21`,
+  `TS_CS_TAKEOUT_COMMERCIAL_ITEM.h:12-13`) and `EPIC_7_3 = 0x070300` is under `0x090603`.
+  **Trap**: at 7.3, 9004 and 9005 already mean the "security number" family
+  (`op_codes.md:270-271`) — never use them as ids of this base. No field of these three
+  packets is gated by version.
+- Sizes, as delivered: 10003 = **11 bytes** (`total_item_count` u16 @7, `new_item_count`
+  u16 @9) and 10004 = **9 + 10 × n** (`count` u16 @7, then n entries of 10 bytes = `uint32`
+  `commercial_item_uid` @0, `int32 code` @4, `uint16 count` @8, first entry at offset 9) in
+  `Game/Network/Packets/Game/GameCommercialStoragePackets.cs`; 10005 = **13 bytes** (`uint32`
+  `commercial_item_uid` @7, `uint16 count` @11) read by `GameActionPackets.TryReadTakeoutCommercialItem`,
+  the only accepted length. `TM_SC_COMMERCIAL_STORAGE_INFO` is sent as `0/0` at world entry, like
+  rzu, followed by an empty 10004 (9 bytes, `count = 0`) — that second line is a Navislamia
+  decision, rzu does not send it, and it is removed in one line (`GameActions.cs:259-260`).
+- The 7.3 client **never cross-checks** the 10004's `count` with `Length`: write exactly
+  `9 + 10 × count` bytes. An empty list (9 bytes, `count = 0`) is a state the client handles
+  explicitly.
+- **The server never emits 10005.** The client's only 10005 frame is an outgoing one (client frame
+  constructor VA `0x48ce60`, called once from the emitter VA `0x49dc59`), and the only
+  identified handling of an internal message `0x2715` on reception is sending a `TM_CS_LOGOUT`
+  (`27`). On the server: strict read (`Length == 13`), logging, no answer.
+- No client request opens this container: the window is local to the client (commands
+  `/cshop` / `/cstorage`, resource locks `commercial_shop` and `cash`). The server **pushes** the
+  10003 at world entry, like rzu (`Character.cpp:308-311`, as `0/0`).
+- **No reference implements the container's logic**: NGemity handles nothing, rzu only emits
+  a constant 10003. Without a shop, the container is **empty by construction**; invent
+  nothing about the withdrawal (cost, cap, result code, acknowledgement) — decisions open in
+  the sheet.
+- The three dispatch arms are placed near `TM_SC_REGION_ACK`, never at the anchor of the final `switch`.
+  The container itself is batch 2, below.
+- This base's durable knowledge is in `docs/packet-specs/socle-stockage-commercial.md`, not here.
 
-### Socle stockage commercial — lot 2 : conteneur persisté (10003/10004) et retrait réel (10005)
+### Commercial storage base — batch 2: persisted container (10003/10004) and real withdrawal (10005)
 
-- Le contenu vient d'une table **`PaidItems`** (migration Telecaster `Version0010_PaidItems`), calquée sur
-  `Telecaster.PaidItem` du dump officiel (`reference/ngemity/Database/Telecaster.sql:419-439`) :
-  `item_code` → `code`, `rest_item_count` → `count`, `taken_*` horodatés au retrait. Le conteneur « kept »
-  du dépôt (`ItemStorageEntity`, `StorageType` enchères/courrier) **n'est pas** ce conteneur.
-- `commercial_item_uid` est **écrit par le serveur** (`(uint)ligne.Id`) et recopié par le client : la
-  résolution porte **toujours** le propriétaire (`AccountId` + cible `CharacterId` nulle ou égale) et
-  compare l'`Id` sur **64 bits** (`row.Id == uid`), jamais `(uint)row.Id == uid`.
-- À l'entrée en jeu, `CommercialStorageService.SendContainerAsync` **lit** la table puis émet la paire
-  10003/10004. Table vide = la paire du lot 1 (11 o à 0/0, puis 9 o). **Si la lecture échoue, la même paire
-  vide part quand même** : la séquence d'entrée garde ses deux trames.
-- Le retrait (10005) remet l'objet au sac (`ICharacterService.AddItemAsync` + trames d'inventaire),
-  décrémente `rest_item_count`, horodate `taken_*` et réémet la paire. Le serveur **n'émet jamais 10005**,
-  n'envoie **aucun `ResultCode`** et n'invente ni coût, ni plafond, ni acquittement.
-- **Un seul retrait à la fois par session** (`ConnectionInfo.CommercialTakeoutInProgress`) : résolution,
-  livraison et consommation sont trois étapes, et `CharacterGate` ne peut pas les couvrir — il n'est pas
-  réentrant et `AddItemAsync` prend la même clé, donc le tenir autour bloquerait le retrait pour toujours.
-  Sans ce drapeau, deux 10005 envoyés ensemble résolvaient la ligne pleine et **livraient deux fois**
-  (reproduit par test à la revue du 2026-09-29) ; le second est désormais abandonné.
-- Le producteur est **hors code** (boutique web externe, 10001) : sans boutique ni outil d'administration,
-  `PaidItems` reste vide. Fiche : `docs/packet-specs/socle-stockage-commercial-conteneur.md`.
-- **Remplacé le 2026-10-11** : le retrait répond comme l'officiel (`TS_SC_RESULT(10005, SUCCESS, code)`,
-  `ACCESS_DENIED` sinon, objet non empilable un par unité) et la boutique existe, ci-dessous.
+- The content comes from a table **`PaidItems`** (Telecaster migration `Version0010_PaidItems`), modelled on
+  `Telecaster.PaidItem` of the official dump (`reference/ngemity/Database/Telecaster.sql:419-439`):
+  `item_code` → `code`, `rest_item_count` → `count`, `taken_*` stamped at the withdrawal. The repository's
+  "kept" container (`ItemStorageEntity`, `StorageType` auctions/mail) **is not** this container.
+- `commercial_item_uid` is **written by the server** (`(uint)row.Id`) and copied back by the client: the
+  resolution **always** carries the owner (`AccountId` + target `CharacterId` null or equal) and
+  compares the `Id` on **64 bits** (`row.Id == uid`), never `(uint)row.Id == uid`.
+- At world entry, `CommercialStorageService.SendContainerAsync` **reads** the table then emits the pair
+  10003/10004. Empty table = batch 1's pair (11 bytes as 0/0, then 9 bytes). **If the read fails, the same empty
+  pair leaves anyway**: the entry sequence keeps its two frames.
+- The withdrawal (10005) puts the item in the bag (`ICharacterService.AddItemAsync` + inventory frames),
+  decrements `rest_item_count`, stamps `taken_*` and sends the pair again. The server **never emits 10005**,
+  sends **no `ResultCode`** and invents no cost, no cap and no acknowledgement.
+- **One withdrawal at a time per session** (`ConnectionInfo.CommercialTakeoutInProgress`): resolution,
+  delivery and consumption are three steps, and `CharacterGate` cannot cover them — it is not
+  reentrant and `AddItemAsync` takes the same key, so holding it around would block the withdrawal forever.
+  Without this flag, two 10005 sent together resolved the full row and **delivered twice**
+  (reproduced by a test at the 2026-09-29 review); the second one is now dropped.
+- The producer is **outside the code** (an external web shop, 10001): without a shop or an administration tool,
+  `PaidItems` stays empty. Sheet: `docs/packet-specs/socle-stockage-commercial-conteneur.md`.
+- **Replaced on 2026-10-11**: the withdrawal answers like the official (`TS_SC_RESULT(10005, SUCCESS, code)`,
+  `ACCESS_DENIED` otherwise, a non-stackable item one per unit) and the shop exists, below.
 
-### Boutique d'objets — 10000/10001, `/cshop`, `/cstorage` (2026-10-11)
+### Item shop — 10000/10001, `/cshop`, `/cstorage` (2026-10-11)
 
-`docs/packet-specs/10000-open-item-shop.md`, *Boutique livrée*. Le client demande la boutique par **`/cshop`** et la
-liste du coffre par **`/cstorage`**, **seulement s'il est lancé avec `/cash`** (`launch-client.ps1` le passe, avec
-`/shop.url:`). `ItemShopService` répond la 10001 (51 octets) avec un mot de passe à usage unique gardé en mémoire ; le
-client ouvre `shop.url?server=…&id=…` (id de l'`ItemShopUrlEncoder` de Gala Lab) dans sa fenêtre IE. La page est
-servie par `DevConsole/ItemShopWebHost` (Kestrel, `ItemShop:Url`, HTML sans script, jeton dans l'URL). Catalogue
-`DevConsole/item-shop.73.json` (objets `FLAG_CASHITEM` permanents, prix du dépôt), monnaie = points par compte
-(`AccountCashPoints`, `/addcash`, `/cash`), un achat = débit + ligne `PaidItems` de compte en une sauvegarde, puis
-avis et 10003 au joueur en jeu. **`/cstorage` ne renvoie que la 10004** : le client répond à une 10003 par un
-`/cstorage` quand la fenêtre est ouverte.
+`docs/packet-specs/10000-open-item-shop.md`, *Boutique livrée*. The client asks for the shop with **`/cshop`** and for the
+list of the storage with **`/cstorage`**, **only when started with `/cash`** (`launch-client.ps1` passes it, with
+`/shop.url:`). `ItemShopService` answers the 10001 (51 bytes) with a single-use password kept in memory; the
+client opens `shop.url?server=…&id=…` (id from Gala Lab's `ItemShopUrlEncoder`) in its IE window. The page is
+served by `DevConsole/ItemShopWebHost` (Kestrel, `ItemShop:Url`, HTML without scripts, token in the URL). Catalogue
+`DevConsole/item-shop.73.json` (permanent `FLAG_CASHITEM` items, the repository's prices), currency = points per account
+(`AccountCashPoints`, `/addcash`, `/cash`), a purchase = a debit + an account `PaidItems` row in one save, then
+a notice and a 10003 to the player in game. **`/cstorage` only sends the 10004 back**: the client answers a 10003 with a
+`/cstorage` when the window is open.
 
-### Socle compétition entre joueurs — 4500-4506 (`TM_CS/SC_COMPETE_*`)
+### Player competition base — 4500-4506 (`TM_CS/SC_COMPETE_*`)
 
-**Sept opcodes, tous `X(<id>, true)` chez rzu : aucun gating de version, aucun champ gaté.**
-`true` n'est pas une convention « valide partout » mais la **condition C++ littérale** substituée
-dans `if(condition_) id = id_;` (`PacketDeclaration.h:585-588`) : les sept ids sont donc identiques
-en 7.3 et dans toutes les versions. Fiche complète : `docs/packet-specs/socle-competition-joueurs.md`.
+**Seven opcodes, all `X(<id>, true)` in rzu: no version gating, no gated field.**
+`true` is not a "valid everywhere" convention but the **literal C++ condition** substituted
+in `if(condition_) id = id_;` (`PacketDeclaration.h:585-588`): the seven ids are therefore identical
+at 7.3 and in every version. Full sheet: `docs/packet-specs/socle-competition-joueurs.md`.
 
-**Tailles à écrire en dur** (source : rzu + constructeurs et lecteurs du client 7.3) :
-**4500 = 39**, 4501 = 39, **4502 = 9**, 4503 = 40, **4504 = 43**, 4505 = 39, **4506 = 71** octets.
-Les chaînes de `requestee` / `requester` / `competitor` / `winner` / `loser` sont des tampons
-**fixes de 31 octets** (NUL compris) ; le handle de 4504 est à l'offset **39** et le second nom de
-4506 à l'offset **40** — ce sont les deux preuves indépendantes de la largeur 31.
+**Sizes to hard-code** (source: rzu + the 7.3 client's constructors and readers):
+**4500 = 39**, 4501 = 39, **4502 = 9**, 4503 = 40, **4504 = 43**, 4505 = 39, **4506 = 71** bytes.
+The strings of `requestee` / `requester` / `competitor` / `winner` / `loser` are **fixed 31-byte
+buffers** (NUL included); the handle of 4504 is at offset **39** and the second name of
+4506 at offset **40** — the two independent proofs of the width 31.
 
-**Direction : le client route 4501, 4503, 4504, 4505 et 4506, et ne route NI 4500 NI 4502** (ils
-tombent dans le journal « message non traité » du dispatcher entrant). Le serveur ne doit jamais
-émettre ces deux ids ; il les **reçoit**.
+**Direction: the client routes 4501, 4503, 4504, 4505 and 4506, and routes NEITHER 4500 NOR 4502** (they
+fall into the incoming dispatcher's "unhandled message" log). The server must never
+emit these two ids; it **receives** them.
 
-**Ce que le joueur fait** : `4500` part du contrôle de fenêtre `request_compete` (nom de la cible,
-`compete_type = 0`), `4502` des contrôles `battle_start` (`answer_type = 0`) et `battle_reject`
-(`answer_type = 1`), plus une branche par défaut (`answer_type = 2`).
+**What the player does**: `4500` leaves from the window control `request_compete` (the target's name,
+`compete_type = 0`), `4502` from the controls `battle_start` (`answer_type = 0`) and `battle_reject`
+(`answer_type = 1`), plus a default branch (`answer_type = 2`).
 
-**Refus** : par `TS_SC_RESULT` (id 0) avec `RequestMsgID = 4500` ou `4502`. Navislamia a déjà la
-trame (`TS_SC_RESULT.cs`, `ushort + ushort + int` = 15 octets) et l'émetteur
-(`GameClient.SendResult`). Les codes de la famille sont déjà déclarés sans lecteur :
-`ResultCode.cs:74-81` (61-68). Attention : `66` n'a **aucune** boîte pour 4500, et `63`/`66`/`67`
-aucune pour 4502 — le refus serait silencieux ; la correspondance existe en `0x4774dd`-`0x4776f7`.
+**Refusals**: through `TS_SC_RESULT` (id 0) with `RequestMsgID = 4500` or `4502`. Navislamia already has the
+frame (`TS_SC_RESULT.cs`, `ushort + ushort + int` = 15 bytes) and the emitter
+(`GameClient.SendResult`). The family's codes are already declared without a reader:
+`ResultCode.cs:74-81` (61-68). Careful: `66` has **no** box for 4500, and `63`/`66`/`67`
+none for 4502 — the refusal would be silent; the mapping exists at `0x4774dd`-`0x4776f7`.
 
-**Ne pas porter NGemity** : les sept ids et structures y sont déclarés et **jamais traités**
-(`Chihiro` n'a que `CRT_COMPETE`, `AF_ERASE_ON_COMPETE_START`, `AF_NOT_ACTABLE_IN_COMPETE`,
-`REVIVE_COMPETE`). `librzu` non plus. C'est du protocole pur, comme le socle instances de jeu.
+**Do not port NGemity**: the seven ids and structures are declared there and **never handled**
+(`Chihiro` only has `CRT_COMPETE`, `AF_ERASE_ON_COMPETE_START`, `AF_NOT_ACTABLE_IN_COMPETE`,
+`REVIVE_COMPETE`). Neither does `librzu`. It is pure protocol, like the instance games base.
 
-**Le duel est livré (C2…C4, 2026-10-02)** : `CompeteService` porte `CompeteManager` du serveur officiel —
-règles et codes de la demande, 60 s pour répondre, compte à rebours de 10 s, 900 s dans un rayon de 500 autour
-du point de départ, fins 0-5, trames 4501/4503-4506 émises, résurrection 513 type 3 du perdant (10 % des PV),
-coups et compétences entre duellistes par `CombatService` (`StructPlayer::IsEnemy`). Le combat en mode PK
-hors duel utilise désormais les terrains réels et l'immoralité : voir la fiche
-`socle-pvp-terrains-competences-immoralite.md`. Détail du duel : §10 de sa fiche. Ce qui suit décrit
-le premier lot, remplacé quand le service est présent :
+**The duel is delivered (C2…C4, 2026-10-02)**: `CompeteService` ports the official server's `CompeteManager` —
+rules and codes of the request, 60 s to answer, 10 s countdown, 900 s within a radius of 500 around
+the starting point, ends 0-5, frames 4501/4503-4506 sent, resurrection 513 type 3 of the loser (10 % of HP),
+hits and skills between duellists through `CombatService` (`StructPlayer::IsEnemy`). Combat in PK mode
+outside a duel now uses the real fields and immorality: see the sheet
+`socle-pvp-terrains-competences-immoralite.md`. Detail of the duel: §10 of its sheet. What follows describes
+the first batch, replaced when the service is present:
 
-**Socle minimum (C1), livré** : `4500` et `4502` sont lus, validés et refusés — 39 octets exigés
-pour le premier avec un nom NUL-terminé dans ses 31 octets, 9 pour le second ; une trame mal
-formée est journalisée sans réponse. Le refus part par `TS_SC_RESULT(4500, 64)`
-(`NotInCompetablePlace`) et `TS_SC_RESULT(4502, 62)` (`NotInCompete`), deux codes que le client
-**affiche** (boîte 1633) : le socle ne joue aucun duel, donc il énonce son état réel et n'invente
-aucune règle. Les deux ids sont déclarés dans `GamePackets` **et** routés dans `GameClient.cs`
-(critère transversal n° 4) ; les cinq ids serveur → client (4501, 4503-4506) ne sont pas déclarés
-tant qu'ils ne sont pas émis. La réussite (4501/4503) exige un registre de joueurs visibles,
-absent (`ConnectionInfo.cs:47-60`, `SkillCastService.cs:284-287`, `CombatService.cs:42-50`) — d'où
-la frontière avec le socle PK 800/801, qui partage ce prérequis sans partager d'opcode. Découpage
-C1…C4 : §5.5 de la fiche ; décisions d'implémentation : §9.1.
+**Minimum base (C1), delivered**: `4500` and `4502` are read, validated and refused — 39 bytes required
+for the first with a NUL-terminated name in its 31 bytes, 9 for the second; a malformed
+frame is logged without an answer. The refusal leaves as `TS_SC_RESULT(4500, 64)`
+(`NotInCompetablePlace`) and `TS_SC_RESULT(4502, 62)` (`NotInCompete`), two codes the client
+**displays** (box 1633): the base plays no duel, so it states its real situation and invents
+no rule. Both ids are declared in `GamePackets` **and** routed in `GameClient.cs`
+(cross-cutting rule no. 4); the five server → client ids (4501, 4503-4506) are not declared
+as long as they are not emitted. Success (4501/4503) requires a registry of visible players,
+absent (`ConnectionInfo.cs:47-60`, `SkillCastService.cs:284-287`, `CombatService.cs:42-50`) — hence
+the border with the PK base 800/801, which shares this prerequisite without sharing an opcode. Split
+C1…C4: §5.5 of the sheet; implementation decisions: §9.1.
 
-**Non tranché** : `compete_type` (seule valeur observée 0, jamais validé), `answer_type` (0/1/2,
-hors domaine journalisé puis refusé par le code 62), `end_type`, durée du compte à rebours,
-`handle_competitor`, politique de duel. Aucune de ces valeurs n'est devinée. Le choix des deux
-codes de refus et l'opportunité de répondre à un `4500` (§7m) restent l'arbitrage de Killian, et
-les deux sont des constantes d'une ligne.
+**Undecided**: `compete_type` (only observed value 0, never validated), `answer_type` (0/1/2,
+out of range logged then refused with code 62), `end_type`, the countdown's duration,
+`handle_competitor`, the duel policy. None of these values is guessed. The choice of the two
+refusal codes and whether to answer a `4500` at all (§7m) stay Killian's call, and
+both are one-line constants.
 
 
-### Socle classements de joueurs — 5000/5001 (`TM_CS/SC_RANKING_TOP_RECORD`)
+### Player rankings base — 5000/5001 (`TM_CS/SC_RANKING_TOP_RECORD`)
 
-**Deux opcodes, tous deux `X(<id>, true)` chez rzu : aucun gating de version, aucun champ gaté.**
-`true` n'est pas une convention « valide partout » mais la **condition C++ littérale** substituée
-dans `if(condition_) id = id_;` (`PacketDeclaration.h:587-589`) : `5000` et `5001` sont donc
-identiques en 7.3 et dans toutes les versions. La plage 5002-5999 est vide dans rzu comme chez
-NGemity. Fiche complète : `docs/packet-specs/socle-classements.md`.
+**Two opcodes, both `X(<id>, true)` in rzu: no version gating, no gated field.**
+`true` is not a "valid everywhere" convention but the **literal C++ condition** substituted
+in `if(condition_) id = id_;` (`PacketDeclaration.h:587-589`): `5000` and `5001` are therefore
+identical at 7.3 and in every version. The range 5002-5999 is empty in rzu as in
+NGemity. Full sheet: `docs/packet-specs/socle-classements.md`.
 
-**Tailles à écrire en dur** (source : rzu + constructeur et analyseur du client 7.3) :
-`5000` = **8** octets fixes (`int8 ranking_type` à l'offset **7**) ; `5001` = **20 + 41 × n**
-octets, soit **20** à vide — en-tête, `int8 ranking_type` (7), `uint16 requester_rank` (8),
-`int64 requester_score` (10), `uint16 records` (18), puis `records` entrées de **41** octets
-commençant à l'offset **20** : `uint16 rank` (+0), `char[31] ranker_name` (+2),
-`int64 score` (+33). **Aucun remplissage** entre le compteur et la première entrée.
+**Sizes to hard-code** (source: rzu + the 7.3 client's constructor and parser):
+`5000` = **8** fixed bytes (`int8 ranking_type` at offset **7**); `5001` = **20 + 41 × n**
+bytes, that is **20** when empty — header, `int8 ranking_type` (7), `uint16 requester_rank` (8),
+`int64 requester_score` (10), `uint16 records` (18), then `records` entries of **41** bytes
+starting at offset **20**: `uint16 rank` (+0), `char[31] ranker_name` (+2),
+`int64 score` (+33). **No padding** between the counter and the first entry.
 
-**Le client 7.3 émet bien `5000`** : constructeur de trame `0x48d160` (longueur `8`), appelé depuis
-l'unique site `0x49d2de`, avec `ranking_type = 0` écrit en clair (`0x49d2e9`). Il part de la
-commande UI enregistrée sous le nom `Ranking_Top_Record` (fenêtre `window_donation_ranking.nui`).
-Aucun autre `ranking_type` n'est atteignable. Le client **route `5001`** (dispatcher entrant
-`0x67e7bc`, `cmp $0x1389`, analyseur `0x671660`) et ne route pas `5000`.
+**The 7.3 client does emit `5000`**: frame constructor `0x48d160` (length `8`), called from
+the single site `0x49d2de`, with `ranking_type = 0` written in clear (`0x49d2e9`). It leaves from the
+UI command registered under the name `Ranking_Top_Record` (window `window_donation_ranking.nui`).
+No other `ranking_type` can be reached. The client **routes `5001`** (incoming dispatcher
+`0x67e7bc`, `cmp $0x1389`, parser `0x671660`) and does not route `5000`.
 
-**Trois obligations que le client impose au serveur, et qu'aucune référence n'écrit** : (1)
-`records` égale le nombre réel d'entrées — le client boucle `records` fois et ne lit jamais
-l'en-tête de longueur ; (2) **`records ≤ 10`** — le message interne du client fait 442 octets,
-soit 32 d'en-tête + 41 × 10, et rien ne borne le compteur côté client ; (3) chaque
-`ranker_name` contient un **NUL dans ses 31 octets** — la copie du client est un `strcpy`
-(`0x671700`). Enfin, **les deux `score` sont divisés par 10 000 par le client** avant tout usage :
-la valeur du fil est la valeur affichée **× 10 000**.
+**Three obligations the client puts on the server, which no reference writes**: (1)
+`records` equals the real number of entries — the client loops `records` times and never reads
+the length header; (2) **`records ≤ 10`** — the client's internal message is 442 bytes,
+that is 32 of header + 41 × 10, and nothing bounds the counter on the client side; (3) each
+`ranker_name` contains a **NUL within its 31 bytes** — the client's copy is a `strcpy`
+(`0x671700`). Finally, **both `score` are divided by 10 000 by the client** before any use:
+the wire value is the displayed value **× 10 000**.
 
-**Ne pas porter NGemity** : les deux structures y sont déclarées et **jamais traitées** (`Chihiro`
-n'a aucun `Ranking`). `librzu` non plus. C'est du protocole pur, comme les socles compétition et
-instances de jeu.
+**Do not port NGemity**: both structures are declared there and **never handled** (`Chihiro`
+has no `Ranking`). Neither does `librzu`. It is pure protocol, like the competition and
+instance games bases.
 
-**Socle minimum (K1)** : `5000` déclaré dans `GamePackets` **et** routé dans `GameClient.cs`
-(critère transversal n° 4), `Length == 8` exigée, puis réponse `5001` à `records = 0` (20 octets,
-`ranking_type` recopié, `requester_rank`/`requester_score` à zéro) construite avec
-`CreatePacket` + `WriteChecksum` (`GameCharacterPackets.cs:19`, `:382-388`). `5001` est déclaré
-parce qu'il est émis. Aucune donnée de classement, aucune métrique, aucune cadence : la source
-des données est le lot K2, et elle appartient à Killian. Découpage K1…K3 : §5.5 de la fiche.
+**Minimum base (K1)**: `5000` declared in `GamePackets` **and** routed in `GameClient.cs`
+(cross-cutting rule no. 4), `Length == 8` required, then the answer `5001` with `records = 0` (20 bytes,
+`ranking_type` copied, `requester_rank`/`requester_score` at zero) built with
+`CreatePacket` + `WriteChecksum` (`GameCharacterPackets.cs:19`, `:382-388`). `5001` is declared
+because it is emitted. No ranking data, no metric, no refresh rate: the source
+of the data is batch K2, and it belongs to Killian. Split K1…K3: §5.5 of the sheet.
 
-**Non tranché** : domaine de `ranking_type` (le client n'émet que `0` ; la fenêtre s'appelle
-`donation_ranking`, seul indice), métrique et échelle du `score`, nombre d'entrées effectif
-(≤ 10 est une borne de protocole, pas un choix), valeur du rang et du score d'un joueur non
-classé, source des données, cadence, refus d'une trame mal formée, effet perçu d'une liste vide.
-Aucune de ces valeurs n'est devinée.
+**Undecided**: the range of `ranking_type` (the client only emits `0`; the window is called
+`donation_ranking`, the only clue), the metric and scale of the `score`, the actual number of entries
+(≤ 10 is a protocol bound, not a choice), the rank and score value of an unranked
+player, the source of the data, the refresh rate, the refusal of a malformed frame, the perceived effect of an empty
+list. None of these values is guessed.
 
-### Socle ferme de créatures — 6000-6008
+### Creature farm base — 6000-6008
 
-- Les neuf ids sont `X(<id>, true)` chez rzu sous « Since EPIC_7_3 » : 7.3 garde les ids nus, aucun champ
-  n'est gaté. Les cinq trames du client et les quatre réponses (6001, 6003, 6005, 6007) sont déclarées.
-- **Le socle est en place** (`docs/packet-specs/socle-ferme-creatures-officielle.md`, logique : la source officielle
-  2015 confrontée au binaire 2012-11 ; NGemity n'a rien, rzu que les structures) : table `CreatureFarms`
-  (`CreatureFarmEntity`, Telecaster, `Version0026_CreatureFarm`) — une ligne par invocation déposée, `slot` 0-base,
-  index unique `(CharacterId, Slot)` filtré sur `DeletedOn IS NULL` —, drapeau de carte **bit 27**
-  (`CreatureFarmRules.FarmedSummonMask`, les autres bits préservés), et `6000` → `6001` rempli à chaque demande
-  (`CreatureFarmService`, `8 + 120 × N`, ferme vide = 8 octets). Piège EF : lier la navigation par son nom,
-  `HasOne(f => f.Character)`, sinon la convention fabrique une seconde relation fantôme.
-- **Constantes 7.3 mesurées, pas celles de 2015** : 3 cases dont 1 ordinaire, plafond **100**, formes 60/115, cracker
-  ×1,5, EXP/h 137 700 et 347 264 ; l'EXP n'est appliquée qu'à la reprise. `refresh_time` = premier 06:00 (heure
-  locale) **après le dernier soin** moins maintenant, 0 si jamais soigné ; `elasped_time` se compte en UTC
-  (`timestamptz` relu en UTC). Le PNJ de la ferme est **11467** (`NPC_Creature_Farm_contact`).
-- **Dépôt, reprise et soin sont livrés** (PR #84-#87, revue du 2026-10-07) : 6002 → 6003 (`CreatureFarmDepositService`,
-  `6002-foster-creature.md`, coût de `creature-farm-costs.73.json` lu du `db_creaturefarm.rdb` 7.3, `socle-cout-tickets-ferme.md`),
-  6004 → 6005 (`RegainSummon`, `6004-retrieve-creature.md`, aussi pour une entrée expirée lue par 6000), 6006 → 6007
-  (`NurseSummon` puis `NPC_Creature_Farm_nurse_handler` porté : une chance sur deux d'un objet 710009, `6006-nurse-creature.md`). La fenêtre s'ouvre par
-  `show_creature_farm_window()` (3000 type 9, `CreatureFarm`). 6008 ouvre le marché `creature_farm` (250, `npc_handle = 0`,
-  tickets 710005/710006), retenu comme marché d'achat de la 251 (`CreatureFarmService.OpenMarket`). Le dépôt refuse aussi une
-  carte à durée limitée (`decrease_type` 1/2) ou à durabilité éthérée épuisée (maximum = `CreatureEnhance.card_durability`).
-- **Une carte en ferme quitte le sac du client** comme chez l'officiel (`PopItem`) : 254 et 302 au dépôt, 301 et 207 à la
-  reprise (`ICreatureService.OnCardFarmedAsync`), aucune 207 ne la montre (`BuildInventory`), et `HeldItemRules` comme la
-  formation la refusent ; la ligne `Items` garde son propriétaire, seul le bit 27 la marque. **Les heures de la ferme
-  s'écrivent en UTC** (`CreatureFarmStore`) : Npgsql 8 refuse une heure locale dans un `timestamptz`.
-- `card_info` réutilise le motif d'objet de 75 octets (`ItemFixedInfoWriter`) ; dans une entrée, `using_cash`/
-  `using_cracker` sont relatifs à l'entrée (+43/+44). Formats des trames : `docs/packet-specs/socle-ferme-creatures.md`.
+- The nine ids are `X(<id>, true)` in rzu under "Since EPIC_7_3": 7.3 keeps the bare ids, no field
+  is gated. The client's five frames and the four answers (6001, 6003, 6005, 6007) are declared.
+- **The base is in place** (`docs/packet-specs/socle-ferme-creatures-officielle.md`, logic: the official 2015
+  source checked against the 2012-11 binary; NGemity has nothing, rzu only the structures): table `CreatureFarms`
+  (`CreatureFarmEntity`, Telecaster, `Version0026_CreatureFarm`) — one row per deposited summon, 0-based `slot`,
+  unique index `(CharacterId, Slot)` filtered on `DeletedOn IS NULL` —, card flag **bit 27**
+  (`CreatureFarmRules.FarmedSummonMask`, the other bits preserved), and `6000` → `6001` filled at each request
+  (`CreatureFarmService`, `8 + 120 × N`, empty farm = 8 bytes). EF trap: bind the navigation by name,
+  `HasOne(f => f.Character)`, otherwise the convention makes up a second, phantom relation.
+- **7.3 constants measured, not those of 2015**: 3 slots of which 1 ordinary, cap **100**, forms 60/115, cracker
+  ×1.5, EXP/h 137 700 and 347 264; the EXP is only applied at retrieval. `refresh_time` = first 06:00 (local
+  time) **after the last nursing** minus now, 0 if never nursed; `elasped_time` is counted in UTC
+  (`timestamptz` read back in UTC). The farm's NPC is **11467** (`NPC_Creature_Farm_contact`).
+- **Deposit, retrieval and nursing are delivered** (PR #84-#87, 2026-10-07 review): 6002 → 6003
+  (`CreatureFarmDepositService`, `6002-foster-creature.md`, cost from `creature-farm-costs.73.json` read from the 7.3
+  `db_creaturefarm.rdb`, `socle-cout-tickets-ferme.md`), 6004 → 6005 (`RegainSummon`, `6004-retrieve-creature.md`, also
+  for an expired entry read by 6000), 6006 → 6007 (`NurseSummon` then `NPC_Creature_Farm_nurse_handler` ported: one
+  chance in two of an item 710009, `6006-nurse-creature.md`). The window opens through `show_creature_farm_window()`
+  (3000 type 9, `CreatureFarm`). 6008 opens the market `creature_farm` (250, `npc_handle = 0`, tickets 710005/710006),
+  kept as the purchase market of the 251 (`CreatureFarmService.OpenMarket`). The deposit also refuses a card of limited
+  duration (`decrease_type` 1/2) or with its ethereal durability worn out (maximum = `CreatureEnhance.card_durability`).
+- **A farmed card leaves the client's bag** as on the official (`PopItem`): 254 and 302 at the deposit, 301 and 207 at the
+  retrieval (`ICreatureService.OnCardFarmedAsync`), no 207 shows it (`BuildInventory`), and `HeldItemRules` as well as the
+  formation refuse it; the `Items` row keeps its owner, only bit 27 marks it. **The farm's times are written
+  in UTC** (`CreatureFarmStore`): Npgsql 8 refuses a local time in a `timestamptz`.
+- `card_info` reuses the 75-byte item pattern (`ItemFixedInfoWriter`); in an entry, `using_cash`/
+  `using_cracker` are relative to the entry (+43/+44). Frame formats: `docs/packet-specs/socle-ferme-creatures.md`.
 
-## Usure éthérée, chute 9001, « objet obtenu », scripts PNJ (2026-10-04)
+## Ethereal wear, fall 9001, "item obtained", NPC scripts (2026-10-04)
 
-`docs/packet-specs/socle-usure-chute-scripts-pnj.md`. L'usure est jugée **en mémoire** (`ConnectionInfo.EtherealGear`,
-posé par `StatService`) et écrite par lots, une écriture en vol par joueur : **ne jamais lire la base à chaque coup**.
-La chute (9001, 3 s) interdit attaque, sort, objet et marche. La ligne @253/@254 suit `IsJoinable` et seuls les sites
-officiels l'envoient. Les dialogues timbres/événements/cadeaux/`max_item_durability`/`tp_skill`/`random_item_change_menu`
-exécutent le **Lua officiel embarqué** dans un bac à sable (MoonSharp), sur déclencheur annoncé seulement.
-**`EnableRetryOnFailure` refuse les transactions ouvertes à la main** : un service qui en ouvre prend
-`TelecasterOptions.WithoutRetry` (enchères, guildes), sinon il échoue sur la vraie base alors que les tests passent.
+`docs/packet-specs/socle-usure-chute-scripts-pnj.md`. The wear is judged **in memory** (`ConnectionInfo.EtherealGear`,
+set by `StatService`) and written in batches, one write in flight per player: **never read the database on each hit**.
+The fall (9001, 3 s) forbids attacking, casting, using items and walking. The @253/@254 line follows `IsJoinable` and only
+the official sites send it. The stamps/events/gifts/`max_item_durability`/`tp_skill`/`random_item_change_menu` dialogs
+run the **embedded official Lua** in a sandbox (MoonSharp), on an advertised trigger only.
+**`EnableRetryOnFailure` refuses transactions opened by hand**: a service that opens some takes
+`TelecasterOptions.WithoutRetry` (auctions, guilds), otherwise it fails on the real database while the tests pass.
 
-## États périodiques, énergie, attaque impossible, commandes officielles (lot Codex du 2026-10-04)
+## Periodic states, energy, impossible attack, official commands (Codex batch of 2026-10-04)
 
-`docs/packet-specs/socle-etats-periodiques-energie.md`. **406** (36 octets) : un état dont `base_effect_id` est non nul
-frappe ou soigne toutes les `fire_interval × 100` ticks, dégâts de base **figés à la pose**, par le chemin de dégâts
-ordinaire, persistés (`CharacterStates.PeriodicBaseDamage`/`RemainingFireTicks`, `Version0024`). **515** (13 octets) :
-énergie 10 au plus, capacité = niveau de 1082, 30 min chacune ; coût `cost_energy`, refus `NotEnoughEnergy` ; produite par
-2631, les dégâts 125/30003 et les passifs 32262/32263 (`EnergyProcs`, sur chaque coup qui touche). **102** (19 octets) :
-refus de `onAttackRequest` (`NotOwn`, `NotExist`, `NotActable`). Commandes `/passist`, `/change_name` (messages officiels,
-retiré des listes d'amis des autres) et MJ `block_chat`, `check_auto_user`, `force_warp`, `invisible`, `kick`, `rebirth`,
+`docs/packet-specs/socle-etats-periodiques-energie.md`. **406** (36 bytes): a state whose `base_effect_id` is nonzero
+hits or heals every `fire_interval × 100` ticks, base damage **frozen when it is put**, through the ordinary damage
+path, persisted (`CharacterStates.PeriodicBaseDamage`/`RemainingFireTicks`, `Version0024`). **515** (13 bytes):
+energy 10 at most, capacity = level of 1082, 30 min each; cost `cost_energy`, refusal `NotEnoughEnergy`; produced by
+2631, the damage effects 125/30003 and the passives 32262/32263 (`EnergyProcs`, on each hit that lands). **102** (19 bytes):
+refusals of `onAttackRequest` (`NotOwn`, `NotExist`, `NotActable`). Commands `/passist`, `/change_name` (official messages,
+removed from the others' friend lists) and GM `block_chat`, `check_auto_user`, `force_warp`, `invisible`, `kick`, `rebirth`,
 `lv` (`docs/gm-commands.en.md`).
 
-## Donjons, guildes, alliances, raids et sièges (lot Codex du 2026-10-03)
+## Dungeons, guilds, alliances, raids and sieges (Codex batch of 2026-10-03)
 
-- **Donjons** (`docs/packet-specs/socle-donjons-instances-secrets.md`, `Game/Services/Dungeons/`) : catalogue régional
-  embarqué (`tools/export_dungeon_resources.py`), `enter_dungeon`/`exit_dungeon` jugés (niveau, horaires régionaux,
-  fermeture), Vulcanus (20 clés) et Cubric, **seules instances de 7.3** (40000-70000 sont du 9.4 : retirées, et le menu des
-  Vanguards ne les propose plus), raids et sièges, donjons secrets ; salles privées sur les
-  couches 2-127 (`DungeonRooms`), libérées par la sortie, le warp, la résurrection et la déconnexion. Une couche privée
-  retrouvée en base à la connexion renvoie au point d'apparition public.
-- **Guildes** (`docs/packet-specs/socle-guildes-alliances-sieges.md`, `Game/Services/Guilds/`, migration
-  `Version0017_GuildsAndSieges`) : création chez un officier (fenêtres 650/660, 100 000 or), commandes `/g*`, rangs,
-  alliances (`/ga*`, trois guildes), équipes d'attaque (`/rp*`), inscription et classement des raids, sièges (cœur,
-  titres), taxes du donjon possédé. Lignes `@GUILD`/`@ALLIANCE`/`@RAID`. **À vérifier en jeu.**
-- **Officiers de guilde et gestionnaires de siège : Lua officiel** (`docs/packet-specs/socle-dialogues-guilde-siege.md`,
-  `GuildService.Lua.cs`) — `NPC_CreateGuild.lua` et `NPC_QuestClient.lua` d'Epic 7 (`tools/export_guild_dialogs.py` →
-  `guild_dialogs.json`), fonctions moteur de `ScriptGuild.cpp`/`ScriptPlayer.cpp`. Exécuté sous le verrou de guilde puis
-  celui du personnage, en une transaction ; `NpcDialogService` rend la page. **Ne pas y revenir avec un menu écrit dans le
-  code** ; un nom de guilde ou d'alliance créé par un officier suit `IsValidName` (1-16 lettres ou chiffres).
-- `WarpService.Warp(…, layer)` passe par `DungeonRooms.OnWarp` puis prend la couche : les salles HuntaHolic (couche = numéro
-  de salle, autre zone) et les salles de donjon cohabitent.
+- **Dungeons** (`docs/packet-specs/socle-donjons-instances-secrets.md`, `Game/Services/Dungeons/`): embedded regional
+  catalogue (`tools/export_dungeon_resources.py`), `enter_dungeon`/`exit_dungeon` judged (level, regional hours,
+  closing), Vulcanus (20 keys) and Cubric, **the only instances of 7.3** (40000-70000 are 9.4: removed, and the Vanguards'
+  menu no longer offers them), raids and sieges, secret dungeons; private rooms on
+  layers 2-127 (`DungeonRooms`), released by the exit, the warp, the resurrection and the disconnection. A private layer
+  found in the database at login sends back to the public spawn point.
+- **Guilds** (`docs/packet-specs/socle-guildes-alliances-sieges.md`, `Game/Services/Guilds/`, migration
+  `Version0017_GuildsAndSieges`): creation at an officer (windows 650/660, 100 000 gold), `/g*` commands, ranks,
+  alliances (`/ga*`, three guilds), attack teams (`/rp*`), raid registration and ranking, sieges (core,
+  titles), taxes of the owned dungeon. `@GUILD`/`@ALLIANCE`/`@RAID` lines. **To be checked in game.**
+- **Guild officers and siege managers: official Lua** (`docs/packet-specs/socle-dialogues-guilde-siege.md`,
+  `GuildService.Lua.cs`) — Epic 7's `NPC_CreateGuild.lua` and `NPC_QuestClient.lua` (`tools/export_guild_dialogs.py` →
+  `guild_dialogs.json`), engine functions of `ScriptGuild.cpp`/`ScriptPlayer.cpp`. Run under the guild lock then
+  the character's, in one transaction; `NpcDialogService` renders the page. **Do not go back to a menu written in the
+  code**; a guild or alliance name created by an officer follows `IsValidName` (1-16 letters or digits).
+- `WarpService.Warp(…, layer)` goes through `DungeonRooms.OnWarp` then takes the layer: the HuntaHolic rooms (layer = room
+  number, another area) and the dungeon rooms coexist.
 
 ## Source data (9.4 SQL Server export)
 
@@ -3170,47 +3191,47 @@ interval in `Report.LoopBudgetMs`.
   `GameClient.Receive`, so `GameSummonPackets`' seven strictly server-to-client ids are
   declared in `GamePackets` with no dispatch entry; 33 `TM_SC_*` members already had none.
 
-## Renommage des registres (2026-10-05, uscT2HaQ)
+## Renames in the registers (2026-10-05, uscT2HaQ)
 
-`/change_name` sauvegarde les noms vendeur/meneur avec le personnage, puis rafraîchit groupe,
-guilde et enchères. Ordre des verrous : enchères puis CharacterGate ; ne jamais faire l'inverse.
-`@GUILD CHANGE_NAME` est officiel (`GuildManager.cpp:885`) ; `@ALLIANCE GLEADER_CHANGE`
-pour un chef renommé est une adaptation du format `GameMessage.cpp:4767`, documentée dans la fiche.
+`/change_name` saves the seller/leader names with the character, then refreshes the party,
+the guild and the auctions. Lock order: auctions then CharacterGate; never the reverse.
+`@GUILD CHANGE_NAME` is official (`GuildManager.cpp:885`); `@ALLIANCE GLEADER_CHANGE`
+for a renamed leader is an adaptation of the format of `GameMessage.cpp:4767`, documented in the sheet.
 
-## Équipes d'attaque persistées (2026-10-05)
+## Persisted attack teams (2026-10-05)
 
-`PartyService` stocke 0/1/2 ; `Parties.LeadPartyId` vaut l'id principal pour les équipes.
-Au démarrage, charger les groupes puis `IGuildService.LoadAsync()` avant le réseau ; le registre
-`_teams` et les guildes doivent revenir ensemble. Fiche : `socle-equipes-attaque-persistance.md`.
-Pour les dialogues de siège, les libellés viennent du Lua officiel ; une entrée sans identifiant
-établi est omise et consignée NON ÉTABLI (`socle-donjons-instances-secrets.md`, xHHwc9Z2).
-
-
-### Filtre 7.3 : références sémantiques et chaînes (2026-10-05, RlwjZDsY)
-
-Ne jamais protéger une famille de ressources par tous les nombres du code ou du Lua.
-`tools/resource_reachability.py` suit les points d’entrée publiés et arguments typés ;
-`docs/packet-specs/audit-litteraux-73.md` cite les 134 décisions et leurs sources.
-`StringResources` est borné aux codes déclarés de `db_string.rdb`, sans exception hors client.
-Les FK facultatives vers des chaînes supprimées sont mises à NULL dans la transaction ;
-une FK obligatoire inconnue bloque le filtre. Sauvegarde Arcadia puis restauration vérifiée
-avant un nouveau nettoyage des données. Le plan reste en lecture seule.
+`PartyService` stores 0/1/2; `Parties.LeadPartyId` is the main id for the teams.
+At startup, load the parties then `IGuildService.LoadAsync()` before the network; the registry
+`_teams` and the guilds must come back together. Sheet: `socle-equipes-attaque-persistance.md`.
+For the siege dialogs, the labels come from the official Lua; an entry without an established
+id is omitted and recorded as NON ÉTABLI (`socle-donjons-instances-secrets.md`, xHHwc9Z2).
 
 
-### Import Epic 7 et filtre obligatoire (2026-10-05, lbQQRm8S)
+### 7.3 filter: semantic references and strings (2026-10-05, RlwjZDsY)
 
-`tools/import_epic7.py` valide les fichiers client avant toute écriture puis rejoue le
-filtre 7.3 après résolution des FK, même pour un import partiel. Fournir `--client-dir`
-ou `NAVIS_CLIENT73`. `--plan` reste intégralement en lecture seule ; son filtre décrit
-la base actuelle. Ne pas ajouter d’option permettant un import réussi sans filtrage.
+Never protect a family of resources by every number found in the code or the Lua.
+`tools/resource_reachability.py` follows the published entry points and typed arguments;
+`docs/packet-specs/audit-litteraux-73.md` cites the 134 decisions and their sources.
+`StringResources` is bounded to the codes declared in `db_string.rdb`, with no exception outside the client.
+Optional FKs to removed strings are set to NULL in the transaction;
+an unknown mandatory FK blocks the filter. Arcadia backup then a verified restore
+before any new cleaning of the data. The plan stays read-only.
 
 
-### Maintenance PostgreSQL livrée, installation explicite (2026-10-05, CkEncmJM)
+### Epic 7 import and mandatory filter (2026-10-05, lbQQRm8S)
 
-`tools/Backup-PostgreSql.ps1` sauvegarde Arcadia/Telecaster/auth en custom, lit le catalogue,
-publie l’archive et SHA256, puis applique 14 jours de rotation après succès des trois bases.
-Secrets uniquement par environnement de processus, restauré en finally. L’installateur
-`tools/Install-PostgreSqlMaintenance.ps1` exige une exécution administrateur explicite
-(service Automatic, tâche SYSTEM quotidienne à 02:30) ; sa livraison ne vaut pas installation.
-Les deux scripts acceptent -WhatIf. Ne jamais modifier automatiquement la configuration
-machine au titre d’une tâche qui demande uniquement de livrer ces scripts.
+`tools/import_epic7.py` validates the client files before any write then replays the
+7.3 filter after resolving the FKs, even for a partial import. Supply `--client-dir`
+or `NAVIS_CLIENT73`. `--plan` stays entirely read-only; its filter describes
+the current database. Do not add an option that allows a successful import without filtering.
+
+
+### PostgreSQL maintenance delivered, explicit installation (2026-10-05, CkEncmJM)
+
+`tools/Backup-PostgreSql.ps1` backs up Arcadia/Telecaster/auth in custom format, reads the catalogue,
+publishes the archive and its SHA256, then applies a 14-day rotation after the three databases succeed.
+Secrets only through the process environment, restored in finally. The installer
+`tools/Install-PostgreSqlMaintenance.ps1` requires an explicit administrator run
+(Automatic service, daily SYSTEM task at 02:30); delivering it does not mean it is installed.
+Both scripts accept -WhatIf. Never change the machine's configuration automatically
+for a task that only asks to deliver these scripts.
