@@ -42,13 +42,32 @@ def _records(path, size):
 
 
 # table -> (file, record size); the id is the first int32 of each record.
+# db_tenacity.rdb is the client's StateResource table (STenacityDB.cpp, StateInfoEx = 552 bytes).
 TABLES = {
     "ItemResources": ("db_item.rdb", 6256),
     "SkillResources": ("db_skill.rdb", 827),
     "NpcResources": ("db_npcresource.rdb", 1006),
     "SummonResources": ("db_creature.rdb", 950),
     "QuestResources": ("db_quest.rdb", 260),
+    "StateResources": ("db_tenacity.rdb", 552),
 }
+
+
+def state_icons(directory):
+    """{state_id: (name_id, tooltip_id, icon_id, icon_file_name)} read from db_tenacity.rdb (STenacityDB.cpp)."""
+    path = pathlib.Path(directory) / "db_tenacity.rdb"
+    data = path.read_bytes()
+    count = struct.unpack_from("<I", data, 128)[0]
+    if len(data) != 132 + count * 552:
+        raise ValueError(f"{path}: {len(data)} bytes is not 132 + {count} x 552")
+    icons = {}
+    for i in range(count):
+        rec = data[132 + i * 552 : 132 + (i + 1) * 552]
+        state_id, name_id, tooltip_id = struct.unpack_from("<iii", rec, 0)
+        icon_id = struct.unpack_from("<i", rec, 240)[0]
+        icon_file_name = rec[244:500].split(b"\x00", 1)[0].decode("ascii", "replace")
+        icons[state_id] = (name_id, tooltip_id, icon_id, icon_file_name)
+    return icons
 
 
 def monster_ids(directory):

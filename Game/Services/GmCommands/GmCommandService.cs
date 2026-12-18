@@ -53,6 +53,7 @@ public partial class GmCommandService : IGmCommandService
     private readonly Auction.IAuctionService _auctions;
     private readonly ItemShop.IItemShopService _itemShop;
     private readonly ICommercialStorageService _commercialStorage;
+    private readonly IQuestService _quests;
 
     public GmCommandService(IWarpService warpService, ICombatService combatService,
         ILevelingService levelingService, IStatService statService, ICharacterService characterService,
@@ -61,8 +62,10 @@ public partial class GmCommandService : IGmCommandService
         Progression.ITitleService titles = null, Creatures.ICreatureService creatures = null, Party.IPartyService parties = null,
         IResurrectionService resurrection = null, Friends.IFriendService friends = null,
         Jobs.IJobChangeService jobChange = null, Guilds.IGuildService guildService = null, Auction.IAuctionService auctions = null,
-        ItemShop.IItemShopService itemShop = null, ICommercialStorageService commercialStorage = null)
+        ItemShop.IItemShopService itemShop = null, ICommercialStorageService commercialStorage = null,
+        IQuestService quests = null)
     {
+        _quests = quests;
         _itemShop = itemShop;
         _commercialStorage = commercialStorage;
         _jobChange = jobChange;
@@ -186,6 +189,9 @@ public partial class GmCommandService : IGmCommandService
                 break;
             case GmCommand.Titles:
                 await ShowTitlesAsync(client, definition, line.Args);
+                break;
+            case GmCommand.Favor:
+                await ShowFavorAsync(client);
                 break;
             case GmCommand.Title:
                 if (line.Args.Length != 1 || !int.TryParse(line.Args[0], out var titleId) || titleId < 0)
@@ -762,7 +768,32 @@ public partial class GmCommandService : IGmCommandService
         }
 
         _skillCastService.ApplyState(client, stateId, level, (uint)(seconds * ServerClock.TicksPerSecond));
-        Reply(client, $"State {stateId} level {level} for {seconds} s.");
+        var iconNote = ClientStateIconCatalog.HasIcon(stateId)
+            ? string.Empty
+            : " (no icon in client 7.3 db_tenacity.rdb)";
+        Reply(client, $"State {stateId} level {level} for {seconds} s.{iconNote}");
+    }
+
+    /// <summary>
+    /// <c>/favor</c>: displays the character's persisted quest favor counters in system chat.
+    /// The official Rappelz client has no packet or UI to display favor (<c>StructPlayer::m_vFavorInfo</c> is server-only).
+    /// </summary>
+    private async Task ShowFavorAsync(GameClient client)
+    {
+        if (_quests is null)
+        {
+            Reply(client, "Favor is not available.");
+            return;
+        }
+
+        var favors = await _quests.GetFavorsAsync(client.ConnectionInfo.CharacterName);
+        if (favors.Count == 0)
+        {
+            Reply(client, "No favor recorded.");
+            return;
+        }
+
+        Reply(client, "Favor: " + string.Join(", ", favors.Select(f => $"{f.FavorId}={f.Value}")));
     }
 
     /// <summary><c>/target</c>: what the server knows of the current target, read without touching it.</summary>

@@ -46,7 +46,8 @@ public enum GmCommand
     CShop, CStorage, Cash, AddCash,
     SetRole,
     GrantTitle,
-    RevokeTitle
+    RevokeTitle,
+    Favor
 }
 
 /// <summary>
@@ -93,6 +94,7 @@ public static class GmCommandCatalog
         new GmCommandDefinition(GmCommand.Help, "help", StaffRole.Player, "/help", FromRepository),
         new GmCommandDefinition(GmCommand.Hold, "hold", StaffRole.Player, "/hold [summon handle] [on|off]", FromRepository),
         new GmCommandDefinition(GmCommand.Titles, "titles", StaffRole.Player, "/titles [progress|<id>]", FromRepository),
+        new GmCommandDefinition(GmCommand.Favor, "favor", StaffRole.Player, "/favor", FromRepository),
         new GmCommandDefinition(GmCommand.GrantTitle, "granttitle", StaffRole.Admin, "/granttitle <name> <id>", FromRepository),
         new GmCommandDefinition(GmCommand.RevokeTitle, "revoketitle", StaffRole.Admin, "/revoketitle <name> <id>", FromRepository),
         new GmCommandDefinition(GmCommand.Title, "title", StaffRole.Player, "/title <id|0>", FromRepository),
