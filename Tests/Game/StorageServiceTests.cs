@@ -298,8 +298,21 @@ public class StorageServiceTests
 
         await Send(harness, (byte)mode, amount);
 
-        harness.Connection.Sent.Should().ContainSingle();
-        AssertRefusal(harness.Connection.Sent[0], (ushort)expected, unchecked((int)Handle));
+        if (expected == ResultCode.TooMuchMoney)
+        {
+            harness.Connection.Sent.Should().HaveCount(2);
+            IdOf(harness.Connection.Sent[0]).Should().Be((ushort)GamePackets.TM_SC_CHAT);
+            harness.Connection.Sent[0][30].Should().Be((byte)ChatType.Notice);
+            var notice = Encoding.ASCII.GetString(harness.Connection.Sent[0], 31, harness.Connection.Sent[0].Length - 32);
+            notice.Should().Be($"@{(mode == StorageRules.GoldToStorage ? 575 : 576)}\v#@gold@#\v1");
+            AssertRefusal(harness.Connection.Sent[1], (ushort)expected, unchecked((int)Handle));
+        }
+        else
+        {
+            harness.Connection.Sent.Should().ContainSingle();
+            AssertRefusal(harness.Connection.Sent[0], (ushort)expected, unchecked((int)Handle));
+        }
+
         harness.Session.CharacterGold.Should().Be(carried);
         A.CallTo(() => harness.Repository.SaveGoldAsync(A<string>._, A<long>._, A<long>._)).MustNotHaveHappened();
         A.CallTo(() => harness.Repository.MoveAsync(A<string>._, A<uint>._, A<bool>._, A<long>._)).MustNotHaveHappened();

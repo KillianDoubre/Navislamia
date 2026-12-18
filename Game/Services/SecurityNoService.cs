@@ -110,6 +110,25 @@ public sealed class SecurityNoService
         catch { Refuse(flight.Client, mode, ResultCode.DBError); }
     }
 
+    /// <summary>
+    /// Clears all in-flight checks when the AuthServer connection drops so no account stays wedged
+    /// waiting on a reply that can never arrive.
+    /// </summary>
+    public void OnAuthDisconnected()
+    {
+        foreach (var (account, flight) in _flights)
+        {
+            lock (flight.State.Gate)
+            {
+                if (!((ICollection<KeyValuePair<string, Flight>>)_flights).Remove(new(account, flight))) continue;
+                var current = Current(flight.Client, flight.State) && flight.State.Mode == flight.Mode;
+                flight.State.Mode = 0;
+                flight.State.Continue = null;
+                if (current) Refuse(flight.Client, flight.Mode, ResultCode.DBError);
+            }
+        }
+    }
+
     private bool Current(GameClient client, State state) => !client.IsDisposed && state.Expires > _time.GetUtcNow()
         && client.ConnectionInfo.AuthVerified && client.ConnectionInfo.AccountName == state.Account
         && client.ConnectionInfo.AccountId == state.AccountId && client.ConnectionInfo.CharacterName == state.Character

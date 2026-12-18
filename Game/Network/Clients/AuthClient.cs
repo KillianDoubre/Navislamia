@@ -94,6 +94,7 @@ public class AuthClient : Client
     protected override void OnServiceDisconnected()
     {
         Ready = false;
+        _networkService.SecurityNoService?.OnAuthDisconnected();
         if (IsDisposed || _shutdown.IsCancellationRequested)
         {
             return;

@@ -272,6 +272,14 @@ public class StorageService : IStorageService
 
             if (outcome.Verdict != ResultCode.Success)
             {
+                if (outcome.Verdict == ResultCode.TooMuchMoney)
+                {
+                    // Official GameMessage.cpp:8757 / :8818 — client ignores TS_SC_RESULT on TM_CS_STORAGE gold overflow.
+                    var formatted = amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+                    client.Connection.Send(GameChatPackets.BuildChat("@SYSTEM", (byte)ChatType.Notice,
+                        $"@{(toStorage ? 575 : 576)}\v#@gold@#\v{formatted}"));
+                }
+
                 client.SendResult(RequestId, (ushort)outcome.Verdict, target);
                 return;
             }

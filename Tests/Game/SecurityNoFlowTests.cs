@@ -255,5 +255,29 @@ public class SecurityNoFlowTests
         await using var check = new AuthContext(options);
         (await check.Accounts.SingleAsync()).PasswordHash.Should().Be("unchanged");
     }
+
+    [Test]
+    public async Task Auth_disconnect_drains_inflight_checks_and_replies_db_error()
+    {
+        var h = New();
+        var called = 0;
+        h.Security.RequestStorage(h.Client, () => { called++; return Task.CompletedTask; }).Should().BeTrue();
+        h.Security.Submit(h.Client, 1, Code);
+        h.Wire.Should().ContainSingle();
+
+        h.Security.OnAuthDisconnected();
+
+        var refusal = new Packet<TS_SC_RESULT>(h.Connection.Sent.Last()).GetDataStruct<TS_SC_RESULT>();
+        refusal.RequestMsgID.Should().Be((ushort)GamePackets.TM_CS_SECURITY_NO);
+        refusal.Result.Should().Be((ushort)ResultCode.DBError);
+        called.Should().Be(0);
+
+        // Account is no longer wedged and can immediately start and complete a fresh check.
+        h.Security.RequestStorage(h.Client, () => { called++; return Task.CompletedTask; }).Should().BeTrue();
+        h.Security.Submit(h.Client, 1, Code);
+        h.Wire.Should().HaveCount(2);
+        await Reply(h, await Auth(), 1);
+        called.Should().Be(1);
+    }
 }
 

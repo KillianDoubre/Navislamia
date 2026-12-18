@@ -116,7 +116,7 @@ public class GameModule : IGameModule
         ListenForClients();
     }
 
-    private void ConnectToAuth() // TODO: exceptions need to write the ex message and stack trace
+    private void ConnectToAuth()
     {
         try
         {
@@ -124,13 +124,11 @@ public class GameModule : IGameModule
         }
         catch (Exception ex)
         {
-            _logger.LogError("Failed to connect to the auth server! {exception}", ex);
-            throw new Exception();
-
+            _logger.LogError(ex, "Failed to connect to the auth server!");
+            throw;
         }
 
         _logger.LogDebug("Connected to Auth server successfully!");
-
     }
 
     private void SendGsInfoToAuth()
@@ -149,9 +147,9 @@ public class GameModule : IGameModule
         }
         catch (Exception ex)
         {
-            _logger.LogError("Failed to send Game server info to the Auth Server! {exception}", ex);
-            throw new Exception("Failed sending message to Authservice");
-        };
+            _logger.LogError(ex, "Failed to send Game server info to the Auth Server!");
+            throw new InvalidOperationException("Failed sending message to Authservice", ex);
+        }
     }
 
     private void ConnectToUpload()
