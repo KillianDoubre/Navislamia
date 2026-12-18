@@ -99,6 +99,24 @@ Manquent :
 ~~La résurrection différée 3321 produite par l'état de mort 314084 reste à porter~~ : portée le 2026-10-05
 (`socle-passifs-etats-combat.md`).
 
+### Compétences et états sans effet (audit du 2026-12-18)
+
+Les 1 132 compétences apprenables de `skill-catalog.73.json` comparées, par type d'effet, à ce que `BuffCatalog`,
+`SkillPassiveCatalog` et les effets de combat traitent : **201 des 607 compétences de joueurs** (126 de classe maître, 75
+des autres classes) **et 134 des 525 de créatures** n'ont aucun effet. Elles s'apprennent et coûtent leurs JP ; le sort est
+ensuite refusé, ou le passif ne change rien. À porter depuis `StructSkill.cpp` et `CalculateStat.cpp`.
+
+- **Passifs de joueurs** : amélioration d'une autre compétence (32011, 44 compétences), caractéristique tirée d'une autre
+  (32301-32304, 25), paramètres 3/4 (20), résistance aux malus (32183), expert d'arme (31001), coût, incantation et
+  recharge (32171, 31003), dégâts selon la cible (32202, 32032), absorption (32211), soins amplifiés (32271).
+- **Sorts de joueurs** : coups multiples (30009, 30015, 30017, 30018), charges et recul (151, 152, 30004, 30008), dégâts
+  mixtes (32021), vol de PV/PM (30002, 235, 237, 511, 512), chaînes (32062, 32063), malus de zone (302 offensif), états
+  composés (307, 311, 313), pièges (381, 382, 384), haine (900, 901, 903), dissipation (402, 30601), soin au sol (353),
+  résurrection et rappel de créature (30501, 605), explosion de cadavre (1001).
+- **Créatures** : création d'objets (9001, 58), armure (10010), caractéristiques (10015), coups multiples et charges.
+- **États posés sans mécanique trouvée** (`effect_type`) : 4, 8, 24, 27, 34, 35, 40, 41, 46, 64, 73, 74, 83, 86, 87, 88, 92,
+  93, 110, 111, 112, 115, 203, 3021, 3031, 3062, 3071, 3111. L'icône et la durée fonctionnent.
+
 ### Petits manques
 
 - ~~`TS_SC_CANT_ATTACK` (102) n'est pas envoyé pour `NOT_ENOUGH_BULLET` (flèches) ni `ACCESS_DENIED` (`IsAttackable`)~~ :
