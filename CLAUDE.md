@@ -33,10 +33,9 @@ dotnet run --project DevConsole -c Release -- --set-role <character> <player|mod
 AuthServer must be listening before DevConsole. `-Watch` (Debug only) patches method-body edits into the
 running game server; a change Hot Reload cannot apply (signature, new field or enum member, startup code
 such as catalogues and DI) restarts it automatically (`DOTNET_WATCH_RESTART_ON_RUDE_EDIT=1`), and a loop
-already running (combat, AI, rate ticks) keeps its old body until then. The solution targets .NET 10 (SDK 10.0.100+, `global.json`; `Directory.Build.props` sets `net10.0` and C# 14,
-`Directory.Packages.props` holds every package version) and x64 for all projects referencing `Game`. Dedicated locks are
+already running (combat, AI, rate ticks) keeps its old body until then. The solution targets .NET 11 (SDK 11.0.100+, `global.json`; `Directory.Build.props` sets `net11.0` and C# 15, `Directory.Packages.props` holds every package version; `Game`, `DevConsole` and `AuthServer` enable `<Features>runtime-async=on</Features>`) and x64 for all projects referencing `Game`. Dedicated locks are
 `System.Threading.Lock`: never pass one as `object` (CS9216 is an error), or `lock` falls back to `Monitor` and no longer
-excludes the sites locking the `Lock` itself (`docs/plan-migration-net10.md`). PostgreSQL databases are `Arcadia`, `Telecaster` and `auth`.
+excludes the sites locking the `Lock` itself (`docs/plan-migration-net10.md`). In .NET 11, `(decimal)double` uses exact binary-to-decimal rounding (no 15-digit rounding): keep reward/contribution arithmetic in `decimal` directly or round explicitly when converting from `double`. PostgreSQL databases are `Arcadia`, `Telecaster` and `auth`.
 
 ## Solution layout
 
@@ -44,7 +43,6 @@ excludes the sites locking the `Lock` itself (`docs/plan-migration-net10.md`). P
 - `DevConsole`: generic host for the game server
 - `AuthServer`: client login, game-server registration, account storage, crypto and auth packets
 - `Configuration`: strongly typed server options
-- `MigrateDatabase`: legacy migration utilities
 - `Tests`: NUnit, FluentAssertions and FakeItEasy tests
 - `docs`: current technical documentation and historical implementation plans
 - `docs/packet-specs`: **one sheet per client packet integrated since 2026-09-18**, named
