@@ -4,6 +4,7 @@
     <RootNamespace>Navislamia.Game</RootNamespace>
     <Platforms>x64</Platforms>
     <AssemblyName>Modules.Game</AssemblyName>
+    <Features>runtime-async=on</Features>
   </PropertyGroup>
 
   <ItemGroup>

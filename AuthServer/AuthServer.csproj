@@ -6,6 +6,7 @@
     <RootNamespace>Navislamia.AuthServer</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <Features>runtime-async=on</Features>
   </PropertyGroup>
 
   <ItemGroup>

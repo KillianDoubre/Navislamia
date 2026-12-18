@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <Platforms>x64</Platforms>
+    <Features>runtime-async=on</Features>
   </PropertyGroup>
 
   <ItemGroup>
