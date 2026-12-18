@@ -1,14 +1,21 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using FakeItEasy;
 using FluentAssertions;
+using Navislamia.Configuration.Options;
 using Navislamia.Game.DataAccess.Entities.Enums;
 using Navislamia.Game.DataAccess.Entities.Telecaster;
 using Navislamia.Game.DataAccess.Repositories.Interfaces;
+using Navislamia.Game.Network.Clients;
+using Navislamia.Game.Network.Packets.Enums;
 using Navislamia.Game.Network.Packets.Game;
 using Navislamia.Game.Network.Packets;
 using Navislamia.Game.Services;
+using Navislamia.Game.Services.Auction;
+using Navislamia.Game.Services.Interfaces;
 using Navislamia.Game.Services.Pets;
 using Navislamia.Game.Services.Stats;
 
@@ -21,10 +28,13 @@ namespace Tests.Game;
 [TestFixture]
 public class ItemUseTests
 {
+    private const int JoinableDrop = 778;
+
     private static ItemUseCatalog Catalog(params ItemUseFields[] fields)
     {
         var repository = A.Fake<IItemResourceRepository>();
         A.CallTo(() => repository.GetUseFields()).Returns(fields);
+        A.CallTo(() => repository.GetUseFlags()).Returns(new[] { (JoinableDrop, 1 << (int)ItemUseFlag.Join) });
         return new ItemUseCatalog(repository);
     }
 
@@ -263,5 +273,98 @@ public class ItemUseTests
             .UseAsync(client, new GameActionPackets.UseItemRequest(125, 1));
 
         info.CharacterHp.Should().Be(130);
+    }
+
+    private static (ItemUseService Service, GameClient Client, StorageTestHarness.FrameConnection Connection, ICharacterService Characters)
+        Bag(short[] types, decimal[] what, decimal[] count, params int[] knownCodes)
+    {
+        var characters = A.Fake<ICharacterService>();
+        var pets = A.Fake<IPetSummonService>();
+        var catalog = Catalog(new ItemUseFields(690322, 0, 0, ItemBaseType.Supply, OptTypes: types, OptVar1: what, OptVar2: count));
+        var connection = new StorageTestHarness.FrameConnection(Array.Empty<byte>());
+        var client = StorageTestHarness.NewGameClient(connection);
+        var info = StorageTestHarness.Session(client);
+        info.CharacterHandle = 1; info.CharacterName = "Tester"; info.CharacterLevel = 1;
+        A.CallTo(() => characters.GetItemByHandleAsync("Tester", 200))
+            .Returns(Task.FromResult(new ItemEntity { Id = 200, ItemResourceId = 690322, Amount = 2 }));
+        A.CallTo(() => characters.ConsumeItemAsync("Tester", 200, 1)).Returns(Task.FromResult<long?>(1));
+        A.CallTo(() => characters.AddItemAsync("Tester", A<int>._, A<long>._)).ReturnsLazily(
+            (string _, int code, long amount) => Task.FromResult(new ItemEntity { Id = 900 + code % 10, ItemResourceId = code, Amount = amount }));
+        A.CallTo(() => pets.TryUseCageAsync(client, A<long>._, A<uint>._)).Returns(Task.FromResult(false));
+        var names = new AuctionCatalog(Microsoft.Extensions.Options.Options.Create(new AuctionCatalogOptions
+            { Items = knownCodes.Select(c => new AuctionItemRow { Code = c, NameId = c }).ToList() }));
+        var drops = A.Fake<IMonsterDropCatalog>();
+        A.CallTo(() => drops.Groups).Returns(new Dictionary<int, DropGroupEntry[]>
+        {
+            [-5] = new[] { new DropGroupEntry(-6, 1, 1, 1) },
+            [-6] = new[] { new DropGroupEntry(777, 1, 4, 4) },
+            [-8] = new[] { new DropGroupEntry(JoinableDrop, 1, 4, 4) },
+            [-7] = new[] { new DropGroupEntry(0, 1, 1, 1) },
+        });
+        var service = new ItemUseService(characters, catalog, pets, A.Fake<ISkillCastService>(), A.Fake<IStatService>(),
+            names: names, drops: drops);
+        return (service, client, connection, characters);
+    }
+
+    private static ushort ResultOf(StorageTestHarness.FrameConnection connection, ushort request) => connection.Sent
+        .Where(f => BitConverter.ToUInt16(f, 4) == 0 && BitConverter.ToUInt16(f, 7) == request)
+        .Select(f => BitConverter.ToUInt16(f, 9)).Last();
+
+    [Test]
+    public async Task A_bag_of_a_thousand_chips_gives_its_chips()
+    {
+        var (service, client, connection, characters) = Bag(new short[] { 94, 0 }, new[] { 690303m, 0 }, new[] { 1000m, 0 }, 690303);
+        await service.UseAsync(client, new GameActionPackets.UseItemRequest(200, 1));
+
+        A.CallTo(() => characters.ConsumeItemAsync("Tester", 200, 1)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => characters.AddItemAsync("Tester", 690303, 1000)).MustHaveHappenedOnceExactly();
+        connection.Sent.Should().Contain(f => BitConverter.ToUInt16(f, 4) == (ushort)GamePackets.TM_SC_INVENTORY);
+        ResultOf(connection, (ushort)GamePackets.TM_CS_TAKE_ITEM).Should().Be((ushort)ResultCode.Success);
+    }
+
+    [Test]
+    public async Task A_bag_of_a_drop_group_draws_as_many_times_as_it_says()
+    {
+        var (service, client, _, characters) = Bag(new short[] { 94 }, new[] { -5m }, new[] { 3m }, 777);
+        await service.UseAsync(client, new GameActionPackets.UseItemRequest(200, 1));
+        A.CallTo(() => characters.AddItemAsync("Tester", 777, 4)).MustHaveHappened(3, Times.Exactly);
+    }
+
+    [Test]
+    public async Task Draws_of_a_joinable_item_come_as_one_pile()
+    {
+        var (service, client, _, characters) = Bag(new short[] { 94 }, new[] { -8m }, new[] { 3m }, JoinableDrop);
+        await service.UseAsync(client, new GameActionPackets.UseItemRequest(200, 1));
+        A.CallTo(() => characters.AddItemAsync("Tester", JoinableDrop, 12)).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public async Task A_blank_draw_spends_the_bag_for_nothing()
+    {
+        var (service, client, _, characters) = Bag(new short[] { 94 }, new[] { -7m }, new[] { 1m });
+        await service.UseAsync(client, new GameActionPackets.UseItemRequest(200, 1));
+        A.CallTo(() => characters.ConsumeItemAsync("Tester", 200, 1)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => characters.AddItemAsync("Tester", A<int>._, A<long>._)).MustNotHaveHappened();
+    }
+
+    [TestCase(888)]
+    [TestCase(-99)]
+    public async Task A_bag_whose_content_does_not_exist_is_refused_and_kept(int content)
+    {
+        var (service, client, connection, characters) = Bag(new short[] { 94 }, new[] { (decimal)content }, new[] { 1m });
+        await service.UseAsync(client, new GameActionPackets.UseItemRequest(200, 1));
+        A.CallTo(() => characters.ConsumeItemAsync(A<string>._, A<uint>._, A<long>._)).MustNotHaveHappened();
+        ResultOf(connection, (ushort)GamePackets.TM_CS_USE_ITEM).Should().Be((ushort)ResultCode.NotActable);
+    }
+
+    [TestCase(100, 1, 600L)]
+    [TestCase(GoldRules.MaxCarried - 10, 0, GoldRules.MaxCarried - 10)]
+    public async Task A_purse_gives_its_gold_or_is_kept_above_the_limit(long carried, int consumed, long expected)
+    {
+        var (service, client, _, characters) = Bag(new short[] { 94 }, new[] { 0m }, new[] { 500m });
+        StorageTestHarness.Session(client).CharacterGold = carried;
+        await service.UseAsync(client, new GameActionPackets.UseItemRequest(200, 1));
+        StorageTestHarness.Session(client).CharacterGold.Should().Be(expected);
+        A.CallTo(() => characters.ConsumeItemAsync("Tester", 200, 1)).MustHaveHappened(consumed, Times.Exactly);
     }
 }

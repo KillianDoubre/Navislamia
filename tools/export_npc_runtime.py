@@ -11,7 +11,7 @@ NPC id and on the Hidden Village pass. The teleporters come from the Epic 7 Lua 
 
 The lak traders run their official Lua for the exchange of lak against rupees: the Epic 8 Part 1 copy of
 NPC_ChipExchange.lua (2012, the oldest there is), whose only difference with the 2015 one is the gold limit, 10,000,000,000
-like the 7.3 server's. Their chip and ethereal stone menus are not exported: those functions stay catalogue pages.
+like the 7.3 server's. Their chip and ethereal stone menus come from the same file.
 """
 import json
 import re
@@ -118,12 +118,15 @@ while pending:
     selected.add(name)
     pending.update(call for call in re.findall(r'\b(\w+)\s*\(', body) if call in town or call in auction)
 
-# No closure here: the menus name the chip and ethereal functions, which are not served.
+# No closure here: the contact also names quest rumours, which stay catalogue pages.
 epic8 = Path(sys.argv[3] if len(sys.argv) > 3 else r'A:\Rappelz Kiff\Rappelz\Rappelz\Epic 8 Part 1\trunk\Server\Script\Lua')
 lak = read_functions(epic8 / 'NPC_ChipExchange.lua')
 lak.update({name: body for name, body in read_functions(epic7.parents[1] / 'trunk' / 'NPC_Tutorial.lua').items()
             if name == 'NPC_ChipExchange_beginner_contact'})
-for name in ('NPC_ChipExchange_contact', 'NPC_ChipExchange_beginner_contact', 'ChipExchange_lak_to_RP', 'ChipExchange_RP_num'):
+for name in ('NPC_ChipExchange_contact', 'NPC_ChipExchange_beginner_contact', 'ChipExchange_lak_to_RP', 'ChipExchange_RP_num',
+             'ChipExchange_lak_to_chip', 'ChipExchange_chip_choice', 'ChipExchange_Exchange_Menu', 'ChipExchange_Do_Exchange',
+             'etherealExchange_select', 'etherealExchange_stone_to_character', 'etherealExchange_calculator',
+             'Exchange_ethereal_and_accelerator_to_RP', 'ethereal_and_accelertor_delete'):
     functions[name] = lak[name]
     selected.add(name)
 

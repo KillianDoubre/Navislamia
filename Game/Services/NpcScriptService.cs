@@ -62,13 +62,15 @@ public sealed class NpcScriptService : INpcScriptService
     private readonly ICreatureService _summonService;
     private readonly Dungeons.IDungeonService _dungeons;
     private readonly Progression.ITitleService _titles;
+    private readonly IItemUseCatalog _useCatalog;
 
     public NpcScriptService(NpcScriptCatalog scripts, ICharacterRepositoryFactory repositories, CharacterGate gate,
         IItemMatchCatalog items, IAuctionCatalog names, IQuestService quests = null, IStatService stats = null,
         ICreatureEvents creatures = null, ICastInterrupts states = null, IWarpService warp = null,
         IInventoryChangeFeed feed = null, IOptions<NpcScriptOptions> options = null, ILevelingService leveling = null,
         IEventAreaWorldEffects worldEffects = null, TimeProvider time = null, ICreatureService summonService = null,
-        Dungeons.IDungeonService dungeons = null, Progression.ITitleService titles = null)
+        Dungeons.IDungeonService dungeons = null, Progression.ITitleService titles = null,
+        IItemUseCatalog useCatalog = null)
     {
         _scripts = scripts; _repositories = repositories; _gate = gate; _items = items; _names = names;
         _quests = quests; _stats = stats; _creatures = creatures; _states = states; _warp = warp; _feed = feed;
@@ -77,6 +79,7 @@ public sealed class NpcScriptService : INpcScriptService
         _worldEffects = worldEffects; _time = time ?? TimeProvider.System; _summonService = summonService;
         _dungeons = dungeons;
         _titles = titles;
+        _useCatalog = useCatalog;
     }
 
     public bool Handles(string function) => _scripts.Handles(function)
@@ -170,6 +173,8 @@ public sealed class NpcScriptService : INpcScriptService
                 long expBefore, jpBefore;
                 lock (info.ProgressLock) { expBefore = info.CharacterExp; jpBefore = info.CharacterJp; }
                 var exp = expBefore; var jp = jpBefore;
+                long stone = character.EtherealStoneDurability;
+                var stoneBefore = stone;
 
                 ItemEntity Item(long handle) => inventory.SingleOrDefault(i => i.Id == handle && i.Amount > 0)
                     ?? throw new InvalidOperationException("NPC item handle is no longer carried");
@@ -312,6 +317,7 @@ public sealed class NpcScriptService : INpcScriptService
                     "job" => Numeric(info.CharacterJob), "job_level" => Numeric(info.CharacterJobLevel),
                     "job_depth" => Numeric(JobDepths.ToIndex((short)character.JobDepth, true)), "race" => Numeric(info.CharacterRace),
                     "layer" => Numeric(info.Layer), "gold" => Numeric(gold), "chaos" => Numeric(chaos), "exp" => Numeric(exp), "jp" => Numeric(jp),
+                    "ethereal_stone" => Numeric(stone),
                     "x" => Numeric(info.X), "y" => Numeric(info.Y),
                     "event_code" => Numeric(flags.GetValueOrDefault("event_code") == "1" ? 1 : 0), _ => Numeric(0) };
                 Bind("get_value", Value); Bind("gv", Value);
@@ -323,6 +329,9 @@ public sealed class NpcScriptService : INpcScriptService
                         case "chaos": if (value > chaosBefore) throw new InvalidOperationException("An NPC script only takes lak"); chaos = value; break;
                         case "exp": exp = value; break;
                         case "jp": jp = value; break;
+                        case "ethereal_stone":
+                            if (value > CraftingEngine.MaxEtherealStone) throw new InvalidOperationException("Invalid ethereal stone durability");
+                            stone = value; character.EtherealStoneDurability = (int)stone; break;
                         default: throw new InvalidOperationException("Use the job change service for job changes");
                     }
                     dirty = true; return Nil(); }
@@ -353,7 +362,12 @@ public sealed class NpcScriptService : INpcScriptService
                 Bind("get_item_enhance", a => Numeric(Item(Number(a, 0)).Enhance));
                 Bind("get_item_level", a => Numeric(Item(Number(a, 0)).Level));
                 Bind("get_item_rank", a => Numeric(_items.TryGetFields(Item(Number(a, 0)).ItemResourceId, out var row) ? row.Rank : 0));
-                Bind("get_item_price", a => Numeric(_items.TryGetFields(Item(Number(a, 0)).ItemResourceId, out var row) ? row.Mix?.Price ?? 0 : 0));
+                // SCRIPT_GetItemPrice answers 0 for a handle nobody holds: the chip menu asks it with item codes.
+                Bind("get_item_price", a => Numeric(inventory.SingleOrDefault(i => i.Id == Number(a, 0)) is { } priced
+                    && _items.TryGetFields(priced.ItemResourceId, out var row) ? row.Mix?.Price ?? 0 : 0));
+                // The name itself, not its @id: the stone menu writes the charge right behind it.
+                Bind("get_item_name", a => DynValue.NewString(inventory.SingleOrDefault(i => i.Id == Number(a, 0)) is { } named
+                    && _names.TryGetItem((int)named.ItemResourceId, out var row) ? row.Name ?? string.Empty : string.Empty));
                 Bind("get_item_name_id", a => Numeric(_names.TryGetItem((int)Number(a, 0), out var row) ? row.NameId : 0));
                 Bind("get_item_name_by_code", a => DynValue.NewString(_names.TryGetItem((int)Number(a, 0), out var row) ? $"@{row.NameId}" : string.Empty));
                 Bind("get_item_ethereal_durability", a => Numeric(Item(Number(a, 0)).EtherealDurability));
@@ -387,16 +401,30 @@ public sealed class NpcScriptService : INpcScriptService
                 });
                 Bind("delete_item", a => {
                     var item = Item(Number(a, 0)); var count = Number(a, 1);
-                    if (count <= 0 || item.Amount < count || !Erasable(item)) throw new InvalidOperationException("NPC exchange material is unavailable");
-                    item.Amount -= count; changed.Add(item); dirty = true;
-                    if (item.Amount == 0) { repository.DeleteItem(item); inventory.Remove(item); }
+                    // find_item counts every pile of a code while the script names the first one: a joinable item is taken
+                    // from the other piles too, which the official server would have kept as a single one.
+                    var piles = new List<ItemEntity> { item };
+                    if (item.Amount < count && ItemObtainedNotice.IsJoinable(_useCatalog?.UseFlags((int)item.ItemResourceId) ?? 0, item.Flag))
+                        piles.AddRange(inventory.Where(i => i != item && i.ItemResourceId == item.ItemResourceId
+                            && i.Flag == item.Flag && Erasable(i)));
+                    if (count <= 0 || piles.Sum(i => i.Amount) < count || !Erasable(item)) throw new InvalidOperationException("NPC exchange material is unavailable");
+                    foreach (var pile in piles)
+                    {
+                        var taken = Math.Min(count, pile.Amount);
+                        if (taken == 0) break;
+                        pile.Amount -= taken; count -= taken; changed.Add(pile); dirty = true;
+                        if (pile.Amount == 0) { repository.DeleteItem(pile); inventory.Remove(pile); }
+                    }
                     // The scripts test "delete_item(...) == 1"; a refusal throws rather than answer 0, so the whole
                     // exchange is rolled back instead of trusting every script to check.
                     return Numeric(1);
                 });
                 Bind("insert_item", a => {
-                    var code = checked((int)Number(a, 0)); var count = Number(a, 1);
-                    if (count <= 0 || !_names.TryGetItem(code, out _)) throw new InvalidOperationException("Reward item is not available in Epic 7.3");
+                    // The chip exchange divides by 1000 and back: 0.9999999999998899 is one chip, not none.
+                    var code = checked((int)Number(a, 0)); var count = checked((long)Math.Round(a[1].CastToNumber().GetValueOrDefault(), 6));
+                    // SCRIPT_InsertItem answers 0 for less than one, which is a thousand chips' empty remainder.
+                    if (count < 1) return Numeric(0);
+                    if (!_names.TryGetItem(code, out _)) throw new InvalidOperationException("Reward item is not available in Epic 7.3");
                     var item = new ItemEntity { CharacterId = character.Id, ItemResourceId = code, Amount = count,
                         Level = 1, WearInfo = ItemWearType.None, GenerateBySource = ItemGenerateSource.Script,
                         Idx = inventory.Select(i => i.Idx).DefaultIfEmpty(-1).Max() + 1, SocketItemIds = new long[4] };
@@ -491,6 +519,7 @@ public sealed class NpcScriptService : INpcScriptService
                     if (chaosDebit > 0) lock (info.ProgressLock) info.CharacterChaos += chaosDebit;
                     throw;
                 }
+                info.EtherealStone = stone;
                 committed = true;
                 completed?.Invoke();
                 foreach (var quest in stagedQuests.Distinct()) _quests.PublishScriptStatus(client, quest);
@@ -510,6 +539,8 @@ public sealed class NpcScriptService : INpcScriptService
                 }
                 if (chaosDebit > 0) client.Connection.Send(GameCharacterPackets.BuildGoldUpdate(info.CharacterGold, info.CharacterChaos));
                 else if (debit != 0) client.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "gold", info.CharacterGold));
+                if (stone != stoneBefore)
+                    client.Connection.Send(GameStatPackets.BuildProperty(info.CharacterHandle, "ethereal_stone", (int)stone));
                 foreach (var message in messages) client.Connection.Send(GameChatPackets.BuildChat("@SCRIPT", TownTeleportRules.ChatNpc, message));
                 foreach (var state in buffs) _states.ApplyState(client, state.Id, state.Level, state.Duration);
                 foreach (var effect in worldEffects) effect();

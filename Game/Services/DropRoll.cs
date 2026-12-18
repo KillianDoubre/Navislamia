@@ -74,9 +74,14 @@ public static class DropRoll
     /// <c>do … while (id &lt; 0)</c> loop.
     /// </summary>
     public static bool TryResolveGroup(int groupId, IReadOnlyDictionary<int, DropGroupEntry[]> groups,
-        Random random, out int itemId)
+        Random random, out int itemId) => TryResolveGroup(groupId, groups, random, out itemId, out _);
+
+    /// <summary>The same pick with the count the chosen member draws (<c>SelectItemIDFromDropGroup</c>'s third argument).</summary>
+    public static bool TryResolveGroup(int groupId, IReadOnlyDictionary<int, DropGroupEntry[]> groups,
+        Random random, out int itemId, out long count)
     {
         itemId = 0;
+        count = 0;
         var current = groupId;
 
         for (var depth = 0; depth < MaxGroupDepth && current < 0; depth++)
@@ -86,7 +91,9 @@ public static class DropRoll
                 return false;
             }
 
-            current = PickWeighted(members, random);
+            var picked = PickWeighted(members, random);
+            current = picked.ItemId;
+            count = Roll(picked.MinCount, picked.MaxCount, random);
             if (current == 0)
             {
                 return false;
@@ -102,7 +109,7 @@ public static class DropRoll
         return true;
     }
 
-    private static int PickWeighted(DropGroupEntry[] members, Random random)
+    private static DropGroupEntry PickWeighted(DropGroupEntry[] members, Random random)
     {
         var total = 0.0;
         for (var i = 0; i < members.Length; i++)
@@ -112,7 +119,7 @@ public static class DropRoll
 
         if (total <= 0)
         {
-            return 0;
+            return default;
         }
 
         // Group weights sum to ~1; scaling by the actual total keeps the pick correct if they do not.
@@ -123,11 +130,11 @@ public static class DropRoll
             cumulative += members[i].Weight;
             if (target < cumulative)
             {
-                return members[i].ItemId;
+                return members[i];
             }
         }
 
-        return members[members.Length - 1].ItemId;
+        return members[members.Length - 1];
     }
 
     private static int Roll(int min, int max, Random random)

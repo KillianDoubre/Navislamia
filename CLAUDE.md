@@ -335,7 +335,9 @@ rows above all. 406 of 1 182 NPCs stand. Before, every row spawned, events and `
 teleporters, the towns' teleporters to it, the Flea Market and every auctioneer run their official Lua in the NPC
 sandbox (`show_auction_window` = `TS_SC_DIALOG` type 4, `is_premium` = state 9004 active).
 The lak traders (1015, 2015, 3023, 4015, 6015, 7015, 7039, 11130) exchange lak for rupees there too, 250 each, 275 or 300
-with Millionaire or Billionaire as main title; their chip and ethereal stone menus are not ported yet.
+with Millionaire or Billionaire as main title; lak for Luna Chips (250 / 104 each, bags of 1 000), and ethereal stones
+poured into the character's or sold empty (`socle-progression-monstres-quetes-titres.md`, *Marchands de lak*). In that sandbox
+`delete_item` takes a joinable item from all its piles, since `find_item` counts them all.
 **Seasonal events are closed unless `GameRules:Events` opens them** (`docs/packet-specs/socle-pnj-evenements.md`,
 `NpcEvents`): the official Lua has no date, its operators added an event's menu entries for the event and took them out
 after. An event's menu entry (`Trick_or_treat_2011` in 18 town NPCs) is left out of the menu, and an NPC whose contact
@@ -2142,7 +2144,8 @@ sanctionner, ne jamais journaliser le contenu**. Le `t` fait **1 octet** — ce 
   `AddHpByItem`/`AddMpByItem` (509/510, montant = `var3`) rend PV/PM, sinon `ISkillCastService.ApplyItemSkill`
   lance un buff ou un soin sans garde d'apprentissage. `DevConsole/item-use.73.json`
   (`tools/export_item_use_catalog.py`, 1 788 consommables Epic 7) recouvre les champs de la base et porte
-  ces compétences de récupération.
+  ces compétences de récupération. **Sacs** (effet 94 `GenerateItem`, 982 objets) : contenu tiré **avant** la consommation
+  (objet, groupe de butin ou rupees), contenu inconnu = `NotActable` et sac gardé (fiche, *Sacs*).
 - **Parchemin et plumes de retour** (fiche, fin) : leur sort (6007/6020/6021, `SkillCastKind.Return`) est **incanté** par
   `ISkillCastService.CastItemSkill` avant la consommation (`CastSkill` de `onItemUseEffect`), le parchemin est dépensé à
   l'utilisation, une plume au moment du sort (`ReturnItems`), qui laisse une plume de retour arrière (910009, position dans

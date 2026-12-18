@@ -474,3 +474,20 @@ compétences de joueur aux mêmes effets (3806/53806 en 304, 3209 en 401) devien
 reste refusée faute de lecture du sac côté sort. Le parchemin d'apprivoisement 491008 **n'existe pas** dans le client 7.3
 (`db_item.rdb`) : rien à porter. Tests : `ItemSkillTests`, `ReturnItemTests`.
 
+
+## Sacs : effet 94 `GENERATE_ITEM` (2026-12-18)
+
+`StructCreature.cpp:4648` (source officielle). 982 objets le portent, dont les sacs de Luna Chips 690321 (500) et 690322
+(1 000) ; ils étaient consommés sans rien donner. Par emplacement d'effet :
+
+| `var1` | `var2` | donne |
+| --- | --- | --- |
+| > 0 | quantité | l'objet `var1` |
+| < 0 | nombre de tirages | un membre du groupe de butin par tirage, avec la quantité du membre ; un tirage vide ne donne rien |
+| 0 | montant | des rupees, `TooMuchMoney` (53) au-dessus du plafond, sac gardé |
+
+- **Tiré avant la consommation** : un contenu absent des données (objet hors client, groupe inexistant) répond
+  `NotActable` et le sac reste. Sur les 932 sacs connus du client, 5 sont dans ce cas (2011720, 2011740, 3600083-3600085).
+- Réponse par objet : 207, puis `TS_SC_RESULT(204, Success, handle)` comme l'officiel. Les tirages d'un même objet
+  empilable (bit `FLAG_JOIN`) arrivent en une pile ; elle ne rejoint pas une pile déjà dans le sac, comme partout ici.
+- Les groupes sont ceux de `monster-drops.73.json`. Tests : `ItemUseTests`. **À vérifier en jeu.**

@@ -147,7 +147,18 @@ Epic 7, tous connus du client 7.3, portent `NPC_ChipExchange_contact` (1015, 201
 - **Écart assumé** : si la quête 1032 est prête à être rendue quand l'échange arrive, l'officiel y voit un robot
   (`set_auto_user`, état 5997 pendant 24 h, changement de monde). Un joueur dont la quête se termine menu ouvert fait le
   même geste : l'échange est refusé en entier, sans punition.
-- **Non portés** : lak contre Luna Chips (`ChipExchange_Exchange_Menu`) et les deux menus de pierres éthérées.
+- **Lak contre Luna Chips** (`ChipExchange_Exchange_Menu`, `ChipExchange_Do_Exchange`) : `lak × 250 / 104` jetons
+  (375 au PNJ 7015 avec le laissez-passer), par sacs de 1 000 (690322) puis le reste en jetons (690303). Le script
+  calcule le reste en flottants (`((n / 1000) - sacs) * 1000`) : `insert_item` arrondit au millionième, sinon un jeton
+  se perdait, et un reste nul ne crée rien. Le sac s'ouvre par l'effet 94 (`253-use-item.md`, *Sacs*).
+- **Pierres éthérées** : `etherealExchange_calculator` verse la charge d'une pierre (1100501-1100508) dans celle du
+  personnage (`Characters.EtherealStoneDurability`, propriété `ethereal_stone`), plafonnée à 100 000 000, et vend la
+  pierre descendue sous 10 000 ; `Exchange_ethereal_and_accelerator_to_RP` vend les pierres vides et tous les
+  catalyseurs (1100601-1100603) aux prix du Lua. Pierre, or et objets partent en une sauvegarde, ou rien ne change
+  (l'officiel retire l'objet même quand l'or dépasse le plafond).
+- **Plusieurs piles** : `find_item` compte toutes les piles d'un objet alors que le script ne nomme que la première.
+  `delete_item` prend donc aussi dans les autres piles d'un objet empilable, que l'officiel aurait réunies en une.
+- `get_item_name` rend le nom anglais et non `@id` : le menu colle la charge derrière le nom. Rendu à voir en jeu.
 - **Capacité de lak** (`StructPlayer::onItemWearEffect`, `CalculateStat.cpp:5338`) : effet passif 27 d'un objet porté,
   `var1 + var2 × (niveau + 10 × amélioration)`, sauf drapeau `ITEM_FLAG_NON_CHAOS_STONE` (bit 30). Les 516 colliers connus du client ont
   `var1 = 0` et `var2 = 500` ; seul `var1` était lu, la capacité restait donc à 500 pour tous.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Navislamia.Game.DataAccess.Entities.Telecaster;
 using Navislamia.Game.DataAccess.Entities.Enums;
@@ -33,13 +34,18 @@ public class ItemUseService : IItemUseService
     private readonly Stats.IStateCatalog _stateCatalog;
     private readonly IEquipmentService _equipment;
     private readonly IPkFieldService _pkFields;
+    private readonly Auction.IAuctionCatalog _names;
+    private readonly IMonsterDropCatalog _drops;
 
     public ItemUseService(ICharacterService characterService, IItemUseCatalog catalog,
         IPetSummonService petSummon, ISkillCastService states, IStatService stats,
         Progression.ITitleService titles = null, Huntaholic.IHuntaholicCatalog huntaholics = null,
         IRecallFeatherService recall = null, Stats.IStateCatalog stateCatalog = null,
-        IEquipmentService equipment = null, IPkFieldService pkFields = null)
+        IEquipmentService equipment = null, IPkFieldService pkFields = null,
+        Auction.IAuctionCatalog names = null, IMonsterDropCatalog drops = null)
     {
+        _names = names;
+        _drops = drops;
         _stateCatalog = stateCatalog;
         _equipment = equipment;
         _pkFields = pkFields;
@@ -170,6 +176,17 @@ public class ItemUseService : IItemUseService
             }
         }
 
+        // GENERATE_ITEM is drawn before anything is spent: a bag whose content does not exist here is refused and kept.
+        var generated = new List<(int Code, long Count)>();
+        long generatedGold = 0;
+        if (hasFields && !TryPlanGenerated(fields, generated, out generatedGold))
+        {
+            _logger.Warning("Item {resourceId} of {clientTag} generates an item this server does not have: refused",
+                item.ItemResourceId, client.ClientTag);
+            client.SendResult(UseItemRequestId, (ushort)ResultCode.NotActable, value);
+            return;
+        }
+
         // TOGGLE_STATE (a ride item): on, off, or refused before anything else happens.
         if (hasFields && fields.StateId is > 0 && HasEffect(fields, ItemEffectInstant.ToggleState))
         {
@@ -214,6 +231,12 @@ public class ItemUseService : IItemUseService
             }
         }
 
+        if (generatedGold > 0 && !info.TryCreditGold(generatedGold, GoldRules.MaxCarried))
+        {
+            client.SendResult(UseItemRequestId, (ushort)ResultCode.TooMuchMoney, value);
+            return;
+        }
+
         // NGemity erases the unit inside Player::UseItem, so the stack update (TS_SC_UPDATE_ITEM_COUNT,
         // or TS_SC_DESTROY_ITEM for the last unit) leaves before the result. A return feather is spent when its
         // spell fires instead (StructPlayer::UseItem's item code list, StructPlayer.cpp:3836-3852).
@@ -228,6 +251,7 @@ public class ItemUseService : IItemUseService
             {
                 _logger.Error(exception, "Could not consume item {itemHandle} for {clientTag}",
                     request.ItemHandle, client.ClientTag);
+                info.AddGold(-generatedGold);
                 client.SendResult(UseItemRequestId, (ushort)ResultCode.DBError, value);
                 return;
             }
@@ -235,6 +259,7 @@ public class ItemUseService : IItemUseService
             // The item can vanish between the read and the consumption (a concurrent erase).
             if (remaining is null)
             {
+                info.AddGold(-generatedGold);
                 client.SendResult(UseItemRequestId, (ushort)ResultCode.NotExist, value);
                 return;
             }
@@ -258,6 +283,13 @@ public class ItemUseService : IItemUseService
             }
             ApplyEffects(client, fields, request.TargetHandle);
         }
+
+        if (generatedGold > 0)
+        {
+            client.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "gold", info.CharacterGold));
+        }
+
+        await GiveGeneratedAsync(client, generated);
         _logger.Debug("{clientTag} used item {resourceId} (handle {itemHandle}, target {targetHandle})",
             client.ClientTag, item.ItemResourceId, request.ItemHandle, request.TargetHandle);
         // UpdateTitleConditionByItemUse (StructPlayer::UseItem).
@@ -326,6 +358,81 @@ public class ItemUseService : IItemUseService
         }
 
         return ResultCode.Success;
+    }
+
+    /// <summary>
+    /// <c>ITEM_EFFECT_INSTANT::GENERATE_ITEM</c> (<c>StructCreature.cpp:4648</c>): <c>var2</c> units of item <c>var1</c>,
+    /// <c>var2</c> draws of drop group <c>var1</c> when it is negative (a blank draw gives nothing), <c>var2</c> rupees
+    /// when it is 0. False when an item or a group is not in this server's data.
+    /// </summary>
+    private bool TryPlanGenerated(Navislamia.Game.DataAccess.Repositories.Interfaces.ItemUseFields fields,
+        List<(int Code, long Count)> items, out long gold)
+    {
+        gold = 0;
+        foreach (var (types, codes, counts) in new[] { (fields.BaseTypes, fields.BaseVar1, fields.BaseVar2),
+                     (fields.OptTypes, fields.OptVar1, fields.OptVar2) })
+        {
+            if (types is null || codes is null || counts is null) continue;
+            for (var i = 0; i < Math.Min(types.Length, Math.Min(codes.Length, counts.Length)); i++)
+            {
+                if ((ItemEffectInstant)types[i] != ItemEffectInstant.GenerateItem || counts[i] < 1) continue;
+                var code = (int)codes[i];
+                var count = (long)counts[i];
+                if (code == 0)
+                {
+                    gold += count;
+                }
+                else if (code > 0)
+                {
+                    if (!IsKnown(code)) return false;
+                    items.Add((code, count));
+                }
+                else
+                {
+                    if (_drops?.Groups.ContainsKey(code) != true) return false;
+                    for (var draw = 0; draw < count; draw++)
+                    {
+                        if (DropRoll.TryResolveGroup(code, _drops.Groups, Random.Shared, out var drawn, out var drawnCount)
+                            && drawnCount > 0 && IsKnown(drawn))
+                        {
+                            // PushItem joins the draws of a joinable item into one pile.
+                            var pile = ItemObtainedNotice.IsJoinable(_catalog.UseFlags(drawn), ItemFlag.None)
+                                ? items.FindIndex(item => item.Code == drawn) : -1;
+                            if (pile < 0) items.Add((drawn, drawnCount));
+                            else items[pile] = (drawn, items[pile].Count + drawnCount);
+                        }
+                    }
+                }
+            }
+        }
+
+        return true;
+
+        bool IsKnown(int code) => _names?.TryGetItem(code, out _) == true;
+    }
+
+    /// <summary>The official answers each item by a TM_CS_TAKE_ITEM success, which is the client's "obtained" line.</summary>
+    private async Task GiveGeneratedAsync(GameClient client, List<(int Code, long Count)> items)
+    {
+        foreach (var (code, count) in items)
+        {
+            try
+            {
+                var added = await _characterService.AddItemAsync(client.ConnectionInfo.CharacterName, code, count);
+                if (added is null) continue;
+                foreach (var frame in GameCharacterPackets.BuildInventory(new[] { added }))
+                {
+                    client.Connection.Send(frame);
+                }
+
+                client.SendResult((ushort)GamePackets.TM_CS_TAKE_ITEM, (ushort)ResultCode.Success, unchecked((int)added.Id));
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Could not give {count} of generated item {code} to {clientTag}", count, code,
+                    client.ClientTag);
+            }
+        }
     }
 
     private static bool HasEffect(Navislamia.Game.DataAccess.Repositories.Interfaces.ItemUseFields fields,
