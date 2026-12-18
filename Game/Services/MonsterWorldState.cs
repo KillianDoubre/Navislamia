@@ -1239,6 +1239,89 @@ public partial class MonsterWorldState
         }
     }
 
+    /// <summary>Reduces <paramref name="enemy"/>'s hate by <paramref name="percent"/> (0..100) and <paramref name="flat"/>, re-selecting the top target if needed.</summary>
+    public void ReduceHate(long instanceId, GameClient enemy, float percent, int flat = 0)
+    {
+        if (enemy is null) return;
+        lock (_stateLock)
+        {
+            if (!_hate.TryGetValue(instanceId, out var list) || !list.TryGetValue(enemy, out var held) || held <= 0)
+            {
+                return;
+            }
+
+            var reduction = (int)(held * Math.Clamp(percent, 0f, 100f) / 100f) + Math.Max(0, flat);
+            var next = Math.Max(0, held - reduction);
+            list[enemy] = next;
+
+            if (_aggro.TryGetValue(instanceId, out var current) && current.Enemy == enemy)
+            {
+                GameClient best = enemy;
+                var bestHate = next;
+                foreach (var (candidate, value) in list)
+                {
+                    if (value > bestHate)
+                    {
+                        best = candidate;
+                        bestHate = value;
+                    }
+                }
+
+                _aggro[instanceId] = current with { Enemy = best };
+                _targetHate[instanceId] = bestHate;
+            }
+        }
+    }
+
+    /// <summary>Forces a monster to target <paramref name="enemy"/> (provoke/taunt), ensuring its hate is at least above the current target's.</summary>
+    public void ForceAggro(long instanceId, GameClient enemy, int bonusHate = 0)
+    {
+        if (enemy is null) return;
+        lock (_stateLock)
+        {
+            if (_respawnAt.ContainsKey(instanceId)) return;
+            if (!_hate.TryGetValue(instanceId, out var list))
+            {
+                list = new Dictionary<GameClient, int>();
+                _hate[instanceId] = list;
+            }
+
+            var currentTop = _targetHate.GetValueOrDefault(instanceId);
+            var held = list.GetValueOrDefault(enemy);
+            var hate = (int)Math.Clamp(Math.Max((long)held, (long)currentTop + 1L) + Math.Max(0, bonusHate), 1L, int.MaxValue);
+            list[enemy] = hate;
+            SetAggro(instanceId, enemy);
+            _targetHate[instanceId] = hate;
+        }
+    }
+
+    /// <summary>Pushes a living monster away from (<paramref name="fromX"/>, <paramref name="fromY"/>) by <paramref name="distance"/> when the destination is walkable.</summary>
+    public bool TryKnockback(long instanceId, float fromX, float fromY, float distance, out float destX, out float destY)
+    {
+        destX = 0;
+        destY = 0;
+        if (distance <= 0) return false;
+        lock (_stateLock)
+        {
+            if (_respawnAt.ContainsKey(instanceId)) return false;
+            var (mx, my) = CurrentPosition(instanceId);
+            var dx = mx - fromX;
+            var dy = my - fromY;
+            var len = MathF.Sqrt(dx * dx + dy * dy);
+            if (len < 0.001f) { dx = 1f; dy = 0f; len = 1f; }
+            destX = mx + dx / len * distance;
+            destY = my + dy / len * distance;
+            if (!_collision.IsEmpty && (_collision.IsBlocked(destX, destY) || _collision.IsWalkBlocked(mx, my, destX, destY)))
+            {
+                return false;
+            }
+
+            var now = ServerClock.Now;
+            _movement[instanceId] = new Movement(destX, destY, destX, destY, 0, now, now);
+            return true;
+        }
+    }
+
     /// <summary>
     /// <c>StructMonster::findNextEnemy</c>: the current target is struck off the hate list and the most hated
     /// remaining enemy becomes the target. False, with the whole aggro cleared, when nobody is left.

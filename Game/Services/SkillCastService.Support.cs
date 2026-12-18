@@ -22,9 +22,11 @@ public partial class SkillCastService
     }
 
     private static bool IsSupport(CastableBuffFields fields) => fields.Kind is SkillCastKind.Buff or SkillCastKind.Heal;
-    private static bool IsRegionHeal(CastableBuffFields fields) => fields.EffectType is 508 or 521;
+    private static bool IsRegionHeal(CastableBuffFields fields) => fields.EffectType is 508 or 521 or 522;
     private static float SupportRadius(CastableBuffFields fields) => Math.Max(0,
-        IsRegionHeal(fields) ? SupportVar(fields, 10) * CombatRange.PlayerUnitSize : fields.ValidRange * CombatRange.PlayerUnitSize);
+        IsRegionHeal(fields) ? SupportVar(fields, 10) * CombatRange.PlayerUnitSize
+            : IsGroundHealZone(fields.EffectType) ? Math.Max(SupportVar(fields, 9), fields.ValidRange) * CombatRange.PlayerUnitSize
+            : fields.ValidRange * CombatRange.PlayerUnitSize);
     private static float SupportVar(CastableBuffFields fields, int index) =>
         fields.Vars is { } values && values.Length > index ? (float)values[index] : 0;
 
@@ -128,8 +130,22 @@ public partial class SkillCastService
         var request = cast.Request; var fields = cast.Fields;
         if (!ValidateSupport(caster, request, fields, now, out _))
         { SendSkill(caster, request, fields.Kind, -1, SkillPacketType.Cancel, 0, 0); return; }
+        if (IsGroundHealZone(fields.EffectType))
+        {
+            ScheduleGroundHealZone(caster, request, fields, cast.SkillLevel, now);
+            SendSupportFire(caster, request, Array.Empty<SkillHit>(), Array.Empty<SupportTarget>(), SupportRadius(fields));
+            SendSkill(caster, request, fields.Kind, -1, SkillPacketType.Complete, 0, 0);
+            cast.Item?.OnFire?.Invoke(caster);
+            if (cast.Item is not null) return;
+            var zoneCooldown = BuffCurve.CooldownTicks(fields, cast.SkillLevel);
+            caster.Connection.Send(GameCharacterPackets.BuildSkillList(caster.ConnectionInfo.CharacterHandle,
+                new[] { new SkillListEntry(request.SkillId, cast.SkillLevel, zoneCooldown, zoneCooldown) }));
+            return;
+        }
         var targets = SelectSupportTargets(caster, request.Target, fields, now);
-        var hits = ApplySupportEffects(caster, targets, fields, cast.SkillLevel, now);
+        var hits = IsChainHeal(fields.EffectType)
+            ? ApplyChainHeal(caster, SupportAnchor(caster, request.Target), fields, cast.SkillLevel, now)
+            : ApplySupportEffects(caster, targets, fields, cast.SkillLevel, now);
         SendSupportFire(caster, request, hits, targets, SupportRadius(fields));
         SendSkill(caster, request, fields.Kind, -1, SkillPacketType.Complete, 0, 0);
         cast.Item?.OnFire?.Invoke(caster);
@@ -149,8 +165,16 @@ public partial class SkillCastService
             if (fields.Kind == SkillCastKind.Buff)
             {
                 var end = unchecked(now + BuffCurve.DurationTicks(fields, level));
-                if (ApplySupportState(target, fields.StateId, fields.SkillId,
-                    BuffCurve.StateLevel(fields, level), now, end, caster.ConnectionInfo.CharacterHandle))
+                var appliedAny = false;
+                foreach (var (stateId, _) in ResolveSkillStates(fields))
+                {
+                    if (ApplySupportState(target, stateId, fields.SkillId,
+                        BuffCurve.StateLevel(fields, level), now, end, caster.ConnectionInfo.CharacterHandle))
+                    {
+                        appliedAny = true;
+                    }
+                }
+                if (appliedAny)
                 {
                     RefreshSupportStats(target);
                     NotifySkillHit(new Combat.CombatActor(caster), new Combat.CombatActor(target.Owner, target.Summon?.Handle ?? 0), fields);
@@ -178,20 +202,62 @@ public partial class SkillCastService
     }
 
     private SkillHit HealSupport(GameClient caster, SupportTarget target, CastableBuffFields fields, int level,
-        float? casterMagic = null, uint casterSummon = 0)
+        float? casterMagic = null, uint casterSummon = 0, float scale = 1f)
     {
         var magic = casterMagic ?? _statService.Compute(caster.ConnectionInfo).Total.MagicPoint;
         var stats = target.Summon?.Stats ?? _statService.Compute(target.Owner.ConnectionInfo).Total;
-        var hpAmount = fields.EffectType is 505 or 508
-            ? magic * (SupportVar(fields, 0) + SupportVar(fields, 1) * level) + SupportVar(fields, 2) * level
-                + stats.MaxHp * SupportVar(fields, 3) * level
-            : fields.EffectType == 521
-                ? magic * (SupportVar(fields, 0) + SupportVar(fields, 1) * level) + SupportVar(fields, 2)
-                    + SupportVar(fields, 3) * level + stats.MaxHp * (SupportVar(fields, 4) + SupportVar(fields, 5) * level)
-                : HealCurve.Amount(fields.Vars, level, magic, stats.MaxHp);
-        var mpAmount = fields.EffectType is 505 or 508
-            ? magic * (SupportVar(fields, 5) + SupportVar(fields, 6) * level) + SupportVar(fields, 7) * level
-                + stats.MaxMp * SupportVar(fields, 8) * level : 0;
+        float hpAmount;
+        float mpAmount = 0;
+        switch (fields.EffectType)
+        {
+            case 505 or 508:
+                hpAmount = magic * (SupportVar(fields, 0) + SupportVar(fields, 1) * level) + SupportVar(fields, 2) * level
+                    + stats.MaxHp * SupportVar(fields, 3) * level;
+                mpAmount = magic * (SupportVar(fields, 5) + SupportVar(fields, 6) * level) + SupportVar(fields, 7) * level
+                    + stats.MaxMp * SupportVar(fields, 8) * level;
+                break;
+            case 521:
+                hpAmount = magic * (SupportVar(fields, 0) + SupportVar(fields, 1) * level) + SupportVar(fields, 2)
+                    + SupportVar(fields, 3) * level + stats.MaxHp * (SupportVar(fields, 4) + SupportVar(fields, 5) * level);
+                break;
+            case 502:
+                hpAmount = SupportVar(fields, 2) + SupportVar(fields, 3) * level + magic * Math.Max(0f, SupportVar(fields, 0));
+                break;
+            case 507:
+                hpAmount = stats.MaxHp * (SupportVar(fields, 0) + SupportVar(fields, 3) * level) + SupportVar(fields, 4)
+                    + SupportVar(fields, 11) * level;
+                mpAmount = stats.MaxMp * SupportVar(fields, 8) + SupportVar(fields, 9);
+                break;
+            case 512:
+                hpAmount = 0;
+                mpAmount = SupportVar(fields, 0) + SupportVar(fields, 1) * level + SupportVar(fields, 3) + SupportVar(fields, 5) * level;
+                break;
+            case 522:
+                hpAmount = stats.MaxHp * Math.Max(SupportVar(fields, 5), SupportVar(fields, 0) + SupportVar(fields, 1) * level);
+                break;
+            case 353:
+                hpAmount = SupportVar(fields, 0) + SupportVar(fields, 1) * level + magic * Math.Max(0f, SupportVar(fields, 11));
+                mpAmount = SupportVar(fields, 2) + SupportVar(fields, 3) * level;
+                break;
+            case 32063:
+                hpAmount = magic * Math.Max(0.25f, SupportVar(fields, 0) + SupportVar(fields, 1) * level)
+                    + stats.MaxHp * SupportVar(fields, 2) * level;
+                break;
+            case 32261:
+                hpAmount = SupportVar(fields, 0) * level + stats.MaxHp * SupportVar(fields, 2) * level;
+                mpAmount = SupportVar(fields, 4) * level + stats.MaxMp * SupportVar(fields, 6) * level;
+                break;
+            default:
+                hpAmount = HealCurve.Amount(fields.Vars, level, magic, stats.MaxHp);
+                break;
+        }
+        var healRatios = casterSummon == 0 ? PassiveModifiers.Heals(caster.ConnectionInfo.RulePassives) : HealRatios.None;
+        var casterStates = casterSummon != 0 && Array.Find(caster.ConnectionInfo.Summons, s => s.Handle == casterSummon) is { } cs
+            ? ActiveStatesOf(cs) : ActiveStatesOf(caster.ConnectionInfo);
+        var targetStates = target.Summon is { } ts ? ActiveStatesOf(ts) : ActiveStatesOf(target.Owner.ConnectionInfo);
+        var (stateHealMult, stateHealFlat) = Combat.StateCombatModifiers.HealBonus(casterStates, targetStates);
+        if (hpAmount > 0) hpAmount = (hpAmount * healRatios.Hp + stateHealFlat) * stateHealMult * scale;
+        mpAmount *= healRatios.Mp * scale;
         int hp, mp, addedHp, addedMp;
         lock (target.Summon?.BuffLock ?? target.Owner.ConnectionInfo.ProgressLock)
         {
@@ -203,10 +269,21 @@ public partial class SkillCastService
             if (target.Summon is { } summon) { summon.Hp = hp; summon.Mp = mp; }
             else { target.Owner.ConnectionInfo.CharacterHp = hp; target.Owner.ConnectionInfo.CharacterMp = mp; }
         }
-        SendSupportProperty(target, "hp", hp);
-        if (fields.EffectType is 505 or 508) SendSupportProperty(target, "mp", mp);
+        if (addedHp > 0 || mpAmount <= 0) SendSupportProperty(target, "hp", hp);
+        var hasMp = fields.EffectType is 505 or 508 or 507 or 512 or 32261 or 353 && mpAmount > 0;
+        if (hasMp) SendSupportProperty(target, "mp", mp);
+        if (fields.EffectType is 502 or 507 && fields.StateId > 0)
+        {
+            var now = ServerClock.Now;
+            var end = unchecked(now + BuffCurve.DurationTicks(fields, level));
+            if (ApplySupportState(target, fields.StateId, fields.SkillId, BuffCurve.StateLevel(fields, level), now, end,
+                casterSummon != 0 ? casterSummon : caster.ConnectionInfo.CharacterHandle))
+            {
+                RefreshSupportStats(target);
+            }
+        }
         _monsterState.AddHateFromHelp(target.Owner, caster,
-            HateRules.SkillHate(fields.HateMod, fields.HateBasic, fields.HatePerSkl, level, addedHp), casterSummon);
+            HateRules.SkillHate(fields.HateMod, fields.HateBasic, fields.HatePerSkl, level, addedHp + addedMp), casterSummon);
         if (target.Summon is not null && _creatures is not null)
         {
             Creatures.CreatureCard card;
@@ -214,7 +291,7 @@ public partial class SkillCastService
                 .FirstOrDefault(c => c.SummonHandle == target.Handle);
             if (card is not null) _creatures.SetSummonVitals(target.Owner, card, hp, mp);
         }
-        return new SkillHit(fields.EffectType is 505 or 508 ? SkillHitType.AddHpMpSp : SkillHitType.AddHp,
+        return new SkillHit(hasMp ? SkillHitType.AddHpMpSp : SkillHitType.AddHp,
             target.Handle, hp, addedHp, IncMp: addedMp, TargetMp: mp);
     }
 

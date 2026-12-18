@@ -76,6 +76,18 @@ public class BuffCatalog : IBuffCatalog
 
     /// <inheritdoc cref="RespawnMonsterWithDiffCode"/>
     public const int RemoveBadStateEffect = 401;
+    public const int RemoveGoodStateEffect = 402;
+    public const int RemoveBadStateWithStateEffect = 30601;
+    public const int RegionHealGroundEffect = 353;
+    public const int HealMpEffect = 512;
+    public const int HealPercentEffect = 507;
+    public const int HealByTargetHpEffect = 502;
+    public const int HealAreaPercentEffect = 522;
+    public const int ChainHealEffect = 32063;
+    public const int EnergyHealEffect = 32261;
+    public const int RecallSummonEffect = 605;
+    public const int CorpseExplosionEffect = 1001;
+    public const int CreateItemEffect = 9001;
 
     /// <summary><c>SKILL_TOWN_PORTAL</c>, <c>SKILL_RETURN_FEATHER</c>, <c>SKILL_RETURN_BACK_FEATHER</c> (StructSkill.h:323-338).</summary>
     public const int TownPortalSkill = 6007;
@@ -93,7 +105,12 @@ public class BuffCatalog : IBuffCatalog
 
     public static readonly int[] CastableEffectTypes =
     {
-        0, 125, 30003, 30006, MagicSingleDamage, AddState, AddRegionState, AddHp, AddHpMp, AddRegionHpMp, AddRegionHp, ToggleAura, ToggleDifferentialAura,
+        0, 117, 125, 151, 152, 233, 234, 235, 237, 239, 240, 265, 267, 273,
+        307, 310, 311, 313, 353, 381, 382, 384, 402, 502, 507, 511, 512, 522, 605,
+        900, 901, 903, 904, 1001, 9001,
+        30002, 30003, 30004, 30006, 30008, 30009, 30015, 30017, 30018, 30019, 30020,
+        30601, 30701, 32021, 32062, 32063, 32251, 32261,
+        MagicSingleDamage, AddState, AddRegionState, AddHp, AddHpMp, AddRegionHpMp, AddRegionHp, ToggleAura, ToggleDifferentialAura,
         PhysicalSingleDamage, ActivateFieldProp, Summon, Unsummon, Taming, Resurrection, ResurrectionWithRecover,
         InstanceGameEffect, RegionHealByFieldProp, AreaEffectHealByFieldProp,
         RespawnMonsterWithDiffCode, CastingCancelWithAddState, AddStateByUsingItem, RemoveBadStateEffect,
@@ -174,7 +191,9 @@ public class BuffCatalog : IBuffCatalog
                 or SkillCastKind.ActivateProp or SkillCastKind.PropHeal or SkillCastKind.Summon or SkillCastKind.Unsummon
                 or SkillCastKind.Taming or SkillCastKind.Resurrection or SkillCastKind.InstanceGame or SkillCastKind.Energy
                 or SkillCastKind.Return or SkillCastKind.RemoveBadState or SkillCastKind.CastingCancel
-                or SkillCastKind.RespawnMonster)
+                or SkillCastKind.RespawnMonster or SkillCastKind.Hate or SkillCastKind.Trap
+                or SkillCastKind.RecallSummon or SkillCastKind.CorpseExplosion or SkillCastKind.CreateItem)
+            && row.EffectType is not (310 or 311)
             && (row.StateId is null || row.StateId == 0))
         {
             return false;
@@ -266,10 +285,16 @@ public class BuffCatalog : IBuffCatalog
 
         switch (row.EffectType)
         {
-            case RemoveBadStateEffect: kind = SkillCastKind.RemoveBadState; return true;
+            case RemoveBadStateEffect or RemoveGoodStateEffect or RemoveBadStateWithStateEffect:
+                kind = SkillCastKind.RemoveBadState; return true;
             case CastingCancelWithAddState: kind = SkillCastKind.CastingCancel; return true;
             case RespawnMonsterWithDiffCode: kind = SkillCastKind.RespawnMonster; return true;
             case AddStateByUsingItem: kind = SkillCastKind.StateByItem; return true;
+            case 900 or 901 or 903 or 904: kind = SkillCastKind.Hate; return true;
+            case 381 or 382 or 384: kind = SkillCastKind.Trap; return true;
+            case RecallSummonEffect: kind = SkillCastKind.RecallSummon; return true;
+            case CorpseExplosionEffect: kind = SkillCastKind.CorpseExplosion; return true;
+            case CreateItemEffect: kind = SkillCastKind.CreateItem; return true;
         }
 
         // The return items' spells, dispatched on their ids too (StructSkill.cpp:2748-2759).
@@ -287,10 +312,10 @@ public class BuffCatalog : IBuffCatalog
             return row.EffectType == InstanceGameEffect;
         }
 
-        // A resurrection on a character (tf_avatar): 6013, the creature scroll's skill, targets summons only.
+        // A resurrection on a character (tf_avatar) or on a summon (4202 / tf_summon).
         if (row.EffectType is Resurrection or ResurrectionWithRecover)
         {
-            if (!row.UseOnCharacter)
+            if (!row.UseOnCharacter && !row.UseOnSummon)
             {
                 return false;
             }
@@ -301,8 +326,9 @@ public class BuffCatalog : IBuffCatalog
 
         if (SkillAreaRules.IsSupportedDamage(row.EffectType) && row.EffectType is not (101 or 201 or 30001 or 231))
         {
-            if (!row.IsHarmful || row.Target is not (1 or 2 or 3 or 4)) return false;
-            if (!SkillAreaRules.IsArea(row.EffectType) && row.Target != 1) return false;
+            if (!row.IsHarmful && row.EffectType is not (261 or 267 or 30011)) return false;
+            if (row.Target is not (1 or 2 or 3 or 4 or 6 or 31 or 41)) return false;
+            if (!SkillAreaRules.IsArea(row.EffectType) && row.Target is not (1 or 6 or 41)) return false;
             kind = SkillAreaRules.IsMagical(row.EffectType)
                 ? SkillCastKind.MagicAttack : SkillCastKind.PhysicalAttack;
             return true;
@@ -322,7 +348,9 @@ public class BuffCatalog : IBuffCatalog
             return true;
         }
 
-        if (row.EffectType is AddHp or AddHpMp or AddRegionHpMp or AddRegionHp)
+        if (row.EffectType is AddHp or AddHpMp or AddRegionHpMp or AddRegionHp
+            or RegionHealGroundEffect or HealByTargetHpEffect or HealPercentEffect
+            or HealMpEffect or HealAreaPercentEffect or ChainHealEffect or EnergyHealEffect)
         {
             if (row.IsHarmful || !SupportedTargets.Contains(row.Target))
             {
@@ -333,15 +361,14 @@ public class BuffCatalog : IBuffCatalog
             return true;
         }
 
-        if (row.EffectType is not (AddState or AddRegionState))
+        if (row.EffectType is not (AddState or AddRegionState or 307 or 310 or 311 or 313))
         {
             return false;
         }
 
         if (row.IsHarmful)
         {
-            // A debuff is aimed at one monster; a harmful region skill would need area resolution.
-            if (row.Target != (int)SkillTarget.Target)
+            if (row.Target is not (1 or 2 or 3 or 4 or 6 or 31))
             {
                 return false;
             }

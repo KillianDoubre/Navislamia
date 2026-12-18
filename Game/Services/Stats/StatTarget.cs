@@ -46,5 +46,20 @@ public enum StatTarget
     EarthResistance,
     LightResistance,
     DarkResistance,
-    MaxSp
+    MaxSp,
+    PerfectBlock,
+    PhysicalDefIgnore,
+    PhysicalDefIgnoreRatio,
+    MagicalDefIgnore,
+    MagicalDefIgnoreRatio,
+    PhysicalPenetration,
+    PhysicalPenetrationRatio,
+    MagicalPenetration,
+    MagicalPenetrationRatio,
+
+    /// <summary><c>STATUS_HP_REGEN_STOPPED</c>: above 0, the HP stop regenerating.</summary>
+    HpRegenStop,
+
+    /// <summary><c>STATUS_MP_REGEN_STOPPED</c>.</summary>
+    MpRegenStop
 }

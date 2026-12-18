@@ -8,6 +8,30 @@ public interface ICombatService
         uint attackType = Combat.EnergyProcs.NormalAttack, int element = 0, bool attackProcs = true, int skillId = 0) { }
     void NotifyDeath(Combat.CombatActor killer, Combat.CombatActor victim) { }
 
+    /// <summary>What the states and the passives of both sides do to one hit.</summary>
+    Stats.HitModifiers ModifiersOf(Combat.CombatActor attacker, Combat.CombatActor target, Stats.HitNature nature,
+        bool ranged = false) => Stats.HitModifiers.None;
+
+    /// <summary>The extra damage the attacker's states add to a skill hit that landed.</summary>
+    int AdditionalSkillDamage(Combat.CombatActor attacker, Combat.CombatActor target, HitResult hit, Stats.HitNature nature,
+        int element) => 0;
+
+    /// <summary>The extra damage the attacker's states add to a hit that landed, shared out by element.</summary>
+    int AdditionalDamageOf(Combat.CombatActor attacker, Combat.CombatActor target, HitResult hit, Stats.HitNature nature,
+        int element, bool ranged, ref int[] elemental) => 0;
+
+    /// <summary>A skill hit that skips some of the rolls or the defence (a drain, an execution).</summary>
+    HitResult RollHit(GameClient client, long instanceId, float baseDamage, DamageKind kind, int accuracyBonus,
+        int criticalBonus, int element, HitIgnore ignore) =>
+        RollHit(client, instanceId, baseDamage, kind, accuracyBonus, criticalBonus, element);
+
+    /// <inheritdoc cref="RollHit(GameClient,long,float,DamageKind,int,int,int,HitIgnore)"/>
+    HitResult RollPlayerHit(GameClient attacker, GameClient target, float damage, DamageKind kind, int accuracy, int critical,
+        int element, HitIgnore ignore) => RollPlayerHit(attacker, target, damage, kind, accuracy, critical, element);
+
+    /// <summary><c>RemoveMonsterFromWorld</c>: a corpse a skill consumed leaves at once instead of after its animation.</summary>
+    bool RemoveCorpse(long instanceId) => false;
+
     /// <summary>The duel/PK relation used to exclude hostile players from beneficial skills.</summary>
     bool ArePlayerEnemies(GameClient attacker, GameClient target) => false;
     void OnPkEnabled(GameClient client) { }
@@ -61,7 +85,7 @@ public interface ICombatService
     /// </summary>
     /// <summary>The same, the raw damage multiplied by the defender's hunting expertise against the monster's type.</summary>
     HitResult RollMonsterHitOn(long instanceId, Stats.StatBlock defender, int defenderLevel, float damageTaken,
-        out uint intervalTicks) => RollMonsterHitOn(instanceId, defender, defenderLevel, out intervalTicks);
+        out uint intervalTicks, Combat.CombatActor defenderActor = default) => RollMonsterHitOn(instanceId, defender, defenderLevel, out intervalTicks);
 
     HitResult RollMonsterHitOn(long instanceId, Stats.StatBlock defender, int defenderLevel, out uint intervalTicks)
     {

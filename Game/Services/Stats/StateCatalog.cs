@@ -15,7 +15,7 @@ namespace Navislamia.Game.Services.Stats;
 /// The values are six <c>(mask, base, perLevel)</c> triplets and <c>amount = base + perLevel * level</c>,
 /// which the reference emulator's <c>SEF_PARAMETER_INC</c> branch applies in exactly that order. Triplets
 /// 0, 1, 4 and 5 address ParameterA (the decoded bitset); triplets 2 and 3 address ParameterB, which is
-/// decoded for elemental resistances (bits 0..6), as it is for item effects.
+/// decoded by <see cref="ParameterBitset.DecodeSecond"/>, as it is for item effects.
 /// <para>
 /// <c>StateResource.effect_type</c> is a different value space from <c>SkillResource.effect_type</c>:
 /// here 1 is a flat add and 2 a percentage.
@@ -25,6 +25,8 @@ public class StateCatalog : IStateCatalog
 {
     public const int ParameterInc = 1;
     public const int ParameterAmp = 2;
+    public const int ShieldParamAmp = 4;
+    public const int SyncedParamAmp = 8;
 
     /// <summary>
     /// <c>EF_AMP_AND_INC_ITEM_CHANCE</c> (201, the Grace's state 314101): <c>fItemChance += (v0 + v1 × level) × 100</c>
@@ -32,7 +34,7 @@ public class StateCatalog : IStateCatalog
     /// </summary>
     public const int AmpAndIncItemChance = 201;
 
-    public static readonly int[] SupportedEffectTypes = { ParameterInc, ParameterAmp, AmpAndIncItemChance };
+    public static readonly int[] SupportedEffectTypes = { ParameterInc, ParameterAmp, ShieldParamAmp, SyncedParamAmp, AmpAndIncItemChance };
 
     private static readonly int[] ParameterTriplets = { 0, 1, 2, 3, 4, 5 };
 
@@ -80,7 +82,7 @@ public class StateCatalog : IStateCatalog
         row.DuplicateGroups ?? Array.Empty<int>(),
         int.TryParse(row.ReiterationCount, System.Globalization.NumberStyles.Integer,
             System.Globalization.CultureInfo.InvariantCulture, out var count) ? count : 0,
-        row.StateTimeType, row.EffectType, row.Values ?? Array.Empty<decimal>());
+        row.StateTimeType, row.EffectType, row.Values ?? Array.Empty<decimal>(), row.IsHarmful);
 
     public bool IsEraseOnRequest(int stateId)
     {
@@ -128,7 +130,7 @@ public class StateCatalog : IStateCatalog
             };
         }
 
-        var isPercent = state.EffectType == ParameterAmp;
+        var isPercent = state.EffectType is ParameterAmp or ShieldParamAmp or SyncedParamAmp;
         List<StateEffectTemplate> templates = null;
 
         foreach (var triplet in ParameterTriplets)
@@ -139,19 +141,9 @@ public class StateCatalog : IStateCatalog
                 break;
             }
 
-            var mask = state.Values[index];
-            var amountBase = (float)state.Values[index + 1];
-            var perLevel = (float)state.Values[index + 2];
-            if (mask <= 0 || mask > uint.MaxValue || (amountBase == 0f && perLevel == 0f))
-            {
-                continue;
-            }
-
-            foreach (var target in (triplet is 2 or 3 ? ParameterBitset.DecodeResistance((uint)mask) : ParameterBitset.Decode((uint)mask)))
-            {
-                templates ??= new List<StateEffectTemplate>();
-                templates.Add(new StateEffectTemplate(target, amountBase, perLevel, isPercent));
-            }
+            templates ??= new List<StateEffectTemplate>();
+            templates.AddRange(ParameterBitset.Templates(state.Values[index], second: triplet is 2 or 3,
+                state.Values[index + 1], state.Values[index + 2], isPercent));
         }
 
         return (IReadOnlyList<StateEffectTemplate>)templates ?? Array.Empty<StateEffectTemplate>();

@@ -35,7 +35,6 @@ public class StatService : IStatService
         var character = new CharacterEntity { Items = items?.ToArray() ?? Array.Empty<ItemEntity>() };
         SeedBelt(info, character.Items);
         info.ItemEffects = ResolveItemEffects(character);
-        info.EquippedWeapon = ResolveEquippedWeapon(character);
         SeedHands(info, character);
         RefreshPassives(info);
         info.EtherealGear = EtherealWearRules.PlayerCandidates(character.Items, info.BeltItemIds, _itemTemplates);
@@ -43,13 +42,20 @@ public class StatService : IStatService
 
     public CharacterStatResult Compute(CharacterEntity character)
     {
+        var hands = HandsOf(character);
+        var skills = SkillsOf(character);
+        var wearer = new PassiveWearer(hands.Weapon, hands.Shield, null);
         return _calculator.Compute(new StatCalculatorInput(
             (int)character.CurrentJob,
             BuildJobHistory(PreviousJobsOf(character), (int)character.CurrentJob, character.Jlv),
             character.Lv,
             ResolveItemEffects(character),
-            ResolvePassiveEffects(character, ResolveEquippedWeapon(character)),
-            TitleEffects: _titles.GetEffects(character.MainTitleId, character.SubTitleIds)));
+            ResolveEffects(skills, wearer),
+            TitleEffects: _titles.GetEffects(character.MainTitleId, character.SubTitleIds),
+            ParamEffects: ResolveParamBased(skills),
+            DualWieldMastery: Combat.DualWield.Mastery(hands.Right, hands.Left?.WeaponType, Combat.DualWield.Levels(skills)),
+            LeftHandDelta: ContributionOf(hands.Left?.Effects) - ContributionOf(hands.RightEffects),
+            UsesBow: Combat.AttackMechanics.IsRanged(hands.Right)));
     }
 
     public CharacterStatResult Compute(ConnectionInfo info)
@@ -64,7 +70,13 @@ public class StatService : IStatService
             info.PassiveEffects,
             info.BuffEffects,
             _titles.GetEffects(info.MainTitleId, info.SubTitleIds),
-            BeltRules.Combine(belt.SelectMany(card => card.CreatureEffects))));
+            BeltRules.Combine(belt.SelectMany(card => card.CreatureEffects)),
+            info.ParamEffects,
+            MainSummonStats(info),
+            Combat.DualWield.Mastery(Combat.DualWield.HandOf(info.EquippedWeapon), info.LeftHand?.WeaponType,
+                Combat.DualWield.Levels(info.LearnedSkills)),
+            ContributionOf(info.LeftHand?.Effects) - ContributionOf(info.RightWeaponEffects),
+            Combat.AttackMechanics.IsRanged(info.EquippedWeapon)));
 
         // applyItemEffect: the worn weapon's range sets the attack range (50 bare-handed, the calculator's default).
         if (info.WeaponAttackRange > 0f && result.Total is not null)
@@ -98,14 +110,13 @@ public class StatService : IStatService
         info.EtherealGear = EtherealWearRules.PlayerCandidates(character.Items, info.BeltItemIds, _itemTemplates);
         info.PreviousJobs.Clear();
         info.PreviousJobs.AddRange(PreviousJobsOf(character));
-        info.EquippedWeapon = ResolveEquippedWeapon(character);
         info.ItemEffects = ResolveItemEffects(character);
         info.MainTitleId = character.MainTitleId;
         info.SubTitleIds = SubTitlesOf(character);
         info.TitleEffects = _titles.GetEffects(character.MainTitleId, info.SubTitleIds);
         SeedHands(info, character);
-        info.PassiveEffects = ResolvePassiveEffects(character, info.EquippedWeapon);
-        RefreshBuffs(info);
+        ApplyPassives(info, SkillsOf(character));
+        RefreshBuffs(info, SkillsOf(character));
     }
 
     /// <summary>The open slots, and the session's cards slot for slot with the durability their items have now.</summary>
@@ -143,10 +154,22 @@ public class StatService : IStatService
 
     public void RefreshPassives(ConnectionInfo info)
     {
-        info.PassiveEffects = ResolveEffects(info.LearnedSkills, info.EquippedWeapon, info.WearsShield);
+        ApplyPassives(info, info.LearnedSkills);
+        // The passives bound to states (32292) are resolved with the states.
+        RefreshBuffs(info);
     }
 
-    public void RefreshBuffs(ConnectionInfo info)
+    private void ApplyPassives(ConnectionInfo info, IReadOnlyDictionary<int, byte> skills)
+    {
+        var wearer = new PassiveWearer(info.EquippedWeapon, info.WearsShield, null);
+        info.PassiveEffects = ResolveEffects(skills, wearer);
+        info.ParamEffects = ResolveParamBased(skills);
+        info.RulePassives = ResolveRules(skills, wearer);
+    }
+
+    public void RefreshBuffs(ConnectionInfo info) => RefreshBuffs(info, info.LearnedSkills);
+
+    private void RefreshBuffs(ConnectionInfo info, IReadOnlyDictionary<int, byte> skills)
     {
         ActiveBuff[] active;
         lock (info.BuffLock)
@@ -164,97 +187,123 @@ public class StatService : IStatService
         List<StatEffect> effects = null;
         foreach (var buff in active)
         {
+            if (_states.GetRule(buff.StateId).EffectType == StateCatalog.ShieldParamAmp && !info.WearsShield)
+            {
+                continue;
+            }
+
             Append(_states.Resolve(buff.StateId, buff.StateLevel), ref effects);
+        }
+
+        var activeStates = active.Select(buff => buff.StateId).ToHashSet();
+        foreach (var (skillId, level) in skills)
+        {
+            Append(_passives.ResolveWhile(skillId, level, activeStates) ?? Array.Empty<StatEffect>(), ref effects);
         }
 
         info.BuffEffects = (IReadOnlyList<StatEffect>)effects ?? Array.Empty<StatEffect>();
     }
 
-    /// <summary>The main-hand weapon's own effects and what the shield slot holds if it is not a shield.</summary>
-    private void SeedHands(ConnectionInfo info, CharacterEntity character)
+    /// <summary>What both hands hold: the main-hand weapon with its own effects, a shield, or the left hand's item.</summary>
+    private readonly record struct Hands(ItemType? Right, IReadOnlyList<StatEffect> RightEffects, float Range, bool Shield,
+        Combat.LeftHandItem Left)
     {
-        info.RightWeaponEffects = Array.Empty<StatEffect>();
-        info.LeftHand = null;
-        info.WearsShield = WearsShield(character);
-        info.WeaponAttackRange = 0f;
-        if (character.Items is null)
-        {
-            return;
-        }
+        /// <summary><c>GetWeaponClass</c>.</summary>
+        public ItemType? Weapon => Combat.DualWield.ClassOf(Right, Left?.WeaponType);
+    }
 
-        foreach (var item in character.Items)
+    private Hands HandsOf(CharacterEntity character)
+    {
+        ItemEntity right = null, left = null;
+        foreach (var item in character.Items ?? Array.Empty<ItemEntity>())
         {
-            if (item.EquippedBySummonId is not null || EtherealWearRules.Exhausted(item, _itemTemplates))
+            if (EtherealWearRules.Exhausted(item, _itemTemplates))
             {
                 continue;
             }
 
-            if (item.WearInfo == ItemWearType.Weapon)
+            if (ItemWearRules.IsWornByPlayerAt(item, ItemWearType.Weapon))
             {
-                info.RightWeaponEffects = _itemStats.GetEffects((int)item.ItemResourceId).Concat(ItemStatCatalog.RandomEffects(item)).ToArray();
-                info.WeaponAttackRange = _itemStats.GetAttackRange((int)item.ItemResourceId);
+                right ??= item;
             }
-            else if (item.WearInfo == ItemWearType.Shield)
+            else if (ItemWearRules.IsWornByPlayerAt(item, ItemWearType.Shield))
             {
-                var weapon = _itemStats.GetWeaponType((int)item.ItemResourceId);
-                if (weapon is not null || Combat.AttackMechanics.IsRanged(info.EquippedWeapon))
-                {
-                    info.LeftHand = new Combat.LeftHandItem((uint)item.Id, (int)item.ItemResourceId, weapon,
-                        item.Amount, _itemStats.GetEffects((int)item.ItemResourceId).Concat(ItemStatCatalog.RandomEffects(item)).ToArray());
-                }
+                left ??= item;
             }
         }
+
+        var weapon = right is null ? null : _itemStats.GetWeaponType((int)right.ItemResourceId);
+        var leftWeapon = left is null ? null : _itemStats.GetWeaponType((int)left.ItemResourceId);
+        return new Hands(weapon,
+            right is null ? Array.Empty<StatEffect>() : EffectsOf(right),
+            right is null ? 0f : _itemStats.GetAttackRange((int)right.ItemResourceId),
+            left is not null && _itemStats.IsShield((int)left.ItemResourceId),
+            left is not null && (leftWeapon is not null || Combat.AttackMechanics.IsRanged(weapon))
+                ? new Combat.LeftHandItem((uint)left.Id, (int)left.ItemResourceId, leftWeapon, left.Amount, EffectsOf(left))
+                : null);
     }
 
-    private bool WearsShield(CharacterEntity character) => character.Items is { } items && items.Any(item =>
-        !EtherealWearRules.Exhausted(item, _itemTemplates) && ItemWearRules.IsWornByPlayerAt(item, ItemWearType.Shield)
-        && _itemStats.IsShield((int)item.ItemResourceId));
-
-    private ItemType? ResolveEquippedWeapon(CharacterEntity character)
+    private void SeedHands(ConnectionInfo info, CharacterEntity character)
     {
-        if (character.Items is null)
-        {
-            return null;
-        }
-
-        foreach (var item in character.Items)
-        {
-            if (!EtherealWearRules.Exhausted(item, _itemTemplates) && ItemWearRules.IsWornByPlayerAt(item, ItemWearType.Weapon))
-            {
-                return _itemStats.GetWeaponType((int)item.ItemResourceId);
-            }
-        }
-
-        return null;
+        var hands = HandsOf(character);
+        info.EquippedWeapon = hands.Weapon;
+        info.RightWeaponEffects = hands.RightEffects;
+        info.WeaponAttackRange = hands.Range;
+        info.WearsShield = hands.Shield;
+        info.LeftHand = hands.Left;
     }
 
-    private IReadOnlyList<StatEffect> ResolvePassiveEffects(CharacterEntity character, ItemType? equippedWeapon)
+    private IReadOnlyList<StatEffect> EffectsOf(ItemEntity item) =>
+        _itemStats.GetEffects((int)item.ItemResourceId).Concat(ItemStatCatalog.RandomEffects(item)).ToArray();
+
+    /// <summary>The flat attack, accuracy and attack speed a weapon gives its own hand (<c>applyItemEffect</c>).</summary>
+    private static WeaponContribution ContributionOf(IReadOnlyList<StatEffect> effects)
     {
-        if (character.Skills is null)
+        float Sum(StatTarget target) => effects?.Where(e => e.Target == target && !e.IsPercent).Sum(e => e.Value) ?? 0f;
+        return new WeaponContribution(Sum(StatTarget.AttackPointRight), Sum(StatTarget.AccuracyRight), Sum(StatTarget.AttackSpeed));
+    }
+
+    private static bool OwnHandOnly(StatEffect effect) => !effect.IsPercent
+        && effect.Target is StatTarget.AttackPointRight or StatTarget.AccuracyRight or StatTarget.AttackSpeed;
+
+    /// <summary>The stats of the main summon while it is out: what 32304 gives its master a share of.</summary>
+    private static StatBlock MainSummonStats(ConnectionInfo info) =>
+        info.ParamEffects.Count > 0 && info.MainSummonCardId != 0
+        && Array.Find(info.Summons, summon => summon.Entry.CardHandle == (uint)info.MainSummonCardId) is { } main
+            ? main.Stats : null;
+
+    private static Dictionary<int, byte> SkillsOf(CharacterEntity character)
+    {
+        var skills = new Dictionary<int, byte>();
+        foreach (var skill in character.Skills ?? Array.Empty<CharacterSkillEntity>())
         {
-            return Array.Empty<StatEffect>();
+            skills[skill.SkillId] = (byte)skill.Level;
         }
 
+        return skills;
+    }
+
+    private IReadOnlyList<StatEffect> ResolveEffects(IReadOnlyDictionary<int, byte> skills, PassiveWearer wearer)
+    {
         List<StatEffect> effects = null;
-        foreach (var skill in character.Skills)
+        foreach (var (skillId, level) in skills)
         {
-            Append(_passives.Resolve(skill.SkillId, skill.Level, equippedWeapon, WearsShield(character)), ref effects);
+            Append(wearer.Armor is null
+                ? _passives.Resolve(skillId, level, wearer.Weapon, wearer.Shield)
+                : _passives.Resolve(skillId, wearer, level), ref effects);
         }
 
         return (IReadOnlyList<StatEffect>)effects ?? Array.Empty<StatEffect>();
     }
 
-    private IReadOnlyList<StatEffect> ResolveEffects(IReadOnlyDictionary<int, byte> learnedSkills,
-        ItemType? equippedWeapon, bool wearsShield)
-    {
-        List<StatEffect> effects = null;
-        foreach (var (skillId, level) in learnedSkills)
-        {
-            Append(_passives.Resolve(skillId, level, equippedWeapon, wearsShield), ref effects);
-        }
+    private IReadOnlyList<ParamBasedEffect> ResolveParamBased(IReadOnlyDictionary<int, byte> skills) => skills
+        .SelectMany(skill => (_passives.ResolveParamBased(skill.Key, skill.Value) ?? Array.Empty<ParamBasedEffect>())
+            .Select(effect => SkillEnchantCatalog.ApplyParam(skill.Key, skill.Value, effect, skills)))
+        .Where(effect => effect.Source is ParamSource.Self or ParamSource.MainSummon).ToArray();
 
-        return (IReadOnlyList<StatEffect>)effects ?? Array.Empty<StatEffect>();
-    }
+    private IReadOnlyList<ActivePassive> ResolveRules(IReadOnlyDictionary<int, byte> skills, PassiveWearer wearer) => skills
+        .Select(skill => SkillEnchantCatalog.ApplyRule(_passives.ResolveRule(skill.Key, skill.Value, wearer), skills))
+        .Where(rule => rule is not null).ToArray();
 
     private static void Append(IReadOnlyList<StatEffect> resolved, ref List<StatEffect> effects)
     {
@@ -323,7 +372,10 @@ public class StatService : IStatService
                 effects.Add(new StatEffect(StatTarget.MaxChaos, chaos, false));
             }
 
-            var itemEffects = _itemStats.GetEffects((int)item.ItemResourceId).Concat(ItemStatCatalog.RandomEffects(item)).ToArray();
+            // applyItemEffect: the weapon of the left hand gives its attack, accuracy and speed to that hand only.
+            var leftWeapon = item.WearInfo == ItemWearType.Shield
+                             && _itemStats.GetWeaponType((int)item.ItemResourceId) is not null;
+            var itemEffects = EffectsOf(item).Where(effect => !leftWeapon || !OwnHandOnly(effect)).ToArray();
             if (itemEffects.Length == 0)
             {
                 continue;

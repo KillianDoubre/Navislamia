@@ -68,13 +68,18 @@ public class ItemStatCatalogTests
     }
 
     [Test]
-    public void BuildEffects_IgnoresUndecodedParameterBBitsAndNonStatEffects()
+    public void BuildEffects_ReadsTheCombatBitsOfTheSecondMask()
     {
         var resource = Resource(optTypes: new short[] { 97, 26, 6, 99 },
                                 optVar1: new decimal[] { 268435456, 2, 1, 15360 },
                                 optVar2: new decimal[] { 1, 0, 0, 0.05m });
 
-        ItemStatCatalog.BuildEffects(resource).Should().BeEmpty();
+        ItemStatCatalog.BuildEffects(resource).Should().Equal(
+            new StatEffect(StatTarget.CriticalPower, 1f, false),
+            new StatEffect(StatTarget.PhysicalDefIgnoreRatio, 5f, false),
+            new StatEffect(StatTarget.MagicalDefIgnoreRatio, 5f, false),
+            new StatEffect(StatTarget.PhysicalPenetrationRatio, 5f, false),
+            new StatEffect(StatTarget.MagicalPenetrationRatio, 5f, false));
     }
 
     [Test]

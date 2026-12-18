@@ -30,6 +30,9 @@ public interface ISkillCastService
     /// <summary><c>StructCooldownProc</c>: the owner's cooling skills get the proc's seconds, then a 403.</summary>
     void ApplyCooldownProc(Combat.CombatActor owner, Combat.CooldownProc proc) { }
 
+    /// <summary>HP and MP given to or taken from a living summon.</summary>
+    void ChangeSummonVitals(Combat.CombatActor summon, int hp, int mp) { }
+
     void ApplyState(GameClient client, int stateId, int stateLevel, uint durationTicks);
 
     /// <summary>

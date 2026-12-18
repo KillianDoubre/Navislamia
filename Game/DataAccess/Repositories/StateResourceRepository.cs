@@ -39,7 +39,7 @@ public class StateResourceRepository : IStateResourceRepository
         return _context.StateResources
             .AsNoTracking()
             .Select(state => new StateRuleFields((int)state.Id, state.DuplicateGroup, state.ReiterationCount,
-                state.StateTimeType, (int)state.EffectType, state.Values))
+                state.StateTimeType, (int)state.EffectType, state.Values, state.IsHarmful))
             .ToList();
     }
 

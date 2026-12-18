@@ -103,13 +103,14 @@ public class StateCatalogTests
     }
 
     [Test]
-    public void Resolve_IgnoresUndecodedParameterBBits()
+    public void Resolve_ReadsTheCombatBitsOfTheSecondMask()
     {
         var catalog = Create(State(1, StateCatalog.ParameterInc,
             Values(0, 0, 0, 0, 0, 0, DefenceMask, 50, 0, MoveSpeedMask, 60, 0)));
 
-        catalog.Resolve(1, 1).Should()
-            .BeEmpty("ParameterB bits outside 0..6 do not describe elemental resistance");
+        catalog.Resolve(1, 1).Should().Equal(
+            new StatEffect(StatTarget.PerfectBlock, 50f, false),
+            new StatEffect(StatTarget.MagicalPenetration, 60f, false));
     }
 
     [Test]

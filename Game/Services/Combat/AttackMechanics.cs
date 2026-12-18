@@ -98,20 +98,22 @@ public static class AttackMechanics
     /// </summary>
     public static bool IsDualWield(ItemType? right, ItemType? left) => left is not null && right is not null && !IsRanged(right);
 
-    /// <summary>The weapon filter of a state: <c>value_8..value_11</c>, 99 meaning any weapon, no weapon none.</summary>
-    public static bool MatchesWeapon(ActiveStateRule state, ItemType? weapon)
+    /// <summary>
+    /// The weapon filter of a state: four values from <paramref name="first"/>, 99 meaning any weapon, no weapon none.
+    /// </summary>
+    public static bool MatchesWeapon(ActiveStateRule state, ItemType? weapon, int first = 8)
     {
         if (weapon is null)
         {
             return false;
         }
 
-        if ((int)state.Value(8) == EveryWeapon)
+        if ((int)state.Value(first) == EveryWeapon)
         {
             return true;
         }
 
-        for (var i = 8; i <= 11; i++)
+        for (var i = first; i < first + 4; i++)
         {
             if ((int)state.Value(i) == (int)weapon.Value)
             {
@@ -144,36 +146,45 @@ public static class AttackMechanics
     public static int HitCount(bool dualWield, bool doubleAttack) => (dualWield ? 2 : 1) * (doubleAttack ? 2 : 1);
 
     /// <summary>
-    /// <c>SEF_ADDITIONAL_DAMAGE_ON_ATTACK</c> (flat) and <c>SEF_AMP_ADDITIONAL_DAMAGE_ON_ATTACK</c> (share of the hit):
-    /// <c>value_11</c> 0 for melee, 1 for ranged, 99 for both; chance <c>value_6 + level × value_7</c>, element
-    /// <c>value_8</c>, amount <c>value_0 + level × value_1</c>.
+    /// The additional damages of a swing: <c>SEF_ADDITIONAL_DAMAGE_ON_ATTACK</c> (flat) and
+    /// <c>SEF_AMP_ADDITIONAL_DAMAGE_ON_ATTACK</c> (share of the hit), <c>value_11</c> 0 for melee, 1 for ranged, 99 for both,
+    /// chance <c>value_6 + level × value_7</c>, element <c>value_8</c>, amount <c>value_0 + level × value_1</c>;
+    /// <c>EF_ADD_REDUCE_DAMAGE_ON_ATTACK</c> (3021), its own layout of the same; and the share of the attack of 3062.
     /// </summary>
-    public static IReadOnlyList<AdditionalDamage> AdditionalDamages(IEnumerable<ActiveStateRule> states, bool ranged)
+    public static IReadOnlyList<AdditionalDamage> AdditionalDamages(IEnumerable<ActiveStateRule> states, bool ranged,
+        ItemType? weapon = null, float attackPoint = 0f, float magicPoint = 0f)
     {
         List<AdditionalDamage> result = null;
         foreach (var state in states)
         {
-            var effect = state.Rule.EffectType;
-            if (effect is not (AdditionalDamageOnAttack or AmpAdditionalDamageOnAttack))
+            switch (state.Rule.EffectType)
             {
-                continue;
+                case AdditionalDamageOnAttack when ForSwing(state, 11, ranged):
+                    Add(new AdditionalDamage((int)state.Scaled(6, 7), Element(state.Value(8)), (int)state.Scaled(0, 1), 0f));
+                    break;
+                case AmpAdditionalDamageOnAttack when ForSwing(state, 11, ranged):
+                    Add(new AdditionalDamage((int)state.Scaled(6, 7), Element(state.Value(8)), 0f, state.Scaled(0, 1)));
+                    break;
+                case StateCombatModifiers.AddAndReduceDamage when ForSwing(state, 7, ranged):
+                    Add(new AdditionalDamage((int)state.Scaled(3, 4), Element(state.Value(5)), (int)state.Scaled(0, 1), 0f));
+                    break;
+                case StateCombatModifiers.DamageFromAttackPoint when (int)state.Value(ranged ? 11 : 10) == 1
+                    && StateCombatModifiers.FromAttackPoint(state, weapon, attackPoint, magicPoint) is { } extra:
+                    Add(extra);
+                    break;
             }
-
-            var applies = (int)state.Value(11);
-            if (!(applies == 99 || applies == (ranged ? 1 : 0)))
-            {
-                continue;
-            }
-
-            var amount = state.Scaled(0, 1);
-            var element = Math.Clamp((int)state.Value(8), 0, Elements - 1);
-            (result ??= new List<AdditionalDamage>()).Add(new AdditionalDamage((int)state.Scaled(6, 7), element,
-                effect == AdditionalDamageOnAttack ? amount : 0f,
-                effect == AmpAdditionalDamageOnAttack ? amount : 0f));
         }
 
         return (IReadOnlyList<AdditionalDamage>)result ?? Array.Empty<AdditionalDamage>();
+
+        void Add(AdditionalDamage damage) => (result ??= new List<AdditionalDamage>()).Add(damage);
     }
+
+    private static bool ForSwing(ActiveStateRule state, int index, bool ranged) =>
+        (int)state.Value(index) is var applies && (applies == EveryWeapon || applies == (ranged ? 1 : 0));
+
+    /// <summary>An element as a slot of <c>elemental_damage</c>.</summary>
+    internal static int Element(decimal value) => Math.Clamp((int)value, 0, Elements - 1);
 
     /// <summary>What an additional damage adds to a hit of <paramref name="hitDamage"/>, when its roll succeeds.</summary>
     public static int AdditionalAmount(AdditionalDamage extra, int hitDamage) =>
@@ -235,49 +246,6 @@ public static class AttackMechanics
     /// <summary>What a reflection sends back for a hit of <paramref name="damage"/>.</summary>
     public static int ReflectAmount(DamageReflect reflect, int damage, bool magical) =>
         reflect.Flat != 0f ? (int)reflect.Flat : (int)(damage * (magical ? reflect.MagicalRatio : reflect.PhysicalRatio));
-
-    /// <summary>The flat attack and accuracy a weapon's own effects give.</summary>
-    public static (float Attack, float Accuracy) WeaponContribution(IReadOnlyList<StatEffect> effects)
-    {
-        float attack = 0f, accuracy = 0f;
-        if (effects is null)
-        {
-            return (0f, 0f);
-        }
-
-        foreach (var effect in effects)
-        {
-            if (effect.IsPercent)
-            {
-                continue;
-            }
-
-            if (effect.Target == StatTarget.AttackPointRight)
-            {
-                attack += effect.Value;
-            }
-            else if (effect.Target == StatTarget.AccuracyRight)
-            {
-                accuracy += effect.Value;
-            }
-        }
-
-        return (attack, accuracy);
-    }
-
-    /// <summary>
-    /// The left hand of a dual wielder: everything the right hand has (stats, armour, passives) but its own weapon
-    /// in place of the right one (<c>Unit::calcAttribute</c> and <c>applyItemEffect</c>: a weapon worn in the shield
-    /// slot counts for the left hand only, everything else for both).
-    /// </summary>
-    public static (float Attack, float Accuracy) LeftHand(StatBlock total, IReadOnlyList<StatEffect> rightWeapon,
-        IReadOnlyList<StatEffect> leftWeapon)
-    {
-        var right = WeaponContribution(rightWeapon);
-        var left = WeaponContribution(leftWeapon);
-        return (Math.Max(0f, total.AttackPointRight - right.Attack + left.Attack),
-            Math.Max(0f, total.AccuracyRight - right.Accuracy + left.Accuracy));
-    }
 
     /// <summary>The <c>attack_flag</c> of a swing, last one wins as in <c>broadcastAttackMessage</c>.</summary>
     public static byte AttackFlag(bool doubleAttack, bool dualWield, ItemType? weapon)

@@ -9,7 +9,7 @@ public readonly record struct StateFlagFields(int StateId, StateTimeType StateTi
 
 /// <summary>The stacking fields of a state: duplicate groups, reiteration cap (a text column), time flags.</summary>
 public readonly record struct StateRuleFields(int StateId, int[] DuplicateGroups, string ReiterationCount,
-    StateTimeType StateTimeType, int EffectType, decimal[] Values);
+    StateTimeType StateTimeType, int EffectType, decimal[] Values, bool IsHarmful = false);
 
 public interface IStateResourceRepository
 {

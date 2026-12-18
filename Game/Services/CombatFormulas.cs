@@ -17,6 +17,17 @@ public enum HitFlags : byte
     Critical = 8
 }
 
+/// <summary><c>IGNORE_*</c> of a <c>DamageMessage</c>: the steps a hit skips.</summary>
+[Flags]
+public enum HitIgnore
+{
+    None = 0,
+    Defence = 1,
+    Avoid = 2,
+    Block = 4,
+    Critical = 8
+}
+
 public enum DamageKind
 {
     Physical,
@@ -152,14 +163,15 @@ public static class CombatFormulas
     /// that can block), the critical roll, then the defence and the ±5 % spread.
     /// </summary>
     public static HitResult Resolve(in Combatant attacker, in Combatant target, float baseDamage,
-        DamageKind kind, int accuracyBonus, int criticalBonus, ICombatRandom random, int element = 0)
+        DamageKind kind, int accuracyBonus, int criticalBonus, ICombatRandom random, int element = 0,
+        HitModifiers modifiers = default, HitIgnore ignore = HitIgnore.None)
     {
         var physical = kind == DamageKind.Physical;
 
         var (accuracy, avoid) = physical
             ? (attacker.Accuracy, target.Avoid)
             : (attacker.MagicAccuracy, target.MagicAvoid);
-        if (avoid > 0f)
+        if (avoid > 0f && (ignore & HitIgnore.Avoid) == 0)
         {
             var chance = HitChance(attacker.Level, target.Level, accuracy, avoid, accuracyBonus);
             if (random.Next(100) > chance)
@@ -173,7 +185,8 @@ public static class CombatFormulas
         if (physical)
         {
             defence = target.Defence;
-            if (target.BlockChance > 0f && random.Next(100) < target.BlockChance)
+            // A block is a matter of defence: SimulateAndCheckBlocking asks for both flags.
+            if (target.BlockChance > 0f && (ignore & (HitIgnore.Block | HitIgnore.Defence)) == 0 && random.Next(100) < target.BlockChance)
             {
                 if (random.Next(100) < target.PerfectBlock)
                 {
@@ -191,18 +204,70 @@ public static class CombatFormulas
 
         // The critical roll comes before the spread (SimulateDamageCalculation draws them in that order);
         // both only multiply the defended damage, so the order matters for the dice, not the arithmetic.
-        if (random.Next(100) <= (int)(attacker.Critical + criticalBonus))
+        if ((ignore & HitIgnore.Critical) == 0 && random.Next(100) <= (int)(attacker.Critical + criticalBonus + modifiers.CriticalBonus))
         {
             flags |= HitFlags.Critical;
         }
 
-        float damage = DefendedDamage(attacker.Level, baseDamage, defence);
-        damage *= 1f + (random.Next(10001) - 5000) / 100000f;
+        // CalculateActualDamage carries two damages through the same steps: the defended one, and the one no defence
+        // took anything from, which the penetration gives a share of back at the very end.
+        var multiplier = 1f + (random.Next(10001) - 5000) / 100000f;
         if ((flags & HitFlags.Critical) != 0)
         {
-            damage += damage * (attacker.CriticalPower / 100f);
+            multiplier *= 1f + attacker.CriticalPower / 100f;
         }
 
-        return new HitResult(ResistedDamage(Math.Max(1, (int)damage), target.Resistances?.GetResistance(element) ?? 0f), flags);
+        var resistance = target.Resistances?.GetResistance(element) ?? 0f;
+        var pierce = attacker.Resistances;
+        defence = Math.Max(0f, (defence - (pierce?.Get(physical ? StatTarget.PhysicalDefIgnore : StatTarget.MagicalDefIgnore) ?? 0f))
+            * (1f - (pierce?.Get(physical ? StatTarget.PhysicalDefIgnoreRatio : StatTarget.MagicalDefIgnoreRatio) ?? 0f) / 100f));
+        if ((ignore & HitIgnore.Defence) != 0)
+        {
+            defence = 0f;
+        }
+
+        var damage = Modified(ResistedDamage(Math.Max(1, (int)(DefendedDamage(attacker.Level, baseDamage, defence) * multiplier)),
+            resistance), modifiers);
+
+        var penetration = pierce?.Get(physical ? StatTarget.PhysicalPenetration : StatTarget.MagicalPenetration) ?? 0f;
+        var penetrationRatio = pierce?.Get(physical ? StatTarget.PhysicalPenetrationRatio : StatTarget.MagicalPenetrationRatio) ?? 0f;
+        if (penetration > 0f || penetrationRatio > 0f)
+        {
+            // applyPenetration: what reduces the hit does not reduce what the penetration is measured against.
+            var naked = Modified(ResistedDamage((int)(DefendedDamage(attacker.Level, baseDamage, 0f) * multiplier), resistance),
+                new HitModifiers(0, Math.Max(0, modifiers.Flat), Math.Max(0f, modifiers.Ratio),
+                    Math.Max(0, modifiers.StateFlat), Math.Max(0f, modifiers.StateRatio), modifiers.RuleRatio,
+                    Math.Max(0f, modifiers.AdvantageRatio)));
+            var taken = Math.Max(0, naked - damage);
+            damage += (int)Math.Min(taken * (penetrationRatio / 100f) + penetration, taken);
+        }
+
+        return new HitResult(damage, flags);
+    }
+
+    /// <summary>The four steps of <see cref="HitModifiers"/>, each truncated, never under 0 at the end.</summary>
+    private static int Modified(int damage, in HitModifiers modifiers)
+    {
+        if (modifiers.Flat != 0 || modifiers.Ratio != 0f)
+        {
+            damage = (int)((damage + modifiers.Flat) * (1f + modifiers.Ratio));
+        }
+
+        if (modifiers.RuleRatio != 0f)
+        {
+            damage = (int)(damage * (1m + Math.Round((decimal)modifiers.RuleRatio, 6)));
+        }
+
+        if (modifiers.StateFlat != 0 || modifiers.StateRatio != 0f)
+        {
+            damage = (int)((damage + modifiers.StateFlat) * (1f + modifiers.StateRatio));
+        }
+
+        if (modifiers.AdvantageRatio != 0f)
+        {
+            damage = (int)(damage * (1f + modifiers.AdvantageRatio));
+        }
+
+        return Math.Max(0, damage);
     }
 }

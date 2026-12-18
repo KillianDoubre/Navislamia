@@ -10,6 +10,10 @@ public sealed record SummonPresence(uint Handle, SummonWorldEntry Entry, float X
     public System.Threading.Lock BuffLock { get; } = new();
     public List<Buffs.ActiveBuff> ActiveBuffs { get; } = new();
     public ushort NextStateHandle { get; set; }
+
+    /// <summary><c>StructSummon::GetCreatureGroup</c>: its resource's <c>type</c>.</summary>
+    public int CreatureGroup => Entry.CreatureGroup;
+
     public int Hp { get; set; } = Entry.Hp;
     public int Mp { get; set; } = Entry.Mp;
     public bool Held { get; set; }

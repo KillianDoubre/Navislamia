@@ -7,7 +7,7 @@ namespace Navislamia.Game.Services.Casting;
 
 /// <summary>What a state carries for stacking: its duplicate groups, its reiteration cap and its time flags.</summary>
 public readonly record struct StateRule(int StateId, int[] DuplicateGroups, int ReiterationCount,
-    StateTimeType TimeType, int EffectType, decimal[] Values)
+    StateTimeType TimeType, int EffectType, decimal[] Values, bool IsHarmful = false)
 {
     public static readonly StateRule None = new(0, Array.Empty<int>(), 0, (StateTimeType)0, 0,
         Array.Empty<decimal>());

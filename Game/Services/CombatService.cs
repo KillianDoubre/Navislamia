@@ -306,14 +306,13 @@ public partial class CombatService : ICombatService
             ConsumeArrow(client, arrows);
         }
 
-        var states = PlayerStates(info);
+        var self = new Combat.CombatActor(client);
+        var victim = new Combat.CombatActor(client, MonsterId: session.TargetInstanceId);
+        var states = StatesOf(self);
         var dualWield = Combat.AttackMechanics.IsDualWield(weapon, info.LeftHand?.WeaponType);
         var doubleAttack = _random.Next(100) + 1 < Combat.AttackMechanics.DoubleAttackRatio(states, weapon);
         var count = Combat.AttackMechanics.HitCount(dualWield, doubleAttack);
-        var extras = Combat.AttackMechanics.AdditionalDamages(states, ranged);
-        var (leftAttack, leftAccuracy) = dualWield
-            ? Combat.AttackMechanics.LeftHand(stats, info.RightWeaponEffects, info.LeftHand?.Effects)
-            : (0f, 0f);
+        var hateRatio = Combat.StateCombatModifiers.SwingHate(states, ranged);
 
         var monster = MonsterCombatant(session.TargetInstanceId, instance);
         var hits = new List<AttackHit>(count);
@@ -325,36 +324,25 @@ public partial class CombatService : ICombatService
             var attacker = Combatant.From(stats, info.CharacterLevel);
             if (left)
             {
-                attacker = attacker with { AttackPoint = leftAttack, Accuracy = leftAccuracy };
+                attacker = attacker with { AttackPoint = stats.AttackPointLeft, Accuracy = stats.AccuracyLeft };
             }
 
             var hit = CombatFormulas.Resolve(attacker, monster, attacker.AttackPoint, DamageKind.Physical, 0, 0,
-                _random);
+                _random, modifiers: ModifiersOf(self, victim, HitNature.Swing, ranged));
 
             // DealPhysicalNormalDamage: every additional damage rolls on a hit that landed, adding to the hit and to
             // its element's share.
-            var damage = hit.Damage;
             int[] elemental = null;
-            if ((hit.Flags & (HitFlags.Miss | HitFlags.PerfectBlock)) == 0)
-            {
-                foreach (var extra in extras)
-                {
-                    if (extra.Ratio > _random.Next(100) + 1)
-                    {
-                        var amount = CombatFormulas.ResistedDamage(Combat.AttackMechanics.AdditionalAmount(extra, hit.Damage),
-                            monster.Resistances?.GetResistance(extra.Element) ?? 0f);
-                        damage += amount;
-                        (elemental ??= new int[Combat.AttackMechanics.Elements])[extra.Element] += amount;
-                    }
-                }
-            }
+            var damage = hit.Damage + AdditionalDamageOf(self, victim, hit, HitNature.Swing, 0, ranged, ref elemental);
 
             // A miss still lands as an attack: the monster turns on the player either way.
-            targetHp = ApplyDamage(client, session.TargetInstanceId, session.TargetHandle, damage);
+            var hate = (int)(Combat.StateCombatModifiers.Hate(states, damage, Combat.HateAct.Swing, true, weapon) * hateRatio);
+            targetHp = ApplyDamage(client, session.TargetInstanceId, session.TargetHandle, damage, hate);
             _ethereal?.Hit(client, true, hit.Damage, left ? EtherealHit.LeftHand : EtherealHit.Normal);
             // StructCreature::OnAttack on a hit that landed; the extra double-attack swing skips attack procs, but retains critical/block/avoid procs.
-            NotifyHit(new Combat.CombatActor(client), new Combat.CombatActor(client, MonsterId: session.TargetInstanceId),
-                hit, attackProcs: !doubleAttack || i < count / 2);
+            NotifyHit(self, victim, hit with { Damage = damage }, attackProcs: !doubleAttack || i < count / 2);
+            // A proc can have taken the last HP of the target.
+            if (targetHp > 0) targetHp = HpOf(victim);
             hits.Add(new AttackHit(damage, (byte)hit.Flags, targetHp, _worldState.GetMp(session.TargetInstanceId),
                 elemental));
         }
@@ -384,24 +372,6 @@ public partial class CombatService : ICombatService
         }
 
         session.NextSwingAt = now.AddMilliseconds(intervalMs);
-    }
-
-    /// <summary>The player's active states with their rules, as the attack reads them.</summary>
-    private List<Combat.ActiveStateRule> PlayerStates(ConnectionInfo info)
-    {
-        Buffs.ActiveBuff[] active;
-        lock (info.BuffLock)
-        {
-            active = info.ActiveBuffs.ToArray();
-        }
-
-        var states = new List<Combat.ActiveStateRule>(active.Length);
-        foreach (var buff in active)
-        {
-            states.Add(new Combat.ActiveStateRule(_states.GetRule(buff.StateId), buff.StateLevel));
-        }
-
-        return states;
     }
 
     /// <summary>One arrow per shot (Player::EraseBullet): the stack update follows, the slot empties at the last one.</summary>
@@ -443,7 +413,11 @@ public partial class CombatService : ICombatService
         int accuracyBonus, int criticalBonus) => RollHit(client, instanceId, baseDamage, kind, accuracyBonus, criticalBonus, 0);
 
     public HitResult RollHit(GameClient client, long instanceId, float baseDamage, DamageKind kind,
-        int accuracyBonus, int criticalBonus, int element)
+        int accuracyBonus, int criticalBonus, int element) =>
+        RollHit(client, instanceId, baseDamage, kind, accuracyBonus, criticalBonus, element, HitIgnore.None);
+
+    public HitResult RollHit(GameClient client, long instanceId, float baseDamage, DamageKind kind,
+        int accuracyBonus, int criticalBonus, int element, HitIgnore ignore)
     {
         if (!_worldState.TryGetInstance(instanceId, out var instance))
         {
@@ -452,9 +426,36 @@ public partial class CombatService : ICombatService
 
         var info = client.ConnectionInfo;
         var stats = _stats.Compute(info).Total;
-        return CombatFormulas.Resolve(Combatant.From(stats, info.CharacterLevel),
-            MonsterCombatant(instanceId, instance), baseDamage, kind, accuracyBonus, criticalBonus, _random, element);
+        var attacker = new Combat.CombatActor(client);
+        var target = new Combat.CombatActor(client, MonsterId: instanceId);
+        var nature = SkillNature(kind);
+        var hit = CombatFormulas.Resolve(Combatant.From(stats, info.CharacterLevel), MonsterCombatant(instanceId, instance),
+            baseDamage, kind, accuracyBonus, criticalBonus, _random, element, ModifiersOf(attacker, target, nature), ignore);
+        return hit with { Damage = hit.Damage + AdditionalSkillDamage(attacker, target, hit, nature, element) };
     }
+
+    public bool RemoveCorpse(long instanceId)
+    {
+        var found = false;
+        lock (_lock)
+        {
+            for (var i = 0; i < _pendingLeaves.Count; i++)
+            {
+                if (_pendingLeaves[i].InstanceId != instanceId)
+                {
+                    continue;
+                }
+
+                _pendingLeaves[i].LeaveAt = DateTime.MinValue;
+                found = true;
+            }
+        }
+
+        return found;
+    }
+
+    private static HitNature SkillNature(DamageKind kind) =>
+        kind == DamageKind.Magical ? HitNature.MagicalSkill : HitNature.PhysicalSkill;
 
     public HitResult RollMonsterHit(long instanceId, GameClient target, out uint intervalTicks)
     {
@@ -466,14 +467,14 @@ public partial class CombatService : ICombatService
 
         var monster = MonsterStats(instanceId, instance);
         intervalTicks = CombatFormulas.AttackIntervalTicks(monster.AttackSpeed);
-        return RollMonsterHit(instance, monster, target, monster.AttackPointRight, DamageKind.Physical, 0, 0);
+        return RollMonsterHit(instance, monster, target, monster.AttackPointRight, DamageKind.Physical, 0, 0, nature: HitNature.Swing);
     }
 
     public HitResult RollMonsterHitOn(long instanceId, StatBlock defender, int defenderLevel, out uint intervalTicks) =>
         RollMonsterHitOn(instanceId, defender, defenderLevel, 1f, out intervalTicks);
 
     public HitResult RollMonsterHitOn(long instanceId, StatBlock defender, int defenderLevel, float damageTaken,
-        out uint intervalTicks)
+        out uint intervalTicks, Combat.CombatActor defenderActor = default)
     {
         intervalTicks = CombatFormulas.AttackIntervalTicks(100f);
         if (defender is null || !_worldState.TryGetInstance(instanceId, out var instance))
@@ -485,7 +486,8 @@ public partial class CombatService : ICombatService
         intervalTicks = CombatFormulas.AttackIntervalTicks(monster.AttackSpeed);
         return CombatFormulas.Resolve(Combatant.From(monster, instance.Level),
             Combatant.From(defender, Math.Max(1, defenderLevel)), monster.AttackPointRight * damageTaken, DamageKind.Physical,
-            0, 0, _random);
+            0, 0, _random, modifiers: defenderActor.Owner is null ? HitModifiers.None
+                : ModifiersOf(defenderActor with { SummonHandle = 0, MonsterId = instanceId }, defenderActor, HitNature.Swing));
     }
 
     public HitResult RollMonsterHit(long instanceId, GameClient target, float baseDamage, DamageKind kind,
@@ -508,7 +510,7 @@ public partial class CombatService : ICombatService
         var info = target.ConnectionInfo;
         var wasAlive = MonsterAiRules.IsAlive(info.CharacterHp);
         if (wasAlive) _ethereal?.Hit(target, false, damage);
-        info.CharacterHp = MonsterAiRules.PlayerHpAfterDamage(info.CharacterHp, damage);
+        info.CharacterHp = HpAfterDamage(info, StatesOf(new Combat.CombatActor(target)), damage);
         target.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "hp", info.CharacterHp));
         if (wasAlive)
         {
@@ -545,6 +547,14 @@ public partial class CombatService : ICombatService
         return info.CharacterHp;
     }
 
+    /// <summary><c>StructCreature::onDamage</c>: a player under <c>EF_IMMORTALIZE</c> keeps its minimum.</summary>
+    private static int HpAfterDamage(ConnectionInfo info, IReadOnlyList<Combat.ActiveStateRule> states, int damage)
+    {
+        var after = MonsterAiRules.PlayerHpAfterDamage(info.CharacterHp, damage);
+        return states.Count == 0 || info.CharacterHp <= 0 ? after
+            : Math.Max(after, Math.Min(info.CharacterHp, Combat.StateCombatModifiers.MinimumHp(states, info.CharacterMaxHp)));
+    }
+
     /// <summary>
     /// <c>Unit::DealDamage</c>'s mana shield (the MP take their share of the hit, never more than they hold) and
     /// <c>ReflectDamage</c>'s reflections (each rolls its chance and sends a flat amount or a share of the hit
@@ -553,7 +563,7 @@ public partial class CombatService : ICombatService
     public int DamagePlayer(GameClient target, int damage, long attackerInstanceId, bool magical)
     {
         var info = target.ConnectionInfo;
-        var states = PlayerStates(info);
+        var states = StatesOf(new Combat.CombatActor(target));
 
         var shield = Combat.AttackMechanics.ManaShieldRatio(states, magical);
         if (shield > 0f && damage > 0 && MonsterAiRules.IsAlive(info.CharacterHp))
@@ -657,14 +667,21 @@ public partial class CombatService : ICombatService
         Math.Max(0m, damage * Math.Clamp(_rules?.CurrentValue?.PvpDamageRate ?? .05m, 0m, 1m)));
 
     public HitResult RollPlayerHit(GameClient attacker, GameClient target, float damage, DamageKind kind,
-        int accuracy, int critical, int element = 0)
+        int accuracy, int critical, int element = 0) =>
+        RollPlayerHit(attacker, target, damage, kind, accuracy, critical, element, HitIgnore.None);
+
+    public HitResult RollPlayerHit(GameClient attacker, GameClient target, float damage, DamageKind kind,
+        int accuracy, int critical, int element, HitIgnore ignore)
     {
         if (!ArePlayerEnemies(attacker, target) || target.ConnectionInfo.CharacterHp <= 0)
             return new HitResult(0, HitFlags.Miss);
-        var hit = CombatFormulas.Resolve(Combatant.From(_stats.Compute(attacker.ConnectionInfo).Total, attacker.ConnectionInfo.CharacterLevel),
-            Combatant.From(_stats.Compute(target.ConnectionInfo).Total, target.ConnectionInfo.CharacterLevel),
-            damage, kind, accuracy, critical, _random, element);
-        return hit with { Damage = PvpDamage(hit.Damage) };
+        var info = attacker.ConnectionInfo;
+        Combat.CombatActor self = new(attacker), victim = new(target);
+        var nature = SkillNature(kind);
+        var hit = CombatFormulas.Resolve(Combatant.From(_stats.Compute(info).Total, info.CharacterLevel),
+            PlayerTarget(target.ConnectionInfo, _stats.Compute(target.ConnectionInfo).Total),
+            damage, kind, accuracy, critical, _random, element, ModifiersOf(self, victim, nature), ignore);
+        return hit with { Damage = hit.Damage + AdditionalSkillDamage(self, victim, hit, nature, element) };
     }
 
     private bool IsEnemy(GameClient attacker, GameClient target) => ArePlayerEnemies(attacker, target);
@@ -673,10 +690,16 @@ public partial class CombatService : ICombatService
     {
         if (!ArePlayerEnemies(master, target) || target.ConnectionInfo.CharacterHp <= 0)
             return new HitResult(0, HitFlags.Miss);
+        // The caster is the master's: the summon of the hit is the one these stats belong to.
+        var self = new Combat.CombatActor(master, Array.Find(master.ConnectionInfo.Summons, s => ReferenceEquals(s.Stats, stats))?.Handle ?? 0);
+        var victim = new Combat.CombatActor(target);
+        var nature = SkillNature(kind);
+        var modifiers = self.SummonHandle == 0 ? new HitModifiers(RuleRatio: PvpRatio) : ModifiersOf(self, victim, nature);
         var hit = CombatFormulas.Resolve(Combatant.From(stats, level),
-            Combatant.From(_stats.Compute(target.ConnectionInfo).Total, target.ConnectionInfo.CharacterLevel),
-            damage, kind, accuracy, critical, _random, element);
-        return hit with { Damage = PvpDamage(hit.Damage) };
+            PlayerTarget(target.ConnectionInfo, _stats.Compute(target.ConnectionInfo).Total),
+            damage, kind, accuracy, critical, _random, element, modifiers);
+        return self.SummonHandle == 0 ? hit
+            : hit with { Damage = hit.Damage + AdditionalSkillDamage(self, victim, hit, nature, element) };
     }
 
     private void CantAttackOrEnd(GameClient client, uint targetHandle, Network.Packets.ResultCode reason)
@@ -839,23 +862,18 @@ public partial class CombatService : ICombatService
         }
 
         var defender = _stats.Compute(targetInfo).Total;
-        var hit = CombatFormulas.Resolve(Combatant.From(stats, info.CharacterLevel),
-            Combatant.From(defender, targetInfo.CharacterLevel), stats.AttackPointRight, DamageKind.Physical, 0, 0, _random);
-        var damage = PvpDamage(hit.Damage);
+        Combat.CombatActor self = new(client), victim = new(target);
+        var ranged = Combat.AttackMechanics.IsRanged(info.EquippedWeapon);
+        var hit = CombatFormulas.Resolve(Combatant.From(stats, info.CharacterLevel), PlayerTarget(targetInfo, defender),
+            stats.AttackPointRight, DamageKind.Physical, 0, 0, _random, modifiers: ModifiersOf(self, victim, HitNature.Swing, ranged));
         int[] elemental = null;
-        if ((hit.Flags & (HitFlags.Miss | HitFlags.PerfectBlock)) == 0)
-            foreach (var extra in Combat.AttackMechanics.AdditionalDamages(PlayerStates(info), Combat.AttackMechanics.IsRanged(info.EquippedWeapon)))
-                if (extra.Ratio > _random.Next(100) + 1)
-                {
-                    var amount = PvpDamage(CombatFormulas.ResistedDamage(Combat.AttackMechanics.AdditionalAmount(extra, hit.Damage),
-                        defender.GetResistance(extra.Element)));
-                    damage = (int)Math.Min(int.MaxValue, (long)damage + amount);
-                    (elemental ??= new int[Combat.AttackMechanics.Elements])[extra.Element] += amount;
-                }
+        var damage = hit.Damage + AdditionalDamageOf(self, victim, hit, HitNature.Swing, 0, ranged, ref elemental);
         var targetHp = DamagePlayerByPlayer(client, target, damage);
         _ethereal?.Hit(client, true, hit.Damage, competing:
             _compete?.AreCompeting(client, target) == true || _deathmatch?.IsInDeathmatch(target) == true);
-        NotifyHit(new Combat.CombatActor(client), new Combat.CombatActor(target), hit);
+        NotifyHit(self, victim, hit with { Damage = damage });
+        // A proc can have taken the last HP of the target.
+        targetHp = targetInfo.CharacterHp;
 
         var intervalMs = IntervalMs(CombatFormulas.AttackIntervalTicks(stats.AttackSpeed));
         var frame = GameAttackPackets.BuildAttackEvent(info.CharacterHandle, targetInfo.CharacterHandle, intervalMs,
@@ -900,7 +918,7 @@ public partial class CombatService : ICombatService
         var info = target.ConnectionInfo;
         decimal victimImmorality;
         if (!ArePlayerEnemies(attacker, target)) return info.CharacterHp;
-        var states = PlayerStates(info);
+        var states = StatesOf(new Combat.CombatActor(target));
         bool wasAlive, killed;
         lock (info.ProgressLock)
         {
@@ -912,7 +930,7 @@ public partial class CombatService : ICombatService
             info.CharacterMp -= shield;
             damage -= shield;
             if (shield > 0) target.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "mp", info.CharacterMp));
-            info.CharacterHp = MonsterAiRules.PlayerHpAfterDamage(info.CharacterHp, damage);
+            info.CharacterHp = HpAfterDamage(info, states, damage);
             killed = !MonsterAiRules.IsAlive(info.CharacterHp);
         }
         target.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "hp", info.CharacterHp));
@@ -1007,12 +1025,13 @@ public partial class CombatService : ICombatService
         _worldState.TryGetInstance(instanceId, out var instance) ? MonsterStats(instanceId, instance) : null;
 
     private HitResult RollMonsterHit(MonsterInstance instance, StatBlock monster, GameClient target,
-        float baseDamage, DamageKind kind, int accuracyBonus, int criticalBonus, int element = 0)
+        float baseDamage, DamageKind kind, int accuracyBonus, int criticalBonus, int element = 0, HitNature? nature = null)
     {
         var info = target.ConnectionInfo;
         var player = _stats.Compute(info).Total;
-        var hit = CombatFormulas.Resolve(Combatant.From(monster, instance.Level),
-            Combatant.From(player, info.CharacterLevel), baseDamage, kind, accuracyBonus, criticalBonus, _random, element);
+        Combat.CombatActor self = new(target, MonsterId: instance.InstanceId), victim = new(target);
+        var hit = CombatFormulas.Resolve(Combatant.From(monster, instance.Level), PlayerTarget(info, player), baseDamage, kind,
+            accuracyBonus, criticalBonus, _random, element, ModifiersOf(self, victim, nature ?? SkillNature(kind)));
 
         // /immortal: the monster still swings and the dice still roll, but nothing is lost.
         return info.IsImmortal ? hit with { Damage = 0 } : hit;

@@ -143,6 +143,7 @@ public partial class SkillCastService : ISkillCastService
     {
         CancelAllSummonCasts(client);
         RemoveAllAuraProjections(client);
+        ClearTrapsFor(client);
         lock (_lock)
         {
             _clients.Remove(client);
@@ -405,7 +406,7 @@ public partial class SkillCastService : ISkillCastService
             }
         }
 
-        var mpCost = BuffCurve.MpCost(fields, skillLevel);
+        var mpCost = EffectiveMpCost(info, fields, skillLevel);
         info.CharacterMp -= mpCost;
         var cooldown = BuffCurve.CooldownTicks(fields, skillLevel);
         // StructSkill::Cast: an item's cast neither waits for nor arms the spell's cool-down (!m_hCastItem).
@@ -430,6 +431,7 @@ public partial class SkillCastService : ISkillCastService
     public void ProcessCasts(uint now)
     {
         ProcessSummonCasts(now);
+        ProcessTraps(now);
         GameClient[] clients;
         lock (_lock)
         {
@@ -580,10 +582,17 @@ public partial class SkillCastService : ISkillCastService
 
         var energyCost = EnergyCost(fields, skillLevel);
         var beforeEnergy = info.Energy.Count;
-        var retention = energyCost > 0 ? EnergyRetention(info, now) : 0;
+        var retention = energyCost > 0 ? EnergyRetention(info, now) + (int)PassiveModifiers.EnergyKept(info.RulePassives) : 0;
         if (!info.Energy.Consume(energyCost, retention > 0 && _random.Next(100) < retention))
         { SendCastFailed(client, request, ResultCode.NotEnoughEnergy); return; }
         if (beforeEnergy != info.Energy.Count) EnergyCounter.Publish(client);
+
+        if (IsChainDamage(fields.EffectType))
+        {
+            FireChainDamage(client, request, fields, targetInstanceId, skillLevel, now, cast.PlayerTarget,
+                fromItem: cast.Item is not null);
+            return;
+        }
 
         // The area and multi-hit families run their own fires once the cast delay is over: the delay, the
         // cancel and the pushback above are the same as every other skill's.
@@ -613,7 +622,7 @@ public partial class SkillCastService : ISkillCastService
                 hit = ApplyHeal(client, fields, skillLevel);
                 break;
             case SkillCastKind.Debuff:
-                ApplyDebuff(client, fields, skillLevel, now, targetInstanceId);
+                ApplyExtendedDebuff(client, request, fields, skillLevel, now, targetInstanceId);
                 break;
             case SkillCastKind.PhysicalAttack:
             case SkillCastKind.MagicAttack:
@@ -633,7 +642,23 @@ public partial class SkillCastService : ISkillCastService
                 fireSent = true;
                 break;
             case SkillCastKind.RemoveBadState:
-                RemoveBadStates(client, fields, skillLevel);
+                ApplyDispel(client, request, fields, skillLevel, now, targetInstanceId);
+                break;
+            case SkillCastKind.Hate:
+                ApplyHateSkill(client, fields, skillLevel, now, targetInstanceId);
+                break;
+            case SkillCastKind.Trap:
+                PlaceTrap(client, fields, skillLevel, now);
+                break;
+            case SkillCastKind.RecallSummon:
+                FireRecallSummon(client, fields, skillLevel, now);
+                break;
+            case SkillCastKind.CorpseExplosion:
+                FireCorpseExplosion(client, request, fields, skillLevel, now, targetInstanceId);
+                fireSent = true;
+                break;
+            case SkillCastKind.CreateItem:
+                FireCreateItem(client, fields);
                 break;
             case SkillCastKind.CastingCancel:
                 BreakMonsterCast(client, fields, skillLevel, now, targetInstanceId);
@@ -688,7 +713,13 @@ public partial class SkillCastService : ISkillCastService
 
                 break;
             case SkillCastKind.Resurrection:
-                hit = ResurrectPlayer(fields, skillLevel, (uint)targetInstanceId);
+                hit = targetInstanceId > 0
+                    ? ResurrectPlayer(fields, skillLevel, (uint)targetInstanceId)
+                    : null;
+                if (hit is null && fields.UseOnSummon)
+                {
+                    hit = ResurrectSummon(client, fields, skillLevel, request.Target);
+                }
                 if (hit is null)
                 {
                     // The target came back, or left, while the spell was being cast.
@@ -751,6 +782,10 @@ public partial class SkillCastService : ISkillCastService
             return ResolvePlayerTarget(targetInstanceId) is { } player && PlayerCastInRange(info, fields, player, now);
         if (fields.Kind == SkillCastKind.Resurrection)
         {
+            if (targetInstanceId < 0 && fields.UseOnSummon)
+            {
+                return true;
+            }
             if (_players is null || !_players.Registry.TryResolve((uint)targetInstanceId, out var target))
             {
                 return false;
@@ -940,10 +975,27 @@ public partial class SkillCastService : ISkillCastService
             return false;
         }
 
+        var casterStates = ActiveStatesOf(info);
+        if (Combat.StateCombatModifiers.IsSkillBlocked(casterStates, request.SkillId))
+        {
+            error = ResultCode.NotActable;
+            return false;
+        }
+
         if (!_catalog.TryGet(request.SkillId, out fields))
         {
             error = ResultCode.AccessDenied;
             return false;
+        }
+
+        if (item is null)
+        {
+            fields = SkillEnchantCatalog.Apply(fields, info.LearnedSkills);
+            var cdDelta = PassiveModifiers.CooldownDeltaSeconds(info.RulePassives);
+            if (cdDelta != 0m && fields.DelayCooltime > 0m)
+            {
+                fields = fields with { DelayCooltime = Math.Max(0m, fields.DelayCooltime + cdDelta) };
+            }
         }
 
         if (fields.StateId > 0 && _deathmatch?.IsInDeathmatch(client) == true
@@ -1017,6 +1069,15 @@ public partial class SkillCastService : ISkillCastService
                 skillLevel = request.SkillLevel;
             }
 
+            if (item is null)
+            {
+                var bonusLevel = Combat.StateCombatModifiers.BonusSkillLevel(casterStates, request.SkillId);
+                if (bonusLevel > 0)
+                {
+                    skillLevel = (byte)Math.Clamp(skillLevel + bonusLevel, 1, byte.MaxValue);
+                }
+            }
+
             if (SkillCastRangeRules.AppliesTo(fields.EffectType) && request.Layer != info.Layer)
             { error = ResultCode.InvalidArgument; return false; }
 
@@ -1085,7 +1146,7 @@ public partial class SkillCastService : ISkillCastService
             return false;
         }
 
-        if (info.CharacterMp < BuffCurve.MpCost(fields, skillLevel))
+        if (info.CharacterMp < EffectiveMpCost(info, fields, skillLevel))
         {
             error = ResultCode.NotEnoughMP;
             return false;
@@ -1095,6 +1156,12 @@ public partial class SkillCastService : ISkillCastService
         { error = ResultCode.NotEnoughEnergy; return false; }
         error = ResultCode.Success;
         return true;
+    }
+
+    private static int EffectiveMpCost(ConnectionInfo info, CastableBuffFields fields, int skillLevel)
+    {
+        var baseCost = BuffCurve.MpCost(fields, skillLevel);
+        return info.RulePassives.Count == 0 ? baseCost : PassiveModifiers.CostOf(info.RulePassives, fields.SkillId).Mp(baseCost);
     }
 
     private static int EnergyCost(CastableBuffFields f, int level) => (int)Math.Clamp(f.CostEnergy + f.CostEnergyPerSkl * level, 0m, int.MaxValue);
@@ -1112,7 +1179,88 @@ public partial class SkillCastService : ISkillCastService
 
         if (kind == SkillCastKind.Resurrection)
         {
+            if (fields.UseOnCharacter && TryResolveDeadPlayer(info, request.Target, out targetInstanceId, out error))
+            {
+                return true;
+            }
+            if (fields.UseOnSummon && TryResolveDeadSummon(info, request.Target, out _))
+            {
+                targetInstanceId = -1;
+                error = ResultCode.Success;
+                return true;
+            }
             return TryResolveDeadPlayer(info, request.Target, out targetInstanceId, out error);
+        }
+
+        if (kind == SkillCastKind.RemoveBadState)
+        {
+            if (fields.EffectType == BuffCatalog.RemoveGoodStateEffect)
+            {
+                if (info.TryResolveMonster(request.Target, out targetInstanceId))
+                {
+                    if (!_monsterState.IsAlive(targetInstanceId)) { error = ResultCode.NotActable; return false; }
+                    error = ResultCode.Success; return true;
+                }
+                if (TryHostilePlayer(client, request.Target, fields, out var hostile, out error))
+                {
+                    targetInstanceId = PlayerTargetId(hostile.ConnectionInfo.CharacterHandle);
+                    return true;
+                }
+                return false;
+            }
+
+            if (fields.EffectType == BuffCatalog.RemoveBadStateWithStateEffect)
+            {
+                if (SupportAnchor(client, request.Target) is null) { error = ResultCode.NotExist; return false; }
+                error = ResultCode.Success; return true;
+            }
+        }
+
+        if (kind == SkillCastKind.Hate)
+        {
+            if (fields.EffectType is 901 or 903)
+            {
+                error = ResultCode.Success;
+                return true;
+            }
+            if (!info.TryResolveMonster(request.Target, out targetInstanceId))
+            {
+                error = ResultCode.NotExist;
+                return false;
+            }
+            if (!_monsterState.IsAlive(targetInstanceId))
+            {
+                error = ResultCode.NotActable;
+                return false;
+            }
+            error = ResultCode.Success;
+            return true;
+        }
+
+        if (kind is SkillCastKind.Trap or SkillCastKind.RecallSummon or SkillCastKind.CreateItem)
+        {
+            error = ResultCode.Success;
+            return true;
+        }
+
+        if (kind == SkillCastKind.CorpseExplosion)
+        {
+            if (request.Target != 0 && info.TryResolveMonster(request.Target, out var corpseId))
+            {
+                targetInstanceId = corpseId;
+            }
+            error = ResultCode.Success;
+            return true;
+        }
+
+        if (IsAreaDebuff(fields) && fields.RequiredTarget is 0 or 2)
+        {
+            if (request.Target != 0 && info.TryResolveMonster(request.Target, out var areaMonster) && _monsterState.IsAlive(areaMonster))
+            {
+                targetInstanceId = areaMonster;
+            }
+            error = ResultCode.Success;
+            return true;
         }
 
         if (TargetsAMonster(kind) && !(kind == SkillCastKind.StateByItem && !fields.IsHarmful))
@@ -1589,13 +1737,17 @@ public partial class SkillCastService : ISkillCastService
         var stats = _statService.Compute(info).Total;
         var maxHp = (int)stats.MaxHp;
 
-        var heal = HealCurve.Amount(fields.Vars, skillLevel, stats.MagicPoint, maxHp);
+        var baseHeal = HealCurve.Amount(fields.Vars, skillLevel, stats.MagicPoint, maxHp);
+        var casterStates = ActiveStatesOf(info);
+        var (stateHealMult, stateHealFlat) = Combat.StateCombatModifiers.HealBonus(casterStates, casterStates);
+        var heal = (int)((baseHeal * PassiveModifiers.Heals(info.RulePassives).Hp + stateHealFlat) * stateHealMult);
         var healed = Math.Min(heal, Math.Max(0, maxHp - info.CharacterHp));
         info.CharacterHp += healed;
 
         // AddHateToEnemyList: the healed player's enemies now hate the healer too.
+        var hateMult = Combat.StateCombatModifiers.HateMultiplier(casterStates);
         _monsterState.AddHateFromHelp(client, client,
-            HateRules.SkillHate(fields.HateMod, fields.HateBasic, fields.HatePerSkl, skillLevel, healed));
+            (int)(HateRules.SkillHate(fields.HateMod, fields.HateBasic, fields.HatePerSkl, skillLevel, healed) * hateMult));
 
         client.SendVitalProperty(GameStatPackets.BuildProperty(info.CharacterHandle, "hp", info.CharacterHp));
         return new SkillHit(SkillHitType.AddHp, info.CharacterHandle, info.CharacterHp, healed);
@@ -1614,10 +1766,12 @@ public partial class SkillCastService : ISkillCastService
         var magical = fields.Kind == SkillCastKind.MagicAttack;
         var targetLevel = _monsterState.TryGetInstance(instanceId, out var instance) ? instance.Level : 0;
 
+        var now = ServerClock.Now;
         var baseDamage = SkillDamageCurve.BaseDamage(fields, skillLevel, stats.AttackPointRight, stats.MagicPoint);
         if (ResolvePlayerTarget(instanceId) is { } player)
         {
-            var playerHit = _combatService.RollPlayerHit(client, player, baseDamage,
+            var mult = ExtendedDamageMultiplier(fields, skillLevel, player, -1);
+            var playerHit = _combatService.RollPlayerHit(client, player, baseDamage * mult,
                 magical ? DamageKind.Magical : DamageKind.Physical,
                 SkillDamageCurve.HitBonus(fields, info.CharacterLevel, player.ConnectionInfo.CharacterLevel),
                 SkillDamageCurve.CriticalBonus(fields, skillLevel), fields.ElementalType);
@@ -1626,10 +1780,12 @@ public partial class SkillCastService : ISkillCastService
             var hp = _combatService.DamagePlayerByPlayer(client, player, playerHit.Damage, magical);
             ProduceAttackEnergy(client, fields, skillLevel);
             SkillHitProcs(client, player, instanceId, playerHit, fields);
+            ApplyExtendedAttackEffects(client, fields, skillLevel, playerHit, player, -1, hp, now);
             return new SkillHit(magical ? SkillHitType.MagicDamage : SkillHitType.Damage, targetHandle, hp,
                 playerHit.Damage, (byte)playerHit.Flags, ElementalType: (byte)fields.ElementalType);
         }
-        var hit = _combatService.RollElementalHit(client, instanceId, baseDamage,
+        var monsterMult = ExtendedDamageMultiplier(fields, skillLevel, null, instanceId);
+        var hit = _combatService.RollElementalHit(client, instanceId, baseDamage * monsterMult,
             magical ? DamageKind.Magical : DamageKind.Physical,
             SkillDamageCurve.HitBonus(fields, info.CharacterLevel, targetLevel),
             SkillDamageCurve.CriticalBonus(fields, skillLevel), fields.ElementalType);
@@ -1639,6 +1795,7 @@ public partial class SkillCastService : ISkillCastService
         var targetHp = _combatService.ApplyDamage(client, instanceId, targetHandle, hit.Damage, hate);
         _ethereal?.Hit(client, true, hit.Damage, EtherealHit.Skill);
         SkillHitProcs(client, null, instanceId, hit, fields);
+        ApplyExtendedAttackEffects(client, fields, skillLevel, hit, null, instanceId, targetHp, now);
         var type = magical ? SkillHitType.MagicDamage : SkillHitType.Damage;
 
         return new SkillHit(type, targetHandle, targetHp, hit.Damage, (byte)hit.Flags, ElementalType: (byte)fields.ElementalType);
@@ -1725,6 +1882,10 @@ public partial class SkillCastService : ISkillCastService
             var (tx, ty) = ground ? (fixedX, fixedY)
                 : primaryPlayer is not null ? SkillCastRangeRules.PlayerPosition(primaryPlayer.ConnectionInfo, tick)
                 : targetId < 0 ? (fixedX, fixedY) : _monsterState.GetPosition(targetId);
+            if (IsChargeSkill(fields.EffectType))
+            {
+                ApplyChargeMovement(client, tx, ty, tick);
+            }
             var stats = _statService.Compute(info).Total;
             var damage = SkillAreaRules.Damage(fields, level, stats.AttackPointRight, ground ? groundMagic : stats.MagicPoint);
             var targets = new List<DamageTarget>();
@@ -1752,9 +1913,10 @@ public partial class SkillCastService : ISkillCastService
                     var kind = magical ? DamageKind.Magical : DamageKind.Physical;
                     var accuracy = SkillDamageCurve.HitBonus(fields, info.CharacterLevel, target.Level);
                     var critical = SkillDamageCurve.CriticalBonus(fields, level);
+                    var mult = ExtendedDamageMultiplier(fields, level, target.Player, target.Id);
                     var hit = target.Player is { } player
-                        ? _combatService.RollPlayerHit(client, player, damage, kind, accuracy, critical, fields.ElementalType)
-                        : _combatService.RollElementalHit(client, target.Id, damage, kind, accuracy, critical, fields.ElementalType);
+                        ? _combatService.RollPlayerHit(client, player, damage * mult, kind, accuracy, critical, fields.ElementalType)
+                        : _combatService.RollElementalHit(client, target.Id, damage * mult, kind, accuracy, critical, fields.ElementalType);
                     _ethereal?.Hit(client, true, hit.Damage, EtherealHit.Skill,
                         competing: target.Player is { } opponent && WearsAsInCompetition(client, opponent));
                     var hp = target.Player is { } victim
@@ -1762,6 +1924,7 @@ public partial class SkillCastService : ISkillCastService
                         : _combatService.ApplyDamage(client, target.Id, handle, hit.Damage,
                             HateRules.SkillHate(fields.HateMod, fields.HateBasic, fields.HatePerSkl, level, hit.Damage));
                     SkillHitProcs(client, target.Player, target.Id, hit, fields);
+                    ApplyExtendedAttackEffects(client, fields, level, hit, target.Player, target.Id, hp, tick);
                     hits.Add((target.Id, new SkillHit(magical ? SkillHitType.MagicDamage : SkillHitType.Damage,
                         handle, hp, hit.Damage, (byte)hit.Flags, ElementalType: (byte)fields.ElementalType)));
                     if (hp <= 0) break;
@@ -1950,6 +2113,15 @@ public partial class SkillCastService : ISkillCastService
         if (_deathmatch?.IsInDeathmatch(client) == true && Deathmatch.DeathmatchRules.IsStateBlockedInDeathmatch(rule.TimeType))
         {
             return false;
+        }
+
+        if (info.RulePassives.Count > 0)
+        {
+            var resist = PassiveModifiers.ResistChance(info.RulePassives, stateId);
+            if (resist > 0f && _random.Next(100) < (int)resist)
+            {
+                return false;
+            }
         }
 
         var pulse = suppliedPulse ?? NewStatePulse(stateId, now, sourceHandle, client);
