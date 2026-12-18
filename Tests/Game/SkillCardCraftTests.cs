@@ -373,9 +373,12 @@ public class SkillCardCraftTests
             CREATE SCHEMA {schema};
             CREATE TABLE {schema}."ItemResources" (
                 "Id" bigint PRIMARY KEY, "Group" integer, "ItemType" integer, "Rank" integer,
-                "WearType" integer, "SkillId" bigint, "DeletedOn" timestamp with time zone);
-            INSERT INTO {schema}."ItemResources" ("Id", "Group", "ItemType", "Rank", "WearType", "SkillId") VALUES
-                (400001, 10, 0, 1, -1, 1001), (400002, 10, 0, 1, -1, NULL);
+                "WearType" integer, "ItemBaseType" integer, "SkillId" bigint, "Grade" integer DEFAULT 0,
+                "Price" integer DEFAULT 0, "Endurance" integer DEFAULT 0, "EtherealDurability" integer DEFAULT 0,
+                "RaceRestriction" integer DEFAULT 0, "SummonId" bigint, "OptVar1" numeric[], "OptVar2" numeric[],
+                "DeletedOn" timestamp with time zone);
+            INSERT INTO {schema}."ItemResources" ("Id", "Group", "ItemType", "Rank", "WearType", "ItemBaseType", "SkillId") VALUES
+                (400001, 10, 0, 1, -1, 2, 1001), (400002, 10, 0, 1, -1, 2, NULL);
             """, control);
         await create.ExecuteNonQueryAsync();
         try
