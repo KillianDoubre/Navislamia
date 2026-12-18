@@ -100,7 +100,7 @@ public class VulcanusTests
         public readonly DungeonRoom Room;
         public readonly GameClient Player;
 
-        public Scene(int type = 0)
+        public Scene(int type = 0, Navislamia.Game.Services.Progression.ITitleService? titles = null)
         {
             var repository = A.Fake<IMonsterResourceRepository>();
             A.CallTo(() => repository.GetByIds(A<IReadOnlyCollection<int>>._)).Returns(
@@ -108,12 +108,13 @@ public class VulcanusTests
             World = new MonsterWorldState(repository, Options.Create(new MonsterSpawnOptions()));
             Rooms = new DungeonRooms(World, null, Props);
             var catalog = new DungeonCatalog(Options.Create(new DungeonOptions { TimeZone = "UTC" }));
-            Scenario = new VulcanusScenario(catalog, Rooms, World, Props, null, null, new Random(1));
+            Scenario = new VulcanusScenario(catalog, Rooms, World, Props, null, null, new Random(1), titles);
             Room = Rooms.Create(new DungeonRoomKey(DungeonRoomKind.Instance, 20000, -1), type, 197417, 28580, new[]
             {
                 new MonsterSpawnPoint { MonsterId = 9400002, Count = 1, X = 197200, Y = 28500, Group = 20001, RespawnSeconds = 0 },
                 new MonsterSpawnPoint { MonsterId = 9400002, Count = 1, X = 197250, Y = 28520, Group = 20001, RespawnSeconds = 0 },
-                new MonsterSpawnPoint { MonsterId = 9400002, Count = 1, X = 198900, Y = 28450, Group = 20002, RespawnSeconds = 0 }
+                new MonsterSpawnPoint { MonsterId = 9400002, Count = 1, X = 198900, Y = 28450, Group = 20002, RespawnSeconds = 0 },
+                new MonsterSpawnPoint { MonsterId = 9400002, Count = 1, X = 199000, Y = 29000, Group = VulcanusRules.BossGroup, RespawnSeconds = 0 }
             })!;
             Scenario.OnCreate(Room);
             Player = StorageTestHarness.NewGameClient(new StorageTestHarness.FrameConnection(Array.Empty<byte>()));
@@ -141,7 +142,41 @@ public class VulcanusTests
         scene.Room.Flags.Should().Contain(new KeyValuePair<string, int>("Vul1", 0))
             .And.Contain(new KeyValuePair<string, int>("difficulty", 2));
         scene.Props.Within(197460, 28579, scene.Room.Layer, 5).Should().ContainSingle(p => p.PropId == 126023);
-        scene.Room.GroupOf.Values.Should().BeEquivalentTo(new[] { 20001, 20001, 20002 });
+        scene.Room.GroupOf.Values.Should().BeEquivalentTo(new[] { 20001, 20001, 20002, VulcanusRules.BossGroup });
+    }
+
+    [Test]
+    public void Only_the_boss_room_counts_a_Vulcanus_clear_for_each_player_of_the_instance()
+    {
+        // ETC_dungeon_prop.lua: do_each_player_in_instance_dungeon( 20000, layer, "update_title_condition( 9002002, 1 )" ),
+        // in the respawn_group 20013 branch alone.
+        var titles = A.Fake<Navislamia.Game.Services.Progression.ITitleService>();
+        var scene = new Scene(titles: titles);
+
+        foreach (var id in scene.Monsters(20001)) scene.Kill(id);
+        A.CallTo(() => titles.SetConditionAsync(A<GameClient>._, A<int>._, A<long>._)).MustNotHaveHappened();
+
+        var boss = scene.Monsters(VulcanusRules.BossGroup).Single();
+        scene.Kill(boss);
+        scene.Kill(boss);
+        A.CallTo(() => titles.SetConditionAsync(scene.Player,
+            Navislamia.Game.Services.Progression.TitleEvents.VulcanusCleared, 1)).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void Entering_Vulcanus_opens_Slayer_of_Vulcanus()
+    {
+        var titles = A.Fake<Navislamia.Game.Services.Progression.ITitleService>();
+        var scene = new Scene(titles: titles);
+
+        scene.Scenario.OnEntered(scene.Player, scene.Room);
+        A.CallTo(() => titles.SetConditionAsync(scene.Player,
+            Navislamia.Game.Services.Progression.TitleEvents.VulcanusEntered, 1)).MustHaveHappenedOnceExactly();
+
+        var other = scene.Rooms.Create(new DungeonRoomKey(DungeonRoomKind.Instance, 30000, -2), 0, 0, 0,
+            Array.Empty<MonsterSpawnPoint>());
+        scene.Scenario.OnEntered(scene.Player, other!);
+        A.CallTo(() => titles.SetConditionAsync(A<GameClient>._, A<int>._, A<long>._)).MustHaveHappenedOnceExactly();
     }
 
     [Test]

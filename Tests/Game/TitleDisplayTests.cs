@@ -54,18 +54,30 @@ public class TitleDisplayTests
             new TitleConditionType(3, 4002, new[] { 1005, 0, 0 }, true),
             new TitleConditionType(4, 8001, new[] { 1, 0, 0 }, true),
             new TitleConditionType(5, 2001, new[] { 601001, 0, 0 }, false),
-            new TitleConditionType(6, 7001, new[] { 1201, 5, 0 }, true)
+            new TitleConditionType(6, 7001, new[] { 1201, 5, 0 }, true),
+            new TitleConditionType(7, 3801, new[] { 2, 0, 0 }, true),
+            new TitleConditionType(TitleEvents.MaxReachedLevel, 0, new[] { 8095, 0, 0 }, true),
+            new TitleConditionType(TitleEvents.VulcanusCleared, 0, new[] { 29027, 0, 0 }, false),
+            new TitleConditionType(TitleEvents.VulcanusEntered, 0, new[] { 80020000, 0, 0 }, true),
+            new TitleConditionType(9002003, 0, new[] { 6492, 0, 0 }, true),
+            new TitleConditionType(9002004, 0, new[] { 30000130, 0, 0 }, true)
         };
         var catalog = Catalog(types, Array.Empty<TitleCondition>(), Resource(1, "Slayer of Vulcanus"));
-        var counters = new Dictionary<int, long> { [2] = 1, [5] = 9 };
+        var counters = new Dictionary<int, long> { [2] = 1, [5] = 9, [TitleEvents.MaxReachedLevel] = 39 };
         string Text(int type, long count) => TitleTexts.Condition(catalog, new TitleCondition(1, 0, type, count, true), counters);
 
         Text(1, 1).Should().Be("carry 1,000,000 gold 0/1");
         Text(2, 3).Should().Be("kill monster 2101 1/3");
         Text(3, 1).Should().Be("complete quest 1005 0/1");
         Text(4, 1).Should().Be("own Slayer of Vulcanus (1) 0/1");
-        Text(5, 3).Should().Be("obtain item 601001 (not tracked yet) 3/3");
+        Text(5, 3).Should().Be("hold item 601001 3/3");
         Text(6, 1).Should().Be("learn skill 1201 to level 5 0/1");
+        Text(7, 1).Should().Be("put 2 cards of one creature on the belt 0/1");
+        Text(TitleEvents.MaxReachedLevel, 40).Should().Be("reach level 40 39/40");
+        Text(TitleEvents.VulcanusCleared, 1000).Should().Be("clear Vulcanus 0/1000");
+        Text(TitleEvents.VulcanusEntered, 1).Should().Be("enter Vulcanus 0/1");
+        Text(9002003, 5000).Should().Be("exchange chips for lak (not tracked yet) 0/5000");
+        Text(9002004, 1).Should().Be("granted by the staff 0/1");
     }
 
     [Test]

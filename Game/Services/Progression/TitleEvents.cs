@@ -16,6 +16,39 @@ public static class TitleEvents
     public const int PlayerKill = 6002;
     public const int PcBangMode = 9000;
 
+    /// <summary>
+    /// The script condition of the highest level reached: <c>on_login.lua</c> sets it to <c>max_reached_level</c> and
+    /// <c>on_player_level_up.lua</c> raises it with a new highest level. A death that costs a level does not lower it.
+    /// </summary>
+    public const int MaxReachedLevel = 9002001;
+
+    /// <summary>
+    /// The script condition of the Vulcanus clears: <c>ETC_dungeon_prop.lua</c> adds 1 for every player of the instance
+    /// when its boss room (respawn group 20013) is cleared.
+    /// </summary>
+    public const int VulcanusCleared = 9002002;
+
+    /// <summary>
+    /// "Enter Vulcanus", the opening of Slayer of Vulcanus. Its type is commented out in the official
+    /// (<c>TitleBase.h</c>: <c>TYPE_INSTANCE_DUNGEON_ENTER = 5101</c>, "set via script") and no Lua of ours sets it: the
+    /// repository sets it at the entrance of the instance, as the comment describes.
+    /// </summary>
+    public const int VulcanusEntered = 5101001;
+
+    public const int ItemGetByCode = 2001;
+    public const int SummonPutOnBelt = 3801;
+
+    /// <summary>
+    /// <c>UpdateTitleConditionBySummonPutOnBelt</c>: the most cards of one creature on the belt, against each condition
+    /// asking that many or fewer. Null for any other type.
+    /// </summary>
+    public static long? FromBelt(TitleConditionType type, IReadOnlyCollection<int> beltCodes)
+    {
+        if (type.Category != SummonPutOnBelt || type.Values is not { Length: > 0 }) return null;
+        var most = beltCodes.Count == 0 ? 0 : beltCodes.GroupBy(code => code).Max(group => group.Count());
+        return type.Values[0] <= most ? 1 : 0;
+    }
+
     /// <summary>StructPlayer::onDead passes the victim's immorality, before its death penalty.</summary>
     public static Func<TitleConditionType, long?> PlayerKilled(decimal victimImmorality) => type =>
         type.Category == PlayerKill && type.Values is { Length: > 0 } && type.Values[0] <= victimImmorality ? 1 : null;

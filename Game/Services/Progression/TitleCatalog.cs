@@ -40,6 +40,8 @@ public sealed class TitleCatalog
         PeriodicTitleIds = _periods.Keys.OrderBy(id => id).ToArray();
         KilledMonsterIds = Types.Values.Where(t => t.Category == 1001 && t.Values is { Length: > 0 }).Select(t => t.Values[0]).ToHashSet();
         KilledTamingIds = Types.Values.Where(t => t.Category == 1002 && t.Values is { Length: > 0 }).Select(t => t.Values[0]).ToHashSet();
+        HeldItemIds = Types.Values.Where(t => t.Category == TitleEvents.ItemGetByCode && t.Values is { Length: > 0 })
+            .Select(t => (long)t.Values[0]).Distinct().OrderBy(id => id).ToArray();
     }
 
     /// <summary>
@@ -51,6 +53,9 @@ public sealed class TitleCatalog
     /// <summary>The monsters a kill condition counts (category 1001) and the taming ids a tame-kill one counts (1002).</summary>
     public IReadOnlySet<int> KilledMonsterIds { get; }
     public IReadOnlySet<int> KilledTamingIds { get; }
+
+    /// <summary>The items an item-held condition counts (category 2001), in ascending order.</summary>
+    public IReadOnlyList<long> HeldItemIds { get; }
 
     /// <summary>The periodic titles, whose availability depends on the date.</summary>
     public IReadOnlyList<int> PeriodicTitleIds { get; }

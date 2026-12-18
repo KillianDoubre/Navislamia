@@ -101,8 +101,32 @@ sont portés ; `/titles progress` les titres ouverts et leurs compteurs (le grou
 titre en détail. `/title <id>` choisit un titre obtenu et disponible ; `/title 0` le retire. Une acquisition est
 annoncée sur la ligne système (`0x1E`, nom et id) et **n'est jamais portée d'office**, comme `onTitleAchieved`. Les
 ADMIN donnent et retirent un titre (`/granttitle`, `/revoketitle`) ; un titre retiré dont les conditions tiennent
-toujours revient à l'évaluation suivante. Les conditions de catégorie 0 (fixées par le Lua officiel), l'objet obtenu
-(2001) et la ceinture de cartes (3801) ne sont comptées par rien : `/titles` les marque « not tracked yet ». Ses options modifient les statistiques totales, sans apparaître
+toujours revient à l'évaluation suivante.
+
+**Crochets officiels** (2026-12-18) :
+
+- **9002001, niveau maximum atteint** (`on_login.lua:171`, `on_player_level_up.lua:380`) : le compteur prend le plus
+  grand de sa valeur gardée et du niveau courant, à l'entrée en jeu et à chaque `ILevelingService.LevelChanged` ; une
+  mort qui coûte un niveau ne le baisse pas. Ouvre les cinq Dungeon Explorer, Hero of Trainee Island, Masterful, 244 et
+  245, puis la chaîne Grand Betrayer → Hero of the Labyrinth.
+- **9002002, Vulcanus terminé** (`ETC_dungeon_prop.lua:1886`) : +1 à chaque joueur de l'instance au nettoyage de la
+  **salle du boss** seule (groupe 20013), `VulcanusScenario.OnMonsterKilled`.
+- **5101001, entrer dans Vulcanus**, ouverture de Slayer of Vulcanus : son type est commenté chez l'officiel
+  (`TitleBase.h:89`, « fixé par script ») et aucun Lua connu ne le fixe ; **décision du dépôt** : posé à l'entrée dans
+  l'instance (`VulcanusScenario.OnEntered`). Sans lui, Slayer of Vulcanus et ses quatre suites restaient fermés.
+- **2001, objet tenu** (`UpdateTitleConditionByItemGet`, appelé par `onAdd`/`onRemove`/`onChangeCount`) : le compte
+  porté (sac et objets équipés, pas l'entrepôt) lu en base à chaque évaluation. Après un changement d'inventaire
+  (`IInventoryChangeFeed`), une requête sur les seuls objets surveillés ne relance l'évaluation que si leur compte a
+  bougé (`ConnectionInfo.TitleHeldItems`).
+- **3801, cartes d'une même créature sur la ceinture** (`UpdateTitleConditionBySummonPutOnBelt`) : lu en session
+  (`BeltItemIds` et le `SummonCode` des cartes de créature ; un équipement de ceinture ne compte pour aucune créature).
+  **La ceinture ne change jamais en jeu ici** : chez l'officiel, `onPutonCard` (214) pose une carte sur la ceinture
+  (`StructPlayer::PutOnBelt`, puis stats et 216), alors que ce serveur lit 214 comme un sertissage de pierre d'âme
+  (`214-puton-card.md`, écrite avant que la source officielle soit disponible). Pet Stacker attend donc la ceinture.
+
+Bilan : 171 titres sur 185 ont toutes leurs conditions comptées (170 en jeu tant que la ceinture est figée). Restent au
+staff (`/granttitle`) Lak Trader, Millionaire et Billionaire (9002003, `NPC_ChipExchange.lua`, aucun changeur de jetons
+dans le catalogue de PNJ 7.3 ; Millionaire exige Lak Trader) et les 11 titres de MJ (9002004). Ses options modifient les statistiques totales, sans apparaître
 dans les statistiques des objets ; elles sont recalculées à la reconnexion. Aucun paquet de gestion
 des titres propre à un client plus récent n'est inventé pour le client 7.3. Titres secondaires et
 événements d'invocation et d'artisanat : `socle-titres-secondaires-evenements.md`.

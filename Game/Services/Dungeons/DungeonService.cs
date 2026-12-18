@@ -49,9 +49,9 @@ public sealed class DungeonService : IDungeonService
         MonsterWorldState monsters = null, TimeProvider time = null, Guilds.IGuildService communities = null,
         ILevelingService leveling = null, IDynamicFieldProps props = null, IFieldPropService fieldProps = null,
         DungeonEvents events = null, Random random = null, IMonsterSpawnService monsterSpawn = null,
-        IPlayerVisibilityService players = null)
+        IPlayerVisibilityService players = null, Progression.ITitleService titles = null)
     {
-        _vulcanus = new VulcanusScenario(catalog, rooms, monsters, props, fieldProps, leveling, random);
+        _vulcanus = new VulcanusScenario(catalog, rooms, monsters, props, fieldProps, leveling, random, titles);
         _portals = new SecretPortals(catalog, monsters, props, fieldProps, monsterSpawn, players, random);
         events?.Attach(_vulcanus.OnMonsterKilled);
         events?.Attach(id => _portals.OnMonsterKilled(id, ServerClock.Now));
@@ -330,6 +330,7 @@ public sealed class DungeonService : IDungeonService
             var entry = _catalog.Instances[action.DungeonId];
             _warp.Warp(client, entry.X, entry.Y, room.Layer);
             entered = true;
+            _vulcanus.OnEntered(client, room);
             return ResultCode.Success;
         }
         finally

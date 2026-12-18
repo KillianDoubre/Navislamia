@@ -51,7 +51,7 @@ public static class TitleTexts
     {
         var have = Math.Min(counters?.GetValueOrDefault(condition.TypeId) ?? 0, condition.Count);
         var what = catalog is not null && catalog.Types.TryGetValue(condition.TypeId, out var type)
-            ? Describe(catalog, type) : $"condition {condition.TypeId}";
+            ? Describe(catalog, type, condition.Count) : $"condition {condition.TypeId}";
         return $"{what} {have}/{condition.Count}";
     }
 
@@ -74,10 +74,20 @@ public static class TitleTexts
         return best is null ? "" : string.Join(", ", best.Select(c => Condition(catalog, c, counters)));
     }
 
-    private static string Describe(TitleCatalog catalog, TitleConditionType type)
+    private static string Describe(TitleCatalog catalog, TitleConditionType type, long count)
     {
         var v = type.Values ?? Array.Empty<int>();
         int Value(int i) => i < v.Length ? v[i] : 0;
+        // The script conditions (category 0) are told apart by their id, as the official Lua sets them.
+        switch (type.Id)
+        {
+            case TitleEvents.MaxReachedLevel: return $"reach level {count}";
+            case TitleEvents.VulcanusCleared: return "clear Vulcanus";
+            case TitleEvents.VulcanusEntered: return "enter Vulcanus";
+            case ChipExchange: return "exchange chips for lak (not tracked yet)";
+            case StaffGranted: return "granted by the staff";
+        }
+
         return type.Category switch
         {
             1001 => $"kill monster {Value(0)}",
@@ -104,10 +114,15 @@ public static class TitleTexts
             8001 => $"own {Label(catalog, Value(0))}",
             9001 => $"carry {(Value(0) * 10000L).ToString("N0", CultureInfo.InvariantCulture)} gold",
             TitleEvents.PcBangMode => $"play in a PC bang (mode {Value(0)})",
-            // Kept in the catalogue but counted by nothing yet: item pickup, the card belt and the script-set ones.
-            2001 => $"obtain item {Value(0)} (not tracked yet)",
-            3801 => "use the creature card belt (not tracked yet)",
+            TitleEvents.ItemGetByCode => $"hold item {Value(0)}",
+            TitleEvents.SummonPutOnBelt => $"put {Value(0)} cards of one creature on the belt",
             _ => $"condition {type.Id} (not tracked yet)"
         };
     }
+
+    /// <summary><c>NPC_ChipExchange.lua</c>, an NPC the 7.3 catalogue does not have.</summary>
+    private const int ChipExchange = 9002003;
+
+    /// <summary>The GM titles, set by nothing but the staff (<c>/granttitle</c>).</summary>
+    private const int StaffGranted = 9002004;
 }

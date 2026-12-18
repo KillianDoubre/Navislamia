@@ -73,9 +73,80 @@ public sealed class TitleService : ITitleService
     /// <summary>The system chat line every server answer uses (<c>CHAT_EXP</c>), not <c>CHAT_ADV</c> (2).</summary>
     private const byte SystemLine = 0x1E;
 
+    private readonly IPlayerVisibilityService _players;
+
+    /// <param name="feed">Every inventory change: an item-held condition may have moved (<c>onAdd</c>, <c>onRemove</c>,
+    /// <c>onChangeCount</c> call <c>UpdateTitleConditionByItemGet</c>).</param>
+    /// <param name="leveling">Every level change: the highest level reached may have risen (<c>on_player_level_up.lua</c>).</param>
     public TitleService(DbContextOptions<TelecasterContext> options, CharacterGate gate, TitleCatalog catalog,
-        IStatService stats, Creatures.ICreatureCatalog creatures = null)
-    { _options = options; _gate = gate; _catalog = catalog; _stats = stats; _creatures = creatures; }
+        IStatService stats, Creatures.ICreatureCatalog creatures = null, Weight.IInventoryChangeFeed feed = null,
+        IPlayerVisibilityService players = null, ILevelingService leveling = null)
+    {
+        _options = options; _gate = gate; _catalog = catalog; _stats = stats; _creatures = creatures; _players = players;
+        if (feed is not null && players is not null) feed.Changed += OnInventoryChanged;
+        if (leveling is not null) leveling.LevelChanged += client => _ = RefreshAsync(client);
+    }
+
+    private void OnInventoryChanged(string name)
+    {
+        var client = _players.Registry.Clients.FirstOrDefault(candidate =>
+            string.Equals(candidate.ConnectionInfo.CharacterName, name, StringComparison.Ordinal));
+        if (client is not null) _ = RefreshHeldItemsAsync(client);
+    }
+
+    /// <summary>
+    /// After an inventory change: one query over the watched items, and an evaluation only when their counts moved since
+    /// the last one. Every pickup, sale and potion changes the inventory; an evaluation is four queries and a save.
+    /// </summary>
+    public async Task RefreshHeldItemsAsync(GameClient client)
+    {
+        var info = client.ConnectionInfo;
+        var name = info.CharacterName;
+        if (_catalog.HeldItemIds.Count == 0 || info.CharacterHandle == 0 || string.IsNullOrEmpty(name)) return;
+        try
+        {
+            long[] held;
+            await using (var db = new TelecasterContext(_options))
+            {
+                held = await HeldCountsAsync(db.Items.Where(i => i.Character.CharacterName == name));
+            }
+
+            if (info.TitleHeldItems is { } last && last.AsSpan().SequenceEqual(held)) return;
+            await UpdateAsync(client, null);
+        }
+        catch (Exception ex) { _logger.Error(ex, "Could not read the held items of {Character}", name); }
+    }
+
+    /// <summary>The count of each of <see cref="TitleCatalog.HeldItemIds"/> among <paramref name="items"/>.</summary>
+    private async Task<long[]> HeldCountsAsync(IQueryable<ItemEntity> items)
+    {
+        var ids = _catalog.HeldItemIds as long[] ?? _catalog.HeldItemIds.ToArray();
+        var counts = (await items.Where(i => ids.Contains(i.ItemResourceId))
+                .GroupBy(i => i.ItemResourceId).Select(g => new { Id = g.Key, Count = g.Sum(i => i.Amount) }).ToArrayAsync())
+            .ToDictionary(c => c.Id, c => c.Count);
+        return ids.Select(id => counts.GetValueOrDefault(id)).ToArray();
+    }
+
+    /// <summary>The count of <paramref name="itemId"/> in <paramref name="held"/>, laid out as <see cref="TitleCatalog.HeldItemIds"/>.</summary>
+    private long HeldCount(long[] held, int itemId)
+    {
+        var ids = _catalog.HeldItemIds;
+        for (var i = 0; i < ids.Count && i < held.Length; i++)
+            if (ids[i] == itemId) return held[i];
+        return 0;
+    }
+
+    /// <summary>The summon codes of the creature cards on the belt; belt equipment counts for no creature.</summary>
+    private static IReadOnlyCollection<int> BeltCodesOf(ConnectionInfo info)
+    {
+        var belt = info.BeltItemIds;
+        if (belt is not { Length: > 0 }) return Array.Empty<int>();
+        lock (info.SummonLock)
+        {
+            return belt.Where(id => id != 0 && info.CreatureCards.ContainsKey(id))
+                .Select(id => info.CreatureCards[id].SummonCode).ToArray();
+        }
+    }
 
     public Task RecordAsync(GameClient client, Func<TitleConditionType, long?> increment) => UpdateAsync(client, counts =>
     {
@@ -128,7 +199,8 @@ public sealed class TitleService : ITitleService
     /// The value of a condition the session itself answers (gold, PC bang, PK, immorality, creature cards), or null for
     /// one it does not. Shared by the evaluation and by <see cref="Signature"/>, so both read the session the same way.
     /// </summary>
-    private static long? SessionValue(TitleConditionType type, ConnectionInfo info, IReadOnlyCollection<TitleEvents.Card> cards) =>
+    private static long? SessionValue(TitleConditionType type, ConnectionInfo info, IReadOnlyCollection<TitleEvents.Card> cards,
+        IReadOnlyCollection<int> belt) =>
         type.Category switch
         {
             // StructTitleManager: nValue[0] <= gold / 10000 (Millionaire asks 10000: 100,000,000 pieces).
@@ -137,6 +209,7 @@ public sealed class TitleService : ITitleService
                 && type.Values[1] == 0 && type.Values[2] == 0 ? 1 : 0,
             6001 => info.PkMode ? 1 : 0,
             6101 => info.ImmoralPoint >= type.Values[0] && info.ImmoralPoint <= type.Values[1] ? 1 : 0,
+            TitleEvents.SummonPutOnBelt => TitleEvents.FromBelt(type, belt),
             _ => TitleEvents.FromCards(type, cards)
         };
 
@@ -151,16 +224,18 @@ public sealed class TitleService : ITitleService
         try
         {
             var cards = CardsOf(info);
+            var belt = BeltCodesOf(info);
             var now = DateTime.UtcNow;
             var values = new long[_catalog.Types.Count + _catalog.PeriodicTitleIds.Count];
             var i = 0;
             foreach (var type in _catalog.Types.Values)
             {
-                values[i++] = type.Category switch
+                values[i++] = type.Id == TitleEvents.MaxReachedLevel ? info.CharacterLevel : type.Category switch
                 {
-                    4001 or 4002 => 0,
+                    // The items held refresh the titles themselves (RefreshHeldItemsAsync), like the quests.
+                    4001 or 4002 or TitleEvents.ItemGetByCode => 0,
                     7001 => info.LearnedSkills.TryGetValue(type.Values[0], out var level) && level >= type.Values[1] ? 1 : 0,
-                    _ => SessionValue(type, info, cards) ?? long.MinValue
+                    _ => SessionValue(type, info, cards, belt) ?? long.MinValue
                 };
             }
 
@@ -208,9 +283,12 @@ public sealed class TitleService : ITitleService
                 var started = (await db.CharacterQuests.IgnoreQueryFilters(new[] { Navislamia.Game.DataAccess.Contexts.SoftDeletionContext.SoftDeleteFilter }).Where(q => q.CharacterId == character.Id)
                     .Select(q => q.Code).ToArrayAsync()).ToHashSet();
                 var cards = CardsOf(client.ConnectionInfo);
+                var belt = BeltCodesOf(client.ConnectionInfo);
                 var signature = Signature(client.ConnectionInfo);
                 var ended = (await db.CharacterQuestCompletions.Where(q => q.CharacterId == character.Id)
                     .Select(q => q.Code).ToArrayAsync()).ToHashSet();
+                var held = _catalog.HeldItemIds.Count == 0 ? Array.Empty<long>()
+                    : await HeldCountsAsync(db.Items.Where(i => i.CharacterId == character.Id));
                 foreach (var type in _catalog.Types.Values)
                 {
                     long? value = type.Category switch
@@ -218,10 +296,16 @@ public sealed class TitleService : ITitleService
                         4001 => started.Contains(type.Values[0]) || ended.Contains(type.Values[0]) ? 1 : 0,
                         4002 => ended.Contains(type.Values[0]) ? 1 : 0,
                         7001 => character.Skills?.Any(s => s.SkillId == type.Values[0] && s.Level >= type.Values[1]) == true ? 1 : 0,
-                        _ => SessionValue(type, client.ConnectionInfo, cards)
+                        // UpdateTitleConditionByItemGet sets the count held.
+                        TitleEvents.ItemGetByCode => HeldCount(held, type.Values[0]),
+                        _ => SessionValue(type, client.ConnectionInfo, cards, belt)
                     };
                     if (value.HasValue) counters[type.Id] = value.Value;
                 }
+                // on_login.lua and on_player_level_up.lua: the highest level reached, never lowered.
+                if (_catalog.Types.ContainsKey(TitleEvents.MaxReachedLevel))
+                    counters[TitleEvents.MaxReachedLevel] = Math.Max(
+                        counters.GetValueOrDefault(TitleEvents.MaxReachedLevel), client.ConnectionInfo.CharacterLevel);
                 update?.Invoke(counters);
                 var acquired = new List<int>();
                 grant?.Invoke(owned, opened, acquired);
@@ -253,6 +337,7 @@ public sealed class TitleService : ITitleService
                 await db.SaveChangesAsync();
                 // What this evaluation read: a later kill that counts nothing skips it while the session says the same.
                 client.ConnectionInfo.TitleSignature = signature;
+                client.ConnectionInfo.TitleHeldItems = held;
                 ApplySelection(client, character.MainTitleId, subs);
                 // onTitleAchieved tells the player and wears nothing: the choice of a main title is the player's.
                 foreach (var id in acquired) client.Connection.Send(GameChatPackets.BuildChat("@SYSTEM", SystemLine,

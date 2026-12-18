@@ -1816,7 +1816,13 @@ hard-code; `InitialCatalog` is still overridden by them. A second game server se
   (`onTitleAchieved`). The catalogue is the official table minus the 73 titles no 7.3 player can earn
   (`tools/export_progression_resources.py`, 185 titles); quest/monster/skill/gold (`gold / 10000`)/PK conditions and
   Lua `update_title_condition` unlock them, and the summon and crafting events too
-  (`socle-titres-secondaires-evenements.md`). Migration `Version0013_CharacterTitles` persists ownership and counters.
+  (`socle-titres-secondaires-evenements.md`), and so do the official hooks: the highest level reached (9002001, never
+  lowered, at world entry and on `LevelChanged`), the Vulcanus boss clears (9002002) and its entrance (5101001, a repository
+  decision), the items held (2001, re-read after an `IInventoryChangeFeed` change only when a watched item moved) and the
+  cards of one creature on the belt (3801). 171 of the 185 have every condition counted; Lak Trader, Millionaire and
+  Billionaire (no chip exchanger in 7.3) and the 11 GM titles are staff-granted. **The belt never changes in game**:
+  the official `onPutonCard` (214) puts a card on the belt, while this server reads 214 as socketing, so Pet Stacker
+  waits for it. Migration `Version0013_CharacterTitles` persists ownership and counters.
   `ParameterB` resistance bits 0..6
   work for items and states; other B bits remain undecoded. **Stats drive combat**: attack, defence,
   elemental resistance, accuracy, avoid, block, critical and

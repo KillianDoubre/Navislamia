@@ -644,6 +644,12 @@ public class ConnectionInfo
     /// condition skips the evaluation while the session still says the same. Null until the first evaluation.
     /// </summary>
     public volatile long[] TitleSignature;
+
+    /// <summary>
+    /// The count of each item an item-held title condition watches (<c>TitleCatalog.HeldItemIds</c>), as the last title
+    /// evaluation read the bag: an inventory change that moves none of them evaluates nothing. Null until then.
+    /// </summary>
+    public volatile long[] TitleHeldItems;
     public float X { get; set; }
     public float Y { get; set; }
     public float Z { get; set; }
@@ -939,6 +945,7 @@ public class ConnectionInfo
         BuffEffects = Array.Empty<StatEffect>();
         MainTitleId = 0;
         TitleSignature = null;
+        TitleHeldItems = null;
         TitleEffects = Array.Empty<StatEffect>();
         SubTitleIds = new int[Navislamia.Game.Services.Progression.TitleCatalog.SubTitleCount];
         MainTitleLockedUntil = 0;

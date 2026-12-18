@@ -111,10 +111,13 @@ public sealed class VulcanusScenario
     private readonly IFieldPropService _fieldProps;
     private readonly ILevelingService _leveling;
     private readonly Random _random;
+    private readonly Progression.ITitleService _titles;
 
     public VulcanusScenario(DungeonCatalog catalog, DungeonRooms rooms, MonsterWorldState monsters,
-        IDynamicFieldProps props, IFieldPropService fieldProps, ILevelingService leveling, Random random = null)
+        IDynamicFieldProps props, IFieldPropService fieldProps, ILevelingService leveling, Random random = null,
+        Progression.ITitleService titles = null)
     {
+        _titles = titles;
         _catalog = catalog;
         _rooms = rooms;
         _monsters = monsters;
@@ -184,11 +187,24 @@ public sealed class VulcanusScenario
             }
 
             if (reward is not null) Credit(member, reward);
+            // The boss room alone: update_title_condition( 9002002, 1 ) for each player of the instance.
+            if (group == VulcanusRules.BossGroup)
+                _ = _titles?.SetConditionAsync(member, Progression.TitleEvents.VulcanusCleared, 1);
         }
 
         var (x, y) = _monsters.GetPosition(instanceId);
         Pose(room, VulcanusRules.Gate(floor), x, y, VulcanusRules.GateZOffset(floor));
         foreach (var member in members) _fieldProps?.Sync(member);
+    }
+
+    /// <summary>
+    /// A player has just entered an instance room: entering Vulcanus opens Slayer of Vulcanus
+    /// (<see cref="Progression.TitleEvents.VulcanusEntered"/>, a repository decision).
+    /// </summary>
+    public void OnEntered(GameClient client, DungeonRoom room)
+    {
+        if (room.Key.DungeonId == VulcanusRules.DungeonId)
+            _ = _titles?.SetConditionAsync(client, Progression.TitleEvents.VulcanusEntered, 1);
     }
 
     /// <summary><c>enter_other_indun</c>: the warning line, then the floor window on the gate's handle.</summary>
