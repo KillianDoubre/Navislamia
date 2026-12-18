@@ -1457,62 +1457,24 @@ public partial class SkillCastService : ISkillCastService
         return removed;
     }
 
-    public Deathmatch.SavedDeathmatchBuff[] SnapshotAndRemoveForDeathmatchEnter(GameClient client)
+    public void RemoveStatesForDeathmatchEnter(GameClient client)
     {
         var info = client.ConnectionInfo;
-        var now = ServerClock.Now;
-        var saved = new List<Deathmatch.SavedDeathmatchBuff>();
-        var toRemove = new List<int>();
+        int[] removed;
         lock (info.BuffLock)
         {
-            foreach (var buff in info.ActiveBuffs)
-            {
-                var rule = _stateCatalog.GetRule(buff.StateId);
-                if (Deathmatch.DeathmatchRules.IsKeptOnEnter(rule.TimeType))
-                {
-                    continue;
-                }
-
-                toRemove.Add(buff.StateId);
-                if (buff.AuraProjection || Deathmatch.DeathmatchRules.IsErasedOnQuit(rule.TimeType))
-                {
-                    continue;
-                }
-
-                var infinite = buff.EndTick == NeverExpires;
-                var remaining = infinite ? 0u : unchecked((int)(buff.EndTick - now)) is > 0 and var left ? (uint)left : 0u;
-                if (infinite || remaining > 0)
-                {
-                    saved.Add(new Deathmatch.SavedDeathmatchBuff(buff.StateId, buff.StateLevel, remaining, infinite));
-                }
-            }
+            removed = info.ActiveBuffs
+                .Where(buff => !buff.AuraProjection
+                    && !(buff.SkillId != 0 && info.ActiveAuras.ContainsValue(buff.SkillId))
+                    && !Deathmatch.DeathmatchRules.IsKeptOnEnter(_stateCatalog.GetRule(buff.StateId).TimeType))
+                .Select(buff => buff.StateId)
+                .Distinct()
+                .ToArray();
         }
 
-        foreach (var stateId in toRemove.Distinct())
+        foreach (var stateId in removed)
         {
             RemoveState(client, stateId);
-        }
-
-        return saved.ToArray();
-    }
-
-    public void RestoreDeathmatchBuffs(GameClient client, IReadOnlyList<Deathmatch.SavedDeathmatchBuff> saved)
-    {
-        if (saved is null || saved.Count == 0) return;
-        var now = ServerClock.Now;
-        var any = false;
-        foreach (var buff in saved)
-        {
-            var endTick = buff.Infinite ? NeverExpires : unchecked(now + buff.RemainingTicks);
-            if (ApplyState(client, buff.StateId, 0, buff.StateLevel, now, endTick))
-            {
-                any = true;
-            }
-        }
-
-        if (any)
-        {
-            SendStatRefresh(client, client.ConnectionInfo);
         }
     }
 
@@ -1659,9 +1621,8 @@ public partial class SkillCastService : ISkillCastService
                 magical ? DamageKind.Magical : DamageKind.Physical,
                 SkillDamageCurve.HitBonus(fields, info.CharacterLevel, player.ConnectionInfo.CharacterLevel),
                 SkillDamageCurve.CriticalBonus(fields, skillLevel), fields.ElementalType);
-            var competing = _compete?.AreCompeting(client, player) == true
-                || _deathmatch?.IsInDeathmatch(player) == true;
-            _ethereal?.Hit(client, true, playerHit.Damage, EtherealHit.Skill, competing: competing);
+            _ethereal?.Hit(client, true, playerHit.Damage, EtherealHit.Skill,
+                competing: WearsAsInCompetition(client, player));
             var hp = _combatService.DamagePlayerByPlayer(client, player, playerHit.Damage, magical);
             ProduceAttackEnergy(client, fields, skillLevel);
             SkillHitProcs(client, player, instanceId, playerHit, fields);
@@ -1699,6 +1660,10 @@ public partial class SkillCastService : ISkillCastService
             if (info.Energy.Add(count, EnergyCounter.Capacity(info), ServerClock.Now) > 0) EnergyCounter.Publish(client);
         }
     }
+
+    /// <summary>A hit in a duel or in the arena wears the gear at the reduced competition rate.</summary>
+    private bool WearsAsInCompetition(GameClient client, GameClient opponent) =>
+        _compete?.AreCompeting(client, opponent) == true || _deathmatch?.IsInDeathmatch(opponent) == true;
 
     private void CastDamageSequence(GameClient client, GameActionPackets.SkillRequest request,
         CastableBuffFields fields, long targetId, int level, uint now, uint castDelay, GameClient primaryPlayer = null,
@@ -1791,7 +1756,7 @@ public partial class SkillCastService : ISkillCastService
                         ? _combatService.RollPlayerHit(client, player, damage, kind, accuracy, critical, fields.ElementalType)
                         : _combatService.RollElementalHit(client, target.Id, damage, kind, accuracy, critical, fields.ElementalType);
                     _ethereal?.Hit(client, true, hit.Damage, EtherealHit.Skill,
-                        competing: target.Player is { } opponent && _compete?.AreCompeting(client, opponent) == true);
+                        competing: target.Player is { } opponent && WearsAsInCompetition(client, opponent));
                     var hp = target.Player is { } victim
                         ? _combatService.DamagePlayerByPlayer(client, victim, hit.Damage, magical)
                         : _combatService.ApplyDamage(client, target.Id, handle, hit.Damage,

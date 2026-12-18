@@ -154,10 +154,11 @@ public class GameActions : IActions
             layer = placed.Layer;
         }
 
-        // DB_Login (802-810, 2355-2365): leaving a Deathmatch on disconnect relocates back to town and purges DM items.
+        // DB_Login (802-810, 2355-2365): a character saved in a Deathmatch leaves it, and the DM-only items are purged.
         if (_networkService.DeathmatchService is { } deathmatch)
         {
-            var placed = await deathmatch.PlaceAtLoginAsync(character, returnPoint.X, returnPoint.Y);
+            var placed = await deathmatch.PlaceAtLoginAsync(character, position[0], position[1], layer,
+                returnPoint.X, returnPoint.Y);
             position = new[] { (int)placed.X, (int)placed.Y, position[2] };
             layer = placed.Layer;
         }

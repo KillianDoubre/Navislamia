@@ -64,14 +64,10 @@ public interface ISkillCastService
     int RemoveStatesWithTimeFlag(GameClient client, Navislamia.Game.DataAccess.Entities.Enums.StateTimeType flag) => 0;
 
     /// <summary>
-    /// <c>StructPlayer</c> entering Deathmatch: snapshots and removes every active state that does not carry
-    /// <c>NotErasableOnEnterDeathmatch</c> (bit 10).
+    /// <c>StructCreature::RemoveStateByEnteringDeathmatch</c>: removes every active state that does not carry
+    /// <c>NotErasableOnEnterDeathmatch</c> (bit 10) and is not an aura. Nothing gives them back on leaving.
     /// </summary>
-    Deathmatch.SavedDeathmatchBuff[] SnapshotAndRemoveForDeathmatchEnter(GameClient client) =>
-        System.Array.Empty<Deathmatch.SavedDeathmatchBuff>();
-
-    /// <summary>Restores the states saved before entering Deathmatch (<c>RestoreStatesOnLeaveInstanceGame</c>).</summary>
-    void RestoreDeathmatchBuffs(GameClient client, System.Collections.Generic.IReadOnlyList<Deathmatch.SavedDeathmatchBuff> saved) { }
+    void RemoveStatesForDeathmatchEnter(GameClient client) { }
 
     /// <summary>
     /// Cancels the cast in progress, if it can be cancelled (<c>StructSkill::Cancel</c>): <c>ST_Cancel</c> goes

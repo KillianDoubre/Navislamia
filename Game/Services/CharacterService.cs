@@ -1894,6 +1894,26 @@ public partial class CharacterService : ICharacterService
         });
     }
 
+    public Task SaveDeathmatchEntryAsync(string characterName, ReturnPoints.ReturnPoint? entry)
+    {
+        if (string.IsNullOrEmpty(characterName))
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunExclusiveAsync(characterName, async repository =>
+        {
+            var character = await repository.GetCharacterByNameAsync(characterName);
+            if (character is null)
+            {
+                return;
+            }
+
+            character.FlagList = Deathmatch.DeathmatchRules.WriteEntry(character.FlagList, entry);
+            await repository.SaveChangesAsync();
+        });
+    }
+
     public Task<IReadOnlyList<long>> RemoveItemsMatchingAsync(string characterName, Func<ItemEntity, bool> predicate)
     {
         if (string.IsNullOrEmpty(characterName) || predicate is null)

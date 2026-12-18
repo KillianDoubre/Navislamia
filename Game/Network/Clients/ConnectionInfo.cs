@@ -189,11 +189,12 @@ public class ConnectionInfo
     /// <summary>The Deathmatch mode entered (1 ranked, 2 free), 0 outside Deathmatch.</summary>
     public int DeathmatchType { get; set; }
 
-    /// <summary>Vitals and erasable states saved on entering Deathmatch (<c>RestoreStatesOnLeaveInstanceGame</c>).</summary>
+    /// <summary>Vitals saved on entering Deathmatch (<c>RestoreStatesOnLeaveInstanceGame</c>), -1 when none is kept.</summary>
     public int DeathmatchEnterHp { get; set; } = -1;
     public int DeathmatchEnterMp { get; set; } = -1;
-    public Navislamia.Game.Services.Deathmatch.SavedDeathmatchBuff[] DeathmatchSavedBuffs { get; set; } =
-        Array.Empty<Navislamia.Game.Services.Deathmatch.SavedDeathmatchBuff>();
+
+    /// <summary>Where the entry spell was cast (<c>hx</c>/<c>hy</c>), null when the arena was reached another way.</summary>
+    public Navislamia.Game.Services.ReturnPoints.ReturnPoint? DeathmatchEntry { get; set; }
 
     /// <summary>
     /// <c>m_tNextAuctionUsableTime</c>: the ar_time before which an auction request answers <c>CoolTime</c> (3 s after
@@ -908,7 +909,7 @@ public class ConnectionInfo
         DeathmatchType = 0;
         DeathmatchEnterHp = -1;
         DeathmatchEnterMp = -1;
-        DeathmatchSavedBuffs = Array.Empty<Navislamia.Game.Services.Deathmatch.SavedDeathmatchBuff>();
+        DeathmatchEntry = null;
         NextHuntaholicRefill = DateTime.MaxValue;
         SummonSlots = Array.Empty<long>();
         lock (SummonLock)

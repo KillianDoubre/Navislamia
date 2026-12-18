@@ -279,6 +279,13 @@ public interface ICharacterService
     /// <summary>Persists Deathmatch <c>kill</c>/<c>dead</c> flags into <c>Characters.FlagList</c>.</summary>
     Task SaveDeathmatchScoresAsync(string characterName, int kills, int deaths) => Task.CompletedTask;
 
+    /// <summary>
+    /// Writes where the character entered Deathmatch from as the script flags <c>hx</c>/<c>hy</c> of
+    /// <c>Characters.FlagList</c> (<c>StoreCurrentStatesOnEnterInstanceGame</c>), or removes them when
+    /// <paramref name="entry"/> is null, keeping every other flag.
+    /// </summary>
+    Task SaveDeathmatchEntryAsync(string characterName, ReturnPoints.ReturnPoint? entry) => Task.CompletedTask;
+
     /// <summary>Removes every item matching <paramref name="predicate"/> from the bag and returns their ids.</summary>
     Task<IReadOnlyList<long>> RemoveItemsMatchingAsync(string characterName, Func<ItemEntity, bool> predicate) =>
         Task.FromResult<IReadOnlyList<long>>(Array.Empty<long>());

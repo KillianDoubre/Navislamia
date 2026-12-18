@@ -26,6 +26,7 @@ using Navislamia.Game.Services.Casting;
 using Navislamia.Game.Services.Compete;
 using Navislamia.Game.Services.Death;
 using Navislamia.Game.Services.Deathmatch;
+using Navislamia.Game.Services.Dungeons;
 using Navislamia.Game.Services.Huntaholic;
 using Navislamia.Game.Services.Interfaces;
 using Navislamia.Game.Services.Party;
@@ -158,7 +159,7 @@ public class DeathmatchTests
     }
 
     [Test]
-    public void Enter_4250_refuses_when_already_in_deathmatch_in_huntaholic_pk_on_or_dead()
+    public void Enter_4250_refuses_when_already_in_deathmatch_in_huntaholic_or_dead()
     {
         var catalog = NewCatalog();
         var huntaholic = A.Fake<IHuntaholicCatalog>();
@@ -177,12 +178,6 @@ public class DeathmatchTests
         service.InstanceGameEnter(inHunta, DeathmatchRules.FreeType);
         LastResult(inHunta).Result.Should().Be((ushort)ResultCode.NotActableInHuntaholic);
 
-        // PK on
-        var pk = NewClient(3, "C", TownX, TownY);
-        StorageTestHarness.Session(pk).PkMode = true;
-        service.InstanceGameEnter(pk, DeathmatchRules.FreeType);
-        LastResult(pk).Result.Should().Be((ushort)ResultCode.PKLimit);
-
         // Dead
         var dead = NewClient(4, "D", TownX, TownY);
         StorageTestHarness.Session(dead).CharacterHp = 0;
@@ -190,8 +185,166 @@ public class DeathmatchTests
         LastResult(dead).Result.Should().Be((ushort)ResultCode.NotActable);
     }
 
+    private static (DeathmatchService Service, DeathmatchEvents Events, IWarpService Warp, IPartyService Parties, DungeonRooms Rooms)
+        NewEntryService(short locationType = 2, ICharacterService? characters = null)
+    {
+        var casts = A.Fake<ISkillCastService>();
+        A.CallTo(() => casts.CastInstanceGameSkill(A<GameClient>._, A<int>._)).Returns(ResultCode.Success);
+        var parties = A.Fake<IPartyService>();
+        A.CallTo(() => parties.PartyIdOf(A<GameClient>._)).Returns(0);
+        A.CallTo(() => parties.DungeonParty(A<GameClient>._)).Returns(null);
+        var locations = A.Fake<IWorldLocationService>();
+        var here = new WorldLocation(100, locationType, 0, 0, 0);
+        A.CallTo(() => locations.TryGet(A<int>._, out here)).Returns(true).AssignsOutAndRefParameters(here);
+        var warp = A.Fake<IWarpService>();
+        var rooms = new DungeonRooms();
+        var stats = A.Fake<IStatService>();
+        A.CallTo(() => stats.Compute(A<ConnectionInfo>._))
+            .Returns(new CharacterStatResult(new StatBlock { MaxHp = 2000, MaxMp = 1000 }, new StatBlock()));
+        var events = new DeathmatchEvents();
+        var service = new DeathmatchService(NewCatalog(), warp, casts, parties, stats,
+            characters ?? A.Fake<ICharacterService>(), A.Fake<IItemUseCatalog>(), A.Fake<IPlayerVisibilityService>(),
+            events, locations: locations, dungeonRooms: rooms);
+        return (service, events, warp, parties, rooms);
+    }
+
+    private static void Visit(DungeonRooms rooms, DungeonRoomKind kind, GameClient client)
+    {
+        var room = rooms.Create(new DungeonRoomKey(kind, 1, 1), 0, 0, 0, Array.Empty<MonsterSpawnPoint>());
+        rooms.Join(client, room).Should().BeTrue();
+    }
+
     [Test]
-    public void Exit_4251_in_deathmatch_casts_64827_and_warps_to_return_point()
+    public void Enter_4250_is_accepted_with_the_pk_mode_on()
+    {
+        var (service, _, _, _, _) = NewEntryService();
+        var pk = NewClient(3, "C", TownX, TownY);
+        StorageTestHarness.Session(pk).PkMode = true;
+
+        service.InstanceGameEnter(pk, DeathmatchRules.FreeType);
+
+        LastResult(pk).Result.Should().Be((ushort)ResultCode.Success);
+    }
+
+    [TestCase((short)12, ResultCode.NotActableInSecretDungeon)]
+    [TestCase((short)14, ResultCode.NotActableInInstanceDungeon)]
+    public void Enter_4250_is_refused_from_a_secret_or_an_instance_dungeon(short locationType, ResultCode expected)
+    {
+        var (service, events, _, _, _) = NewEntryService(locationType);
+        var client = NewClient(1, "Diver", TownX, TownY);
+        StorageTestHarness.Session(client).LocationId = 100;
+
+        service.InstanceGameEnter(client, DeathmatchRules.RankedType);
+
+        LastResult(client).Result.Should().Be((ushort)expected);
+        events.FireInstanceSkill(client, DeathmatchRules.RankedWarpSkill).Should().Be(expected, "the spell judges it again");
+    }
+
+    [Test]
+    public void Enter_4250_is_refused_from_the_abaddon()
+    {
+        var (service, _, _, _, _) = NewEntryService();
+        var client = NewClient(1, "Fallen", TownX, TownY);
+        StorageTestHarness.Session(client).LocationId = 110900;
+
+        service.InstanceGameEnter(client, DeathmatchRules.FreeType);
+
+        LastResult(client).Result.Should().Be((ushort)ResultCode.PKLimit);
+    }
+
+    [TestCase(DungeonRoomKind.Raid, ResultCode.NotActableInSiegeOrRaid)]
+    [TestCase(DungeonRoomKind.Siege, ResultCode.NotActableInSiegeOrRaid)]
+    [TestCase(DungeonRoomKind.Instance, ResultCode.NotActableInInstanceDungeon)]
+    public void Enter_4250_is_refused_from_a_dungeon_room(DungeonRoomKind kind, ResultCode expected)
+    {
+        var (service, _, _, parties, rooms) = NewEntryService();
+        var client = NewClient(1, "Raider", TownX, TownY);
+        Visit(rooms, kind, client);
+
+        service.InstanceGameEnter(client, DeathmatchRules.FreeType);
+
+        LastResult(client).Result.Should().Be((ushort)expected);
+        A.CallTo(() => parties.LeaveForInstanceGame(client)).MustNotHaveHappened();
+    }
+
+    [TestCase(1, ResultCode.NotActableInSiegeOrRaid)]
+    [TestCase(2, ResultCode.NotActableInSiegeOrRaid)]
+    [TestCase(0, ResultCode.Success)]
+    public void Enter_4250_is_refused_while_a_member_of_the_attack_team_is_in_a_raid(int partyType, ResultCode expected)
+    {
+        var (service, _, _, parties, rooms) = NewEntryService();
+        var client = NewClient(1, "Waiting", TownX, TownY);
+        var raider = NewClient(2, "Raider", TownX, TownY);
+        Visit(rooms, DungeonRoomKind.Raid, raider);
+        A.CallTo(() => parties.DungeonParty(client)).Returns(
+            new DungeonParty(5, 1, new uint[] { 1, 2 }, new[] { client, raider }, Type: partyType));
+
+        service.InstanceGameEnter(client, DeathmatchRules.FreeType);
+
+        LastResult(client).Result.Should().Be((ushort)expected);
+    }
+
+    [Test]
+    public async Task Leaving_the_arena_goes_back_to_where_the_player_entered_from()
+    {
+        var options = await SeedAsync(new CharacterEntity
+        {
+            Id = 1, AccountId = 1, AccountName = "A", CharacterName = "Walker", FlagList = new[] { "rx:116542", "ry:58190", "kill:3" }
+        });
+        var (_, events, warp, _, _) = NewEntryService(characters: Characters(options));
+        var client = NewClient(1, "Walker", 120000, 61000);
+
+        events.FireInstanceSkill(client, DeathmatchRules.FreeWarpSkill).Should().Be(ResultCode.Success);
+        await FlagsShould(options, flags => flags.Should().BeEquivalentTo("rx:116542", "ry:58190", "kill:3", "hx:120000", "hy:61000"));
+
+        StorageTestHarness.StandAt(client, DmX, DmY);
+        events.AfterWarp(client, wasInDeathmatch: false, DmX, DmY);
+        events.FireInstanceSkill(client, DeathmatchRules.ExitSkill).Should().Be(ResultCode.Success);
+        A.CallTo(() => warp.Warp(client, 120000, 61000, 0)).MustHaveHappenedOnceExactly();
+
+        events.BeforeWarp(client, 120000, 61000);
+        await FlagsShould(options, flags => flags.Should().BeEquivalentTo("rx:116542", "ry:58190", "kill:3"));
+
+        // The entry is used once: an arena reached another way (a staff warp) gives the return point.
+        events.FireInstanceSkill(client, DeathmatchRules.ExitSkill).Should().Be(ResultCode.Success);
+        A.CallTo(() => warp.Warp(client, TownX, TownY, 0)).MustHaveHappenedOnceExactly();
+    }
+
+    private static async Task<DbContextOptions<TelecasterContext>> SeedAsync(CharacterEntity character)
+    {
+        var options = new DbContextOptionsBuilder<TelecasterContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString(), o => o.EnableNullChecks(false)).Options;
+        await using var db = new TelecasterContext(options);
+        db.Characters.Add(character);
+        await db.SaveChangesAsync();
+        return options;
+    }
+
+    private static CharacterService Characters(DbContextOptions<TelecasterContext> options) =>
+        new(A.Fake<IStarterItemsRepository>(), new CharacterRepositoryFactory(options), new CharacterGate(),
+            NullLogger<CharacterService>.Instance);
+
+    /// <summary>The write is not awaited by the game, so it is given up to two seconds to land.</summary>
+    private static async Task FlagsShould(DbContextOptions<TelecasterContext> options, Action<string[]> assertion)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            await using var db = new TelecasterContext(options);
+            var flags = (await db.Characters.AsNoTracking().SingleAsync()).FlagList;
+            try
+            {
+                assertion(flags);
+                return;
+            }
+            catch (Exception) when (attempt < 100)
+            {
+                await Task.Delay(20);
+            }
+        }
+    }
+
+    [Test]
+    public void Exit_4251_without_a_known_entry_casts_64827_and_warps_to_the_return_point()
     {
         var catalog = NewCatalog();
         var warp = A.Fake<IWarpService>();
@@ -330,7 +483,7 @@ public class DeathmatchTests
         lock (info.BuffLock)
         {
             info.ActiveBuffs.Select(b => b.StateId).Should().Contain(9004)
-                .And.Contain(1001)
+                .And.NotContain(1001, "a state lost at the entry is not given back, only the HP and MP are")
                 .And.NotContain(DeathmatchRules.ProtectingStateId)
                 .And.NotContain(201065);
         }
@@ -340,6 +493,91 @@ public class DeathmatchTests
             var kept = (await db.Items.ToListAsync()).Select(i => i.Id).ToArray();
             kept.Should().Equal(101);
         }
+    }
+
+    [Test]
+    public void An_aura_stays_on_through_the_arena_and_can_still_be_switched_off()
+    {
+        const int auraSkill = 7001, auraState = 42, group = 3;
+        var fields = new CastableBuffFields(auraSkill, SkillCastKind.Aura, auraState, group, new decimal[20],
+            60, 0, 2, 0, 10, 0, 0, 0, 0, 0, 0, 0, EffectType: 701, Target: 1, CastRange: 20, ValidRange: 10, UseOnNeutral: false);
+        var buffCatalog = A.Fake<IBuffCatalog>();
+        A.CallTo(() => buffCatalog.TryGet(auraSkill, out fields)).Returns(true).AssignsOutAndRefParameters(fields);
+        var states = A.Fake<IStateCatalog>();
+        A.CallTo(() => states.Exists(A<int>._)).Returns(true);
+        var stats = A.Fake<IStatService>();
+        A.CallTo(() => stats.Compute(A<ConnectionInfo>._))
+            .Returns(new CharacterStatResult(new StatBlock { MaxHp = 2000, MaxMp = 1000 }, new StatBlock()));
+        var events = new DeathmatchEvents();
+        var casts = new SkillCastService(buffCatalog, stats, states,
+            new MonsterWorldState(A.Fake<IMonsterResourceRepository>(), Options.Create(new MonsterSpawnOptions())),
+            A.Fake<ICombatService>(), A.Fake<IFieldPropCatalog>(), A.Fake<IWarpService>(), runTicks: false, deathmatch: events);
+        _ = new DeathmatchService(NewCatalog(), A.Fake<IWarpService>(), casts, A.Fake<IPartyService>(), stats,
+            A.Fake<ICharacterService>(), A.Fake<IItemUseCatalog>(), A.Fake<IPlayerVisibilityService>(), events);
+        var client = NewClient(1, "Singer", TownX, TownY);
+        var info = StorageTestHarness.Session(client);
+        info.LearnedSkills[auraSkill] = 1;
+        void Toggle() => casts.Cast(client, new GameActionPackets.SkillRequest(auraSkill, 1, 1, 0, 0, 0, 0, 1));
+        Toggle();
+        info.ActiveAuras.Should().ContainKey(group);
+
+        events.BeforeWarp(client, DmX, DmY);
+        StorageTestHarness.StandAt(client, DmX, DmY);
+        events.AfterWarp(client, wasInDeathmatch: false, DmX, DmY);
+        info.ActiveBuffs.Should().Contain(b => b.StateId == auraState, "the official removal skips the auras");
+        events.BeforeWarp(client, TownX, TownY);
+        StorageTestHarness.StandAt(client, TownX, TownY);
+        events.AfterWarp(client, wasInDeathmatch: true, TownX, TownY);
+        info.SkillCooldowns.Clear();
+        Toggle();
+
+        info.ActiveAuras.Should().BeEmpty();
+        info.ActiveBuffs.Should().NotContain(b => b.StateId == auraState);
+    }
+
+    [TestCase(1800f, 1800f, (byte)10, TestName = "Login_keeps_the_huntaholic_lobby_layer")]
+    [TestCase(TownX, TownY, (byte)0, TestName = "Login_keeps_the_return_point_given_to_an_unknown_position")]
+    public async Task Login_outside_the_arena_keeps_the_placement_decided_before(float x, float y, byte layer)
+    {
+        var (service, _, _, _, _) = NewEntryService();
+        // What the character row says is not where the earlier steps placed it.
+        var character = new CharacterEntity { CharacterName = "Back", Position = new[] { 0, 0, 0 }, Layer = 0 };
+
+        (await service.PlaceAtLoginAsync(character, x, y, layer, (int)TownX, (int)TownY)).Should().Be((x, y, layer));
+    }
+
+    [Test]
+    public async Task Login_in_the_arena_goes_back_to_where_the_player_entered_from()
+    {
+        var options = await SeedAsync(new CharacterEntity
+        {
+            Id = 1, AccountId = 1, AccountName = "A", CharacterName = "Dropped",
+            FlagList = new[] { "rx:116542", "ry:58190", "hx:120000", "hy:61000" }
+        });
+        var (service, _, _, _, _) = NewEntryService(characters: Characters(options));
+        CharacterEntity loaded;
+        using (var repo = new CharacterRepositoryFactory(options).Create())
+            loaded = await repo.GetCharacterByNameWithItemsAsync("Dropped");
+
+        (await service.PlaceAtLoginAsync(loaded, DmX, DmY, 0, (int)TownX, (int)TownY))
+            .Should().Be((120000f, 61000f, (byte)0));
+
+        await FlagsShould(options, flags => flags.Should().BeEquivalentTo("rx:116542", "ry:58190"));
+    }
+
+    [Test]
+    public async Task Login_elsewhere_forgets_a_stale_entry_without_using_it()
+    {
+        var options = await SeedAsync(new CharacterEntity
+        {
+            Id = 1, AccountId = 1, AccountName = "A", CharacterName = "Crashed", FlagList = new[] { "hx:120000", "hy:61000", "dead:2" }
+        });
+        var (service, _, _, _, _) = NewEntryService(characters: Characters(options));
+        var loaded = new CharacterEntity { CharacterName = "Crashed", FlagList = new[] { "hx:120000", "hy:61000", "dead:2" } };
+
+        (await service.PlaceAtLoginAsync(loaded, 5000, 6000, 0, (int)TownX, (int)TownY)).Should().Be((5000f, 6000f, (byte)0));
+
+        await FlagsShould(options, flags => flags.Should().BeEquivalentTo("dead:2"));
     }
 
     [Test]
@@ -374,7 +612,7 @@ public class DeathmatchTests
         using (var repo = new CharacterRepositoryFactory(options).Create())
             loaded = await repo.GetCharacterByNameWithItemsAsync("Relog");
 
-        var (x, y, layer) = await service.PlaceAtLoginAsync(loaded, (int)TownX, (int)TownY);
+        var (x, y, layer) = await service.PlaceAtLoginAsync(loaded, DmX, DmY, 0, (int)TownX, (int)TownY);
         x.Should().Be(TownX);
         y.Should().Be(TownY);
         layer.Should().Be(0);
@@ -426,6 +664,8 @@ public class DeathmatchTests
         visibility.EnterWorld(winner);
         visibility.EnterWorld(loser);
         visibility.EnterWorld(outsider);
+        var farFighter = NewClient(4, "FarFighter", DmX + 3000, DmY, visibility: visibility);
+        visibility.EnterWorld(farFighter);
 
         // Same guild & PK off -> still enemies in Deathmatch!
         StorageTestHarness.Session(winner).GuildId = 99;
@@ -446,6 +686,7 @@ public class DeathmatchTests
         SentOf(winner).Clear();
         SentOf(loser).Clear();
         SentOf(outsider).Clear();
+        SentOf(farFighter).Clear();
 
         combat.DamagePlayerByPlayer(winner, loser, 500, magical: false);
         await Task.Delay(60);
@@ -457,11 +698,13 @@ public class DeathmatchTests
         A.CallTo(() => leveling.ApplyDeathPenalty(loser)).MustNotHaveHappened();
         A.CallTo(() => deathDrops.DropOnDeathAsync(loser)).MustNotHaveHappened();
 
-        // @9244 broadcast reaches players in Deathmatch, not the outsider.
+        // @9244 is a CHAT_NOTICE line around the loser: nobody else in the arena, nor outside, reads it.
         var expected = DeathmatchRules.KillAnnouncement("Winner", "Loser");
-        SentOf(winner).Any(p => Encoding.UTF8.GetString(p).Contains(expected, StringComparison.Ordinal)).Should().BeTrue();
-        SentOf(loser).Any(p => Encoding.UTF8.GetString(p).Contains(expected, StringComparison.Ordinal)).Should().BeTrue();
-        SentOf(outsider).Any(p => Encoding.UTF8.GetString(p).Contains(expected, StringComparison.Ordinal)).Should().BeFalse();
+        var line = GameChatPackets.BuildChat("@SYSTEM", (byte)ChatType.Notice, expected);
+        SentOf(winner).Should().ContainSingle(p => p.SequenceEqual(line));
+        SentOf(loser).Should().ContainSingle(p => p.SequenceEqual(line));
+        foreach (var other in new[] { outsider, farFighter })
+            SentOf(other).Should().NotContain(p => Encoding.UTF8.GetString(p).Contains(expected, StringComparison.Ordinal));
 
         // Scores persisted in FlagList alongside rx/ry.
         await using (var db = new TelecasterContext(options))

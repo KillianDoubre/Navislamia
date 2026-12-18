@@ -8,9 +8,11 @@ using Navislamia.Game.Network.Clients;
 using Navislamia.Game.Network.Packets;
 using Navislamia.Game.Network.Packets.Enums;
 using Navislamia.Game.Network.Packets.Game;
+using Navislamia.Game.Services.Dungeons;
 using Navislamia.Game.Services.Huntaholic;
 using Navislamia.Game.Services.Interfaces;
 using Navislamia.Game.Services.Party;
+using Navislamia.Game.Services.ReturnPoints;
 using Navislamia.Game.Services.Stats;
 using Serilog;
 
@@ -31,10 +33,13 @@ public interface IDeathmatchService
     bool IsInDeathmatch(float x, float y);
 
     /// <summary>
-    /// World entry (<c>DB_Login</c>): a character logged out inside Deathmatch returns to its return point on layer 0,
-    /// and any <see cref="ItemUseFlag.UsableInOnlyDeathmatch"/> items are purged before inventory is sent.
+    /// World entry (<c>DB_Login</c>): a character logged out inside Deathmatch goes back to where it entered from, or
+    /// to its return point when that is not known, on layer 0; anywhere else the placement decided so far
+    /// (<paramref name="x"/>, <paramref name="y"/>, <paramref name="layer"/>) is kept. Any
+    /// <see cref="ItemUseFlag.UsableInOnlyDeathmatch"/> items are purged before the inventory is sent.
     /// </summary>
-    Task<(float X, float Y, byte Layer)> PlaceAtLoginAsync(CharacterEntity character, int returnX, int returnY);
+    Task<(float X, float Y, byte Layer)> PlaceAtLoginAsync(CharacterEntity character, float x, float y, byte layer,
+        int returnX, int returnY);
 
     /// <summary>Removes <see cref="StateTimeType.EraseOnQuitDeathmatch"/> states left over at login.</summary>
     void PurgeStatesOnLogin(GameClient client);
@@ -58,6 +63,8 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
     private readonly IItemUseCatalog _useCatalog;
     private readonly IPlayerVisibilityService _players;
     private readonly Random _random;
+    private readonly IWorldLocationService _locations;
+    private readonly DungeonRooms _dungeonRooms;
 
     public DeathmatchService(
         IDeathmatchCatalog catalog,
@@ -70,8 +77,12 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
         IPlayerVisibilityService players,
         DeathmatchEvents events = null,
         IHuntaholicCatalog huntaholic = null,
-        Random random = null)
+        Random random = null,
+        IWorldLocationService locations = null,
+        DungeonRooms dungeonRooms = null)
     {
+        _locations = locations;
+        _dungeonRooms = dungeonRooms;
         _catalog = catalog;
         _warp = warp;
         _casts = casts;
@@ -163,6 +174,13 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
 
         var spawn = DeathmatchRules.PickSpawn(zone, _random);
         info.DeathmatchType = type;
+
+        // StoreCurrentStatesOnEnterInstanceGame: where the spell was cast is where the player comes back, after a
+        // disconnection too.
+        var (fromX, fromY) = info.PositionAt(ServerClock.Now);
+        var entry = new ReturnPoint((int)fromX, (int)fromY);
+        info.DeathmatchEntry = entry;
+        _ = SaveEntrySafeAsync(info.CharacterName, entry);
         _warp.Warp(client, spawn.X, spawn.Y, DeathmatchRules.ProperLayer(zone));
         return ResultCode.Success;
     }
@@ -170,18 +188,35 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
     private ResultCode CheckEnter(GameClient client, int deathmatchType)
     {
         var info = client.ConnectionInfo;
-        var inHuntaholic = _huntaholic is not null && _huntaholic.GetHuntaholicId(info.X, info.Y) != 0;
-        var pkOn = info.PkMode || info.TurnOnPkAt != 0;
-        return DeathmatchRules.CheckEnter(info.CharacterHandle, info.CharacterHp, inHuntaholic,
-            IsInDeathmatch(info.X, info.Y), pkOn, deathmatchType, info.CharacterLevel, _catalog);
+        var locationType = _locations is not null && _locations.TryGet(info.LocationId, out var location)
+            ? location.LocationType
+            : (short)0;
+        var room = _dungeonRooms?.RoomOf(client)?.Key.Kind;
+        return DeathmatchRules.CheckEnter(new DeathmatchEntrySituation(
+            InWorld: info.CharacterHandle != 0,
+            InDeathmatch: IsInDeathmatch(info.X, info.Y),
+            InHuntaholic: _huntaholic is not null && _huntaholic.GetHuntaholicId(info.X, info.Y) != 0,
+            InSecretDungeon: locationType == DeathmatchRules.SecretDungeonLocationType,
+            InInstanceDungeon: locationType == DeathmatchRules.InstanceDungeonLocationType
+                || room == DungeonRoomKind.Instance,
+            InSiegeOrRaid: IsInSiegeOrRaid(client) || IsAttackTeamInSiegeOrRaid(client),
+            InAbaddon: info.LocationId == DeathmatchRules.AbaddonLocationId,
+            Alive: info.CharacterHp > 0), deathmatchType, info.CharacterLevel, _catalog);
     }
+
+    private bool IsInSiegeOrRaid(GameClient client) =>
+        _dungeonRooms?.RoomOf(client)?.Key.Kind is DungeonRoomKind.Raid or DungeonRoomKind.Siege;
+
+    /// <summary><c>PartyManager::IsSomeoneInSiegeOrRaidDungeon</c>: only the parties of an attack team count.</summary>
+    private bool IsAttackTeamInSiegeOrRaid(GameClient client) =>
+        _parties?.DungeonParty(client) is { Type: 1 or 2 } party && party.Online.Any(IsInSiegeOrRaid);
 
     private void WarpOut(GameClient client)
     {
         var info = client.ConnectionInfo;
-        var (x, y) = info.RespawnX > 0 && info.RespawnY > 0
-            ? (info.RespawnX, info.RespawnY)
-            : (HuntaholicDefaults.TownX, HuntaholicDefaults.TownY);
+        var (x, y) = info.DeathmatchEntry is { } entry ? (entry.X, entry.Y)
+            : info.RespawnX > 0 && info.RespawnY > 0 ? (info.RespawnX, info.RespawnY)
+            : ((float)HuntaholicDefaults.TownX, (float)HuntaholicDefaults.TownY);
         _warp.Warp(client, x, y, 0);
     }
 
@@ -216,11 +251,11 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
     {
         var info = client.ConnectionInfo;
 
-        // StructPlayer (6809-6835): snapshot current HP/MP and erasable states, clear them, fill HP/MP,
-        // and grant PROTECTING_FORCE_OF_BEGINNING (201085) for 20 seconds.
+        // StructPlayer (6809-6835): keep the current HP/MP, drop the erasable states for good, fill HP/MP, and grant
+        // PROTECTING_FORCE_OF_BEGINNING (201085) for 20 seconds.
         info.DeathmatchEnterHp = info.CharacterHp;
         info.DeathmatchEnterMp = info.CharacterMp;
-        info.DeathmatchSavedBuffs = _casts.SnapshotAndRemoveForDeathmatchEnter(client);
+        _casts.RemoveStatesForDeathmatchEnter(client);
 
         var stats = _stats.Compute(info).Total;
         var maxHp = Math.Max(1, (int)stats.MaxHp);
@@ -241,15 +276,15 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
     {
         var info = client.ConnectionInfo;
 
-        // StructPlayer (6836-6855): remove EraseOnQuitDeathmatch states, purge DM-only items, restore saved states & vitals.
+        // StructPlayer (6836-6855): remove EraseOnQuitDeathmatch states, purge DM-only items, give the entry HP/MP back
+        // (RestoreStatesOnLeaveInstanceGame, which restores nothing else) and forget the entry.
         _casts.RemoveStatesWithTimeFlag(client, StateTimeType.EraseOnQuitDeathmatch);
         _ = PurgeDeathmatchItemsAsync(client);
 
-        var savedBuffs = info.DeathmatchSavedBuffs;
-        info.DeathmatchSavedBuffs = Array.Empty<SavedDeathmatchBuff>();
-        if (savedBuffs is { Length: > 0 })
+        if (info.DeathmatchEntry is not null)
         {
-            _casts.RestoreDeathmatchBuffs(client, savedBuffs);
+            info.DeathmatchEntry = null;
+            _ = SaveEntrySafeAsync(info.CharacterName, null);
         }
 
         if (info.DeathmatchEnterHp >= 0 && info.DeathmatchEnterMp >= 0)
@@ -295,14 +330,10 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
         }
     }
 
-    public async Task<(float X, float Y, byte Layer)> PlaceAtLoginAsync(CharacterEntity character, int returnX, int returnY)
+    public async Task<(float X, float Y, byte Layer)> PlaceAtLoginAsync(CharacterEntity character, float x, float y,
+        byte layer, int returnX, int returnY)
     {
-        var pos = character.Position ?? new[] { 0, 0, 0 };
-        var x = (float)(pos.Length > 0 ? pos[0] : 0);
-        var y = (float)(pos.Length > 1 ? pos[1] : 0);
-        var layer = (byte)character.Layer;
-
-        // DB_Login (802-810, 2355-2365): purge Deathmatch-only items and relocate out of Deathmatch back to town.
+        // DB_Login: the Deathmatch-only items go, whatever the place the character was saved in.
         if (_characters is not null && _useCatalog is not null && character.Items is { Count: > 0 })
         {
             var hasDmItems = character.Items.Any(item =>
@@ -319,12 +350,17 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
             }
         }
 
-        if (IsInDeathmatch(x, y))
+        // GetPositionOnEnterInstanceGame: hx/hy when they were stored, else the return point. They are used once, and
+        // forgotten when the character was saved elsewhere (a crash between the spell and the next save).
+        var known = DeathmatchRules.TryReadEntry(character.FlagList, out var entry);
+        if (known)
         {
-            return (returnX, returnY, 0);
+            character.FlagList = DeathmatchRules.WriteEntry(character.FlagList, null);
+            await SaveEntrySafeAsync(character.CharacterName, null);
         }
 
-        return (x, y, layer);
+        if (!IsInDeathmatch(x, y)) return (x, y, layer);
+        return known ? ((float)entry.X, (float)entry.Y, (byte)0) : ((float)returnX, (float)returnY, (byte)0);
     }
 
     public void PurgeStatesOnLogin(GameClient client)
@@ -381,27 +417,11 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
             }
         }
 
-        // Broadcast @9244 to everyone in the Deathmatch region on the same layer.
-        var announcement = GameChatPackets.BuildChat("@SYSTEM", (byte)ChatType.System,
+        // PrintfLocalChatMessage(CHAT_NOTICE): read around the loser, not in the whole arena.
+        var announcement = GameChatPackets.BuildChat("@SYSTEM", (byte)ChatType.Notice,
             DeathmatchRules.KillAnnouncement(killerInfo.CharacterName, victimInfo.CharacterName));
-        var recipients = _players?.Registry?.Clients;
-        if (recipients is not null)
-        {
-            foreach (var peer in recipients)
-            {
-                var peerInfo = peer.ConnectionInfo;
-                if (peerInfo.CharacterHandle != 0 && peerInfo.Layer == victimInfo.Layer
-                    && IsInDeathmatch(peerInfo.X, peerInfo.Y))
-                {
-                    peer.Connection.Send(announcement);
-                }
-            }
-        }
-        else
-        {
-            killer.Connection.Send(announcement);
-            if (!ReferenceEquals(killer, victim)) victim.Connection.Send(announcement);
-        }
+        if (_players is not null) _players.SendToObservers(victim, announcement, includeSelf: true);
+        else victim.Connection.Send(announcement);
     }
 
     private async Task SaveScoresSafeAsync(string characterName, int kills, int deaths)
@@ -414,6 +434,19 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
         catch (Exception exception)
         {
             _logger.Error(exception, "Could not save Deathmatch scores for {name}", characterName);
+        }
+    }
+
+    private async Task SaveEntrySafeAsync(string characterName, ReturnPoint? entry)
+    {
+        if (string.IsNullOrEmpty(characterName) || _characters is null) return;
+        try
+        {
+            await _characters.SaveDeathmatchEntryAsync(characterName, entry);
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(exception, "Could not save the Deathmatch entry of {name}", characterName);
         }
     }
 

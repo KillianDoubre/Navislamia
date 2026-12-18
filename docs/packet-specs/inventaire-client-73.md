@@ -127,9 +127,8 @@ Point d'avancement croisé avec les notes de patch officielles 7.1, 7.2 et 7.3 (
 `tools/client73_packets.py` relancé sur `Epic_7_3/SFrame.exe` (131 ids aiguillés, 18 non déclarés). Trous qui ne
 figuraient nulle part :
 
-- **Match à mort (Deathmatch)** : `WorldLocations` porte 160 lieux de type 11 (ids 120500-120604), le protocole prévoit
-  la résurrection `RT_Deathmatch` (513 type 4) et les compteurs de la 4253, mais aucun service ne l'implémente. À
-  confirmer d'abord : le client 7.3 y donne-t-il accès (PNJ, sort d'entrée, carte) ?
+- ~~**Match à mort (Deathmatch)** : aucun service~~ : livré le 2026-12-18, `socle-match-a-mort.md` (le client 7.3 y
+  donne accès par `deathmatchrankedenter`/`deathmatchfreedenter`) ; pas encore vu en jeu.
 - **`TM_SC_BONUS_EXP_JP` (1004)** : voir le tableau ci-dessus.
 - **Quêtes 701 de niveau 148 sans script** : 3601, 3603, 3606 et 3608 ne sont citées par aucun script embarqué
   (`Game/Scripting/Scripts/*.json`), alors que les 26 autres quêtes de l'épreuve des maîtres le sont

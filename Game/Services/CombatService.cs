@@ -853,7 +853,8 @@ public partial class CombatService : ICombatService
                     (elemental ??= new int[Combat.AttackMechanics.Elements])[extra.Element] += amount;
                 }
         var targetHp = DamagePlayerByPlayer(client, target, damage);
-        _ethereal?.Hit(client, true, hit.Damage, competing: _compete?.AreCompeting(client, target) == true);
+        _ethereal?.Hit(client, true, hit.Damage, competing:
+            _compete?.AreCompeting(client, target) == true || _deathmatch?.IsInDeathmatch(target) == true);
         NotifyHit(new Combat.CombatActor(client), new Combat.CombatActor(target), hit);
 
         var intervalMs = IntervalMs(CombatFormulas.AttackIntervalTicks(stats.AttackSpeed));

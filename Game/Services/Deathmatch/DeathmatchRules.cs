@@ -5,11 +5,14 @@ using System.Linq;
 using Navislamia.Game.DataAccess.Entities.Enums;
 using Navislamia.Game.Network.Clients;
 using Navislamia.Game.Network.Packets;
+using Navislamia.Game.Services.ReturnPoints;
 
 namespace Navislamia.Game.Services.Deathmatch;
 
-/// <summary>A buff saved on entering Deathmatch so it can be restored when leaving (<c>RestoreStatesOnLeaveInstanceGame</c>).</summary>
-public readonly record struct SavedDeathmatchBuff(int StateId, int StateLevel, uint RemainingTicks, bool Infinite);
+/// <summary>Where the player stands when it asks to enter, as <c>onInstanceGameEnter</c> judges it.</summary>
+public readonly record struct DeathmatchEntrySituation(bool InWorld, bool InDeathmatch = false, bool InHuntaholic = false,
+    bool InSecretDungeon = false, bool InInstanceDungeon = false, bool InSiegeOrRaid = false, bool InAbaddon = false,
+    bool Alive = true);
 
 /// <summary>The pure Deathmatch rules: <c>StructPlayer::PendWarpToDeathmatch</c>, <c>ResurrectByDeathmatch</c>, <c>deathmatch.lua</c>.</summary>
 public static class DeathmatchRules
@@ -32,9 +35,18 @@ public static class DeathmatchRules
     /// <summary><c>WorldLocation.LocationType</c> for Deathmatch arenas (120500–120504, 120600–120604).</summary>
     public const short LocationType = 11;
 
+    /// <summary><c>LOCATION_SECRET_DUNGEON</c>, <c>LOCATION_INSTANCE_DUNGEON</c> and <c>LOCATION_ID_ABADON</c>.</summary>
+    public const short SecretDungeonLocationType = 12;
+    public const short InstanceDungeonLocationType = 14;
+    public const int AbaddonLocationId = 110900;
+
     /// <summary>Script flags on <c>Characters.FlagList</c> holding the character's persistent Deathmatch counts.</summary>
     public const string KillFlag = "kill";
     public const string DeathFlag = "dead";
+
+    /// <summary>Script flags holding where the character entered an instance game from.</summary>
+    public const string EntryXFlag = "hx";
+    public const string EntryYFlag = "hy";
 
     /// <summary>Single layer 0 for now; channel overflow can be plugged here without changing callers.</summary>
     public static byte ProperLayer(DeathmatchZone zone) => 0;
@@ -67,15 +79,22 @@ public static class DeathmatchRules
         return spawns[(random ?? Random.Shared).Next(spawns.Length)];
     }
 
-    public static ResultCode CheckEnter(uint characterHandle, int characterHp, bool inHuntaholic, bool inDeathmatch,
-        bool pkOn, int deathmatchType, int level, IDeathmatchCatalog catalog)
+    /// <summary>
+    /// The refusals of <c>onInstanceGameEnter</c>, in its order. The PK mode is not one of them: the entry is accepted
+    /// and the mode is cut on arrival, the arena being no PK field.
+    /// </summary>
+    public static ResultCode CheckEnter(DeathmatchEntrySituation from, int deathmatchType, int level,
+        IDeathmatchCatalog catalog)
     {
-        if (characterHandle == 0) return ResultCode.NotExist;
-        if (characterHp <= 0) return ResultCode.NotActable;
-        if (inHuntaholic) return ResultCode.NotActableInHuntaholic;
-        if (inDeathmatch) return ResultCode.NotActableInDeathmatch;
-        if (pkOn) return ResultCode.PKLimit;
+        if (!from.InWorld) return ResultCode.NotExist;
+        if (from.InDeathmatch) return ResultCode.NotActableInDeathmatch;
+        if (from.InHuntaholic) return ResultCode.NotActableInHuntaholic;
+        if (from.InSecretDungeon) return ResultCode.NotActableInSecretDungeon;
+        if (from.InInstanceDungeon) return ResultCode.NotActableInInstanceDungeon;
+        if (from.InSiegeOrRaid) return ResultCode.NotActableInSiegeOrRaid;
+        if (from.InAbaddon) return ResultCode.PKLimit;
         if (!IsDeathmatchType(deathmatchType)) return ResultCode.InvalidArgument;
+        if (!from.Alive) return ResultCode.NotActable;
         if (catalog is null || !catalog.TryGetZone(deathmatchType, level, out _)) return ResultCode.NotEnoughLevel;
         return ResultCode.Success;
     }
@@ -106,54 +125,59 @@ public static class DeathmatchRules
     public static int KillHeal(int current, float max) =>
         Math.Clamp((int)(max * KillHealRatio), 0, Math.Max(0, (int)max - current));
 
-    /// <summary>Official <c>@9244</c> kill notice sent to the Deathmatch region.</summary>
+    /// <summary>Official <c>@9244</c> kill notice, read around the loser.</summary>
     public static string KillAnnouncement(string winnerName, string loserName) =>
         $"@9244\v#@winner_name@#\v{winnerName}\v#@loser_name@#\v{loserName}";
 
     /// <summary>Reads <c>kill</c> and <c>dead</c> from <c>Characters.FlagList</c>.</summary>
-    public static (int Kills, int Deaths) ReadScores(IReadOnlyList<string> flags)
-    {
-        if (flags is null) return (0, 0);
-        int kills = 0, deaths = 0;
-        foreach (var flag in flags)
-        {
-            if (string.IsNullOrEmpty(flag)) continue;
-            var sep = flag.IndexOf(':');
-            if (sep <= 0 || sep == flag.Length - 1) continue;
-            var name = flag.AsSpan(0, sep);
-            if (!int.TryParse(flag.AsSpan(sep + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
-            {
-                continue;
-            }
-
-            if (name.Equals(KillFlag, StringComparison.Ordinal)) kills = Math.Max(0, value);
-            else if (name.Equals(DeathFlag, StringComparison.Ordinal)) deaths = Math.Max(0, value);
-        }
-
-        return (kills, deaths);
-    }
+    public static (int Kills, int Deaths) ReadScores(IReadOnlyList<string> flags) =>
+        (Math.Max(0, ReadFlag(flags, KillFlag)), Math.Max(0, ReadFlag(flags, DeathFlag)));
 
     /// <summary>Writes <c>kill</c> and <c>dead</c> into <c>Characters.FlagList</c>, preserving every other flag.</summary>
-    public static string[] WriteScores(IReadOnlyList<string> flags, int kills, int deaths)
-    {
-        var result = new List<string>((flags?.Count ?? 0) + 2);
-        if (flags is not null)
-        {
-            foreach (var flag in flags)
-            {
-                if (flag is not null
-                    && (flag.StartsWith(KillFlag + ":", StringComparison.Ordinal)
-                        || flag.StartsWith(DeathFlag + ":", StringComparison.Ordinal)))
-                {
-                    continue;
-                }
+    public static string[] WriteScores(IReadOnlyList<string> flags, int kills, int deaths) =>
+    [
+        .. Without(flags, KillFlag, DeathFlag),
+        $"{KillFlag}:{Math.Max(0, kills)}",
+        $"{DeathFlag}:{Math.Max(0, deaths)}"
+    ];
 
-                result.Add(flag);
+    /// <summary>
+    /// Reads where the character entered from (<c>GetPositionOnEnterInstanceGame</c>): as for the return point, a missing
+    /// or zero coordinate is none.
+    /// </summary>
+    public static bool TryReadEntry(IReadOnlyList<string> flags, out ReturnPoint entry)
+    {
+        entry = new ReturnPoint(ReadFlag(flags, EntryXFlag), ReadFlag(flags, EntryYFlag));
+        return entry.X != 0 && entry.Y != 0;
+    }
+
+    /// <summary>Writes <c>hx</c> and <c>hy</c>, or removes them when <paramref name="entry"/> is null, preserving every other flag.</summary>
+    public static string[] WriteEntry(IReadOnlyList<string> flags, ReturnPoint? entry)
+    {
+        var others = Without(flags, EntryXFlag, EntryYFlag);
+        return entry is { } point
+            ? [.. others, $"{EntryXFlag}:{point.X}", $"{EntryYFlag}:{point.Y}"]
+            : [.. others];
+    }
+
+    private static int ReadFlag(IReadOnlyList<string> flags, string name)
+    {
+        var result = 0;
+        foreach (var flag in flags ?? [])
+        {
+            if (Is(flag, name)
+                && int.TryParse(flag.AsSpan(name.Length + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+            {
+                result = value;
             }
         }
 
-        result.Add($"{KillFlag}:{Math.Max(0, kills)}");
-        result.Add($"{DeathFlag}:{Math.Max(0, deaths)}");
-        return result.ToArray();
+        return result;
     }
+
+    private static IEnumerable<string> Without(IReadOnlyList<string> flags, string first, string second) =>
+        (flags ?? []).Where(flag => !Is(flag, first) && !Is(flag, second));
+
+    private static bool Is(string flag, string name) =>
+        flag is not null && flag.Length > name.Length && flag[name.Length] == ':' && flag.StartsWith(name, StringComparison.Ordinal);
 }

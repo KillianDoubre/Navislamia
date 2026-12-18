@@ -48,6 +48,9 @@ public class PvpTests
         public readonly Navislamia.Game.Services.Progression.ITitleService Titles = A.Fake<Navislamia.Game.Services.Progression.ITitleService>();
         public readonly Dictionary<GameClient, StorageTestHarness.FrameConnection> Connections = new();
         public readonly IMapService Map = A.Fake<IMapService>();
+        public readonly IEtherealWear Wear = A.Fake<IEtherealWear>();
+        public readonly Navislamia.Game.Services.Deathmatch.IDeathmatchEvents Deathmatch =
+            A.Fake<Navislamia.Game.Services.Deathmatch.IDeathmatchEvents>();
 
         public Harness()
         {
@@ -89,7 +92,8 @@ public class PvpTests
             Combat = new CombatService(World, A.Fake<IMonsterSpawnService>(), Leveling, A.Fake<IGroundItemService>(),
                 rates, Stats, States, Parties, random: random, players: Players, casts: Interrupts,
                 deathDrops: DeathDrops, compete: Compete, rules: options, runTicks: false,
-                pkFields: new PkFieldService(Map, locations, options), creatures: Creatures, titles: Titles);
+                pkFields: new PkFieldService(Map, locations, options), creatures: Creatures, titles: Titles,
+                ethereal: Wear, deathmatch: Deathmatch);
         }
         public GameClient Client(uint handle, float x = 100, byte layer = 0)
         {
@@ -111,7 +115,7 @@ public class PvpTests
             A.CallTo(() => repository.GetCastableSkills()).Returns(new[] { row });
             return new SkillCastService(new BuffCatalog(repository), Stats, States, World, Combat,
                 A.Fake<Navislamia.Game.Services.Props.IFieldPropCatalog>(), A.Fake<IWarpService>(), Players,
-                Effects, Interrupts, runTicks: false);
+                Effects, Interrupts, runTicks: false, ethereal: Wear, deathmatch: Deathmatch);
         }
         public void Cast(SkillCastService service, GameClient caster, GameClient target, uint targetHandle = 0)
         {
@@ -204,6 +208,40 @@ public class PvpTests
         typeof(CombatService).GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Instance)
             .Invoke(h.Combat, new object[] { DateTime.UtcNow.AddSeconds(1) });
         Info(victim).CharacterHp.Should().Be(5000);
+    }
+
+    [TestCase(true)] [TestCase(false)]
+    public void A_swing_in_the_arena_wears_the_attackers_gear_at_the_competition_rate(bool inArena)
+    {
+        using var h = new Harness(); var attacker = h.Client(100); var victim = h.Client(101);
+        Info(attacker).PkMode = true;
+        A.CallTo(() => h.Deathmatch.IsInDeathmatch(A<GameClient>._)).Returns(inArena);
+        h.Combat.StartAttack(attacker, 101);
+        typeof(CombatService).GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Instance)
+            .Invoke(h.Combat, new object[] { DateTime.UtcNow.AddSeconds(1) });
+        Info(victim).CharacterHp.Should().BeLessThan(5000);
+        AttackerWearShouldCompete(h, attacker, inArena);
+    }
+
+    // 231: one target, 232: several shots, 261: an area.
+    [TestCase(231, true)] [TestCase(232, true)] [TestCase(261, true)] [TestCase(232, false)]
+    public void A_skill_in_the_arena_wears_the_attackers_gear_at_the_competition_rate(int effect, bool inArena)
+    {
+        // Away from the two monsters, which wear at the ordinary rate.
+        using var h = new Harness(); var attacker = h.Client(100, 300); var victim = h.Client(101, 300);
+        Info(attacker).PkMode = true;
+        A.CallTo(() => h.Deathmatch.IsInDeathmatch(A<GameClient>._)).Returns(inArena);
+        h.Cast(h.Skills(Row(effect)), attacker, victim);
+        Info(victim).CharacterHp.Should().BeLessThan(5000);
+        AttackerWearShouldCompete(h, attacker, inArena);
+    }
+
+    private static void AttackerWearShouldCompete(Harness h, GameClient attacker, bool competing)
+    {
+        A.CallTo(() => h.Wear.Hit(attacker, true, A<int>._, A<EtherealHit>._,
+            A<Navislamia.Game.Services.Creatures.CreatureCard>._, competing)).MustHaveHappened();
+        A.CallTo(() => h.Wear.Hit(attacker, true, A<int>._, A<EtherealHit>._,
+            A<Navislamia.Game.Services.Creatures.CreatureCard>._, !competing)).MustNotHaveHappened();
     }
 
     [Test]
