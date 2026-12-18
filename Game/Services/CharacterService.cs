@@ -31,6 +31,9 @@ public partial class CharacterService : ICharacterService
     /// </summary>
     private const int SoulstoneSocketCount = 4;
 
+    /// <summary>The items' <c>FLAG_JOIN</c>; without it no pile ever joins another (<see cref="ItemPiles"/>).</summary>
+    private readonly IItemUseCatalog _itemUse;
+
     /// <summary>
     /// Each operation gets its own repository, hence its own context, and runs under the gate of the
     /// character it touches (<see cref="CharacterGate"/>): two players no longer wait on each other.
@@ -38,8 +41,10 @@ public partial class CharacterService : ICharacterService
     public CharacterService(IStarterItemsRepository starterItemsRepository, ICharacterRepositoryFactory repositories,
         CharacterGate gate, ILogger<CharacterService> logger, Weight.IInventoryChangeFeed inventoryFeed = null,
         IItemMatchCatalog itemTemplates = null, IBannedWordsRepository bannedWords = null,
-        Microsoft.Extensions.Options.IOptions<Navislamia.Configuration.Options.ServerOptions> server = null)
+        Microsoft.Extensions.Options.IOptions<Navislamia.Configuration.Options.ServerOptions> server = null,
+        IItemUseCatalog itemUse = null)
     {
+        _itemUse = itemUse;
         _itemTemplates = itemTemplates;
         _bannedWords = bannedWords;
         _nameCodePage = server?.Value?.NameCodePage ?? 1252;
@@ -182,6 +187,15 @@ public partial class CharacterService : ICharacterService
             if (character?.Items is { Count: > 0 } items && items.Any(item => Creatures.CreatureRules.IsBound(item.Flag)))
             {
                 changed |= Creatures.CreatureRules.SyncCardSummonCodes(items, await repository.GetSummonsAsync(character.Id));
+            }
+
+            // The official bag never holds two piles of one joinable item; bags filled before items joined do.
+            if (character is not null && ItemPiles.Merge(character.Items, _itemUse) is { Count: > 0 } joined)
+            {
+                foreach (var pile in joined) repository.DeleteItem(pile);
+                InventoryArrange.EnsureContiguousIndices(character.Items.OrderBy(item => item.Idx).ToArray());
+                changed = true;
+                _logger.LogInformation("Gathered {count} piles in the bag of {character}", joined.Count, characterName);
             }
 
             if (changed)
@@ -1022,7 +1036,8 @@ public partial class CharacterService : ICharacterService
                 }
             }
 
-            // Every made item is a new row of the bag, like any item the server adds; a copy keeps its source's fields.
+            // A made item joins the pile it can, else takes a new row of the bag (MixManager's PushItem), one entry of
+            // Created either way; a copy keeps its source's fields.
             var made = new List<ItemEntity>();
             foreach (var (copy, creation) in copies)
             {
@@ -1048,6 +1063,12 @@ public partial class CharacterService : ICharacterService
                     Idx = character.Items.Count == 0
                         ? InventoryArrange.FirstIndex : character.Items.Max(entry => entry.Idx) + 1
                 };
+                if (ItemPiles.Join(character.Items, item, _itemUse) is { } pile)
+                {
+                    made.Add(pile);
+                    continue;
+                }
+
                 character.Items.Add(item);
                 EtherealWearRules.Initialize(item, _itemTemplates);
                 made.Add(item);
@@ -1181,6 +1202,12 @@ public partial class CharacterService : ICharacterService
                 Array.Copy(sockets, added.SocketItemIds, Math.Min(sockets.Length, added.SocketItemIds.Length));
             }
 
+            if (ItemPiles.Join(character.Items, added, _itemUse) is { } pile)
+            {
+                await repository.SaveChangesAsync();
+                return pile;
+            }
+
             EtherealWearRules.Initialize(added, _itemTemplates);
             character.Items.Add(added);
             await repository.SaveChangesAsync();
@@ -1227,33 +1254,7 @@ public partial class CharacterService : ICharacterService
             }
 
             receiver.Items ??= new List<ItemEntity>();
-            var nextIndex = receiver.Items.Count == 0
-                ? InventoryArrange.FirstIndex
-                : receiver.Items.Max(item => item.Idx) + 1;
-            var moved = new List<ItemTransferred>(asked.Count);
-
-            foreach (var (handle, count) in asked)
-            {
-                var item = FindByHandle(giver.Items, handle);
-                var remaining = item.Amount - count;
-                ItemEntity received;
-                if (remaining == 0)
-                {
-                    giver.Items.Remove(item);
-                    item.CharacterId = receiver.Id;
-                    item.Idx = nextIndex++;
-                    receiver.Items.Add(item);
-                    received = item;
-                }
-                else
-                {
-                    item.Amount = remaining;
-                    received = SplitOff(item, count, nextIndex++);
-                    receiver.Items.Add(received);
-                }
-
-                moved.Add(new ItemTransferred(handle, remaining, received));
-            }
+            var moved = MoveLines(repository, giver, receiver, asked);
 
             giver.Gold = transfer.GiverGold;
             receiver.Gold = transfer.ReceiverGold;
@@ -1291,8 +1292,8 @@ public partial class CharacterService : ICharacterService
                 return ItemExchangeResult.Failed(secondOutcome);
             }
 
-            var firstGave = MoveLines(first, second, firstAsked);
-            var secondGave = MoveLines(second, first, secondAsked);
+            var firstGave = MoveLines(repository, first, second, firstAsked);
+            var secondGave = MoveLines(repository, second, first, secondAsked);
 
             first.Gold = exchange.FirstGold;
             second.Gold = exchange.SecondGold;
@@ -1337,10 +1338,11 @@ public partial class CharacterService : ICharacterService
 
     /// <summary>
     /// Moves judged lines from <paramref name="giver"/> to <paramref name="receiver"/>: a whole stack keeps
-    /// its row, part of one becomes a new row with the same attributes, at the end of the receiver's bag.
+    /// its row, part of one becomes a new row with the same attributes, at the end of the receiver's bag — unless the
+    /// receiver holds a pile it joins (<see cref="ItemPiles"/>), which is then what they received.
     /// </summary>
-    private static List<ItemTransferred> MoveLines(CharacterEntity giver, CharacterEntity receiver,
-        Dictionary<uint, long> asked)
+    private List<ItemTransferred> MoveLines(ICharacterRepository repository, CharacterEntity giver,
+        CharacterEntity receiver, Dictionary<uint, long> asked)
     {
         var nextIndex = receiver.Items.Count == 0
             ? InventoryArrange.FirstIndex
@@ -1355,16 +1357,30 @@ public partial class CharacterService : ICharacterService
             if (remaining == 0)
             {
                 giver.Items.Remove(item);
-                item.CharacterId = receiver.Id;
-                item.Idx = nextIndex++;
-                receiver.Items.Add(item);
-                received = item;
+                received = ItemPiles.Join(receiver.Items, item, _itemUse);
+                if (received is not null)
+                {
+                    repository.DeleteItem(item);
+                }
+                else
+                {
+                    item.CharacterId = receiver.Id;
+                    item.Idx = nextIndex++;
+                    receiver.Items.Add(item);
+                    received = item;
+                }
             }
             else
             {
                 item.Amount = remaining;
-                received = SplitOff(item, count, nextIndex++);
-                receiver.Items.Add(received);
+                var part = SplitOff(item, count, nextIndex);
+                received = ItemPiles.Join(receiver.Items, part, _itemUse);
+                if (received is null)
+                {
+                    nextIndex++;
+                    receiver.Items.Add(part);
+                    received = part;
+                }
             }
 
             moved.Add(new ItemTransferred(handle, remaining, received));

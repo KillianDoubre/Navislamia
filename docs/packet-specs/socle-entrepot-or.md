@@ -16,8 +16,8 @@ Complète `211-212-storage.md`, qui laissait la capacité et l'or ouverts (§7.2
   défaut, avec le résultat **11**, sauf si l'objet rejoint une pile existante.
 - Ici : `StorageRules.Capacity = 1000`, contrôlé dans `StorageRepository.MoveAsync` sur les lignes de
   l'entrepôt du compte ; refus `TS_SC_RESULT(212, 11)` (`ResultCode.TooHeavy`, la même valeur).
-- **Écart** : le dépôt ne fusionne jamais une pile avec une pile existante (chaque dépôt prend une ligne), donc
-  l'exception de l'officiel n'a pas de cas. Un entrepôt plein refuse tout dépôt.
+- Un dépôt ou un retrait empilable rejoint la pile déjà présente, même dans un entrepôt plein
+  (`socle-piles-objets.md`).
 
 ## 2. Or (modes 2 et 3)
 
@@ -50,4 +50,3 @@ Ordre de l'officiel, porté par `StorageRules.JudgeGold` :
 
 - Deux messages système de l'officiel autour de ces modes (chaînes `@575` et `@576`, envoyées en chat par
   `@SYSTEM`) ne sont pas reproduits : leur déclencheur exact n'a pas été relu.
-- La fusion d'une pile déposée avec une pile existante (et donc l'exception de capacité) reste à faire.

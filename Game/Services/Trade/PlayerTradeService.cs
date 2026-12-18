@@ -441,7 +441,7 @@ public sealed class PlayerTradeService : IPlayerTradeService
 
         if (moved.Count > 0)
         {
-            foreach (var frame in GameCharacterPackets.BuildInventory(moved.Select(line => line.Received).ToArray()))
+            foreach (var frame in GameCharacterPackets.BuildInventory(moved.Select(line => line.Received).Distinct().ToArray()))
             {
                 receiver.Connection.Send(frame);
             }

@@ -198,7 +198,7 @@ public class CommercialStorageService : ICommercialStorageService
         }
 
         client.SendResult((ushort)GamePackets.TM_CS_TAKEOUT_COMMERCIAL_ITEM, (ushort)ResultCode.Success, row.ItemCode);
-        foreach (var packet in GameCharacterPackets.BuildInventory(added.ToArray()))
+        foreach (var packet in GameCharacterPackets.BuildInventory(added.Distinct().ToArray()))
         {
             client.Connection.Send(packet);
         }

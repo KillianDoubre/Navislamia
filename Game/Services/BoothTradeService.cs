@@ -301,14 +301,17 @@ public class BoothTradeService : IBoothTradeService
                 : GameCharacterPackets.BuildUpdateItemCount(moved.GiverHandle, moved.GiverRemaining));
         }
 
-        foreach (var frame in GameCharacterPackets.BuildInventory(transfer.Moved.Select(moved => moved.Received).ToArray()))
+        foreach (var frame in GameCharacterPackets.BuildInventory(
+                     transfer.Moved.Select(moved => moved.Received).Distinct().ToArray()))
         {
             receiver.Connection.Send(frame);
         }
 
-        var unitPrices = reservation.Lines.ToDictionary(line => line.ItemHandle, line => line.UnitPrice);
+        // The count is the units traded: the received row may be a larger pile they joined.
+        var lines = reservation.Lines.ToDictionary(line => line.ItemHandle);
         var traded = transfer.Moved.Select(moved => new BoothWatchItem(
-            ItemFixedInfo.FromItem(moved.Received), unitPrices[moved.GiverHandle])).ToArray();
+            ItemFixedInfo.FromItem(moved.Received) with { Count = lines[moved.GiverHandle].Count },
+            lines[moved.GiverHandle].UnitPrice)).ToArray();
         ownerClient.Connection.Send(BoothPackets.BuildBoothTradeInfo(customer.ConnectionInfo.CharacterHandle,
             isSell, traded));
     }

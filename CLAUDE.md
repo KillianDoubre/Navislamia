@@ -545,7 +545,7 @@ for a raid boss's loot (`StructMonster::onDead`).
 `TS_CS_TAKE_ITEM` (`204`, Epic < 9.6.3) is `taker_handle` @7 + `item_handle` @11, 15 bytes. Pickup checks
 the official range (`GetPickableRange` 20 + half the taker's size = 26 units, from the taker's current position, the pet's
 for a pet), claims the item with an `Interlocked` compare-exchange so a double request cannot
-duplicate it, then writes a new `ItemEntity` at `max(Idx) + 1`. The reply order is
+duplicate it, then adds it to the bag (the pile it joins, else a new row at `max(Idx) + 1`). The reply order is
 `TS_SC_TAKE_ITEM_RESULT` (`210`: `item_handle` + `item_taker`, 15 bytes), then `TS_SC_LEAVE`, a one-record
 `TS_SC_INVENTORY` and the result. **`210` is what plays the pick-up animation** — its `item_taker` tells
 the client which actor to animate, which the generic `TS_SC_RESULT` cannot express, exactly like `287`
@@ -1408,6 +1408,12 @@ repository's `DeleteItem` is what actually removes it. The bag is renumbered wit
 this packet used to get. The client sends `208` **twice** per destroy action, so the second request
 finds nothing left and answers `NotExist`; the client ignores it.
 
+**A joinable item received joins the pile already held** (`docs/packet-specs/socle-piles-objets.md`, official
+`FindJoinablePair`: same code, enhance and level, `FLAG_JOIN`), in the bag and the storage alike. `ItemPiles` is the only
+rule: any new code that puts an item in a bag goes through `AddItemAsync` or calls `ItemPiles.Join`. **The row returned is
+then the pile, so its `Amount` is the total, never the count given**; take the count from the request. Bags split before
+this are gathered at world entry.
+
 ## Database access
 
 **Every operation gets its own `TelecasterContext`.** `CharacterService` asks
@@ -1833,8 +1839,7 @@ hard-code; `InitialCatalog` is still overridden by them. A second game server se
   elemental resistance, accuracy, avoid, block, critical and
   attack speed all reach the damage and the swing interval
 - Inventory sorting and drag-swap work; the character storage (211/212) moves items and gold between the
-  bag and the account storage, capped at 1 000 stacks (`socle-entrepot-or.md`; a deposit never joins an
-  existing stack), and the sort order follows the client's tab categories rather than the original
+  bag and the account storage, capped at 1 000 stacks (`socle-entrepot-or.md`), and the sort order follows the client's tab categories rather than the original
   server's comparator
 - The client clock is synchronized and `game_time` carries Unix time, but movement still applies
   `ClientClockOffset` by hand rather than trusting the sync

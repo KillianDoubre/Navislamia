@@ -104,7 +104,8 @@ public class QuestLifecycleTests
         _service = new QuestService(characters, catalogue, _options, new CharacterGate(), _leveling,
             ground: _ground, drops: drops, timeProvider: _time,
             scripts: new Navislamia.Game.Scripting.ScriptService(
-                Microsoft.Extensions.Logging.Abstractions.NullLogger<Navislamia.Game.Scripting.ScriptService>.Instance));
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<Navislamia.Game.Scripting.ScriptService>.Instance),
+            itemUse: ItemPileTests.Joinable(603001));
     }
 
     [TearDown] public void Teardown() => _service.Dispose();
@@ -250,6 +251,23 @@ public class QuestLifecycleTests
         StorageTestHarness.Session(_client).CharacterGold.Should().Be(50);
         A.CallTo(() => _leveling.ApplyExperience(_client)).MustHaveHappenedOnceExactly();
         (await _service.GetNpcOffersAsync(_client, 3011)).Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task ARewardJoinsThePileTheBagAlreadyHolds()
+    {
+        await using (var seed = Db())
+        {
+            seed.Items.Add(new ItemEntity { CharacterId = 1, ItemResourceId = 603001, Amount = 10, Level = 1, Idx = 1,
+                WearInfo = ItemWearType.None });
+            await seed.SaveChangesAsync();
+        }
+        await Start(); await Kill(); await Kill(); await End(5);
+
+        EndResults().Should().Equal(ResultCode.Success);
+        await using var db = Db();
+        (await db.Items.SingleAsync(i => i.ItemResourceId == 603001)).Amount.Should().Be(13);
+        (await db.Items.CountAsync()).Should().Be(2, "the sword of slot 5 has a row of its own");
     }
 
     [Test]

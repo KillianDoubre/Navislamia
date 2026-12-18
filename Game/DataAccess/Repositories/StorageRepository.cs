@@ -23,8 +23,11 @@ public class StorageRepository : IStorageRepository
 {
     private readonly DbContextOptions<TelecasterContext> _options;
 
-    public StorageRepository(DbContextOptions<TelecasterContext> options)
+    private readonly IItemUseCatalog _itemUse;
+
+    public StorageRepository(DbContextOptions<TelecasterContext> options, IItemUseCatalog itemUse = null)
     {
+        _itemUse = itemUse;
         _options = options;
     }
 
@@ -85,11 +88,28 @@ public class StorageRepository : IStorageRepository
             return StorageMoveResult.Refused(StorageMoveOutcome.Ignored);
         }
 
-        var used = await DestinationIndicesAsync(context, character, accountId, toStorage);
+        // A stack joins the pile of the same item its destination holds (StructInventory::Push), even in a full storage.
+        var candidates = await DestinationRows(context, character, accountId, toStorage)
+            .Where(row => row.ItemResourceId == item.ItemResourceId).ToArrayAsync();
+        if (ItemPiles.FindJoinable(candidates, item, _itemUse) is { } pile)
+        {
+            pile.Amount = checked(pile.Amount + moved);
+            if (moved == item.Amount)
+            {
+                context.Items.Remove(item);
+                await context.SaveChangesAsync();
+                return new StorageMoveResult(StorageMoveOutcome.Moved, pile, null, 0);
+            }
+
+            item.Amount -= moved;
+            await context.SaveChangesAsync();
+            return new StorageMoveResult(StorageMoveOutcome.Split, pile, item, item.Amount);
+        }
+
+        var used = await DestinationRows(context, character, accountId, toStorage).Select(row => row.Idx).ToArrayAsync();
 
         // The official onStorage refuses a deposit once the storage holds its maximum count of stacks
-        // (game.max_storage_item_count, 1000). Its exception, a stack joining an existing one, has no
-        // case here: a moved stack always takes a row of its own.
+        // (game.max_storage_item_count, 1000).
         if (toStorage && used.Length >= StorageRules.Capacity)
         {
             return StorageMoveResult.Refused(StorageMoveOutcome.StorageFull);
@@ -167,13 +187,7 @@ public class StorageRepository : IStorageRepository
                                        && row.AuctionId == null
                                        && row.StorageId == null);
 
-    private static async Task<int[]> DestinationIndicesAsync(TelecasterContext context, CharacterEntity character,
+    private static IQueryable<ItemEntity> DestinationRows(TelecasterContext context, CharacterEntity character,
         int accountId, bool toStorage)
-    {
-        var indices = toStorage
-            ? StorageRows(context, accountId).Select(row => row.Idx)
-            : context.Items.Where(row => row.CharacterId == character.Id).Select(row => row.Idx);
-
-        return await indices.ToArrayAsync();
-    }
+        => toStorage ? StorageRows(context, accountId) : context.Items.Where(row => row.CharacterId == character.Id);
 }

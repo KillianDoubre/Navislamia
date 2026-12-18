@@ -239,4 +239,16 @@ public partial class NpcScriptTests
         await Run(h, service, script);
         h.Info.EtherealStone.Should().Be(7); (await h.Reload()).EtherealStoneDurability.Should().Be(7);
     }
+
+    [Test]
+    public async Task Chips_received_join_the_pile_already_carried()
+    {
+        var (h, service, _) = await Stones(1000, 0, items: new ItemEntity
+            { ItemResourceId = LunaChip, Amount = 5, Level = 1, WearInfo = ItemWearType.None });
+        (await service.RunAsync(h.Client, 123, h.Info.NpcDialogRevision, "insert_item(" + LunaChip + ", 2) insert_item(" + HugeStone + ", 1)"))
+            .Should().BeNull("the trigger opens no page");
+        var items = (await h.Reload()).Items;
+        items.Should().HaveCount(2);
+        items.Single(i => i.ItemResourceId == LunaChip).Amount.Should().Be(7);
+    }
 }

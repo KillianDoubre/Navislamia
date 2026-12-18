@@ -35,7 +35,7 @@ public enum StorageMoveOutcome
 }
 
 /// <summary>
-/// The result of a storage move: the row now on the destination side, the source row when the stack was
+/// The result of a storage move: the row now on the destination side (the pile the stack joined, if it did), the source row when the stack was
 /// split, and the units left behind.
 /// </summary>
 public readonly record struct StorageMoveResult(

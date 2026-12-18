@@ -62,8 +62,12 @@ public sealed class AuctionStore : IAuctionStore
     private readonly CharacterGate _gate;
     private readonly IInventoryChangeFeed _feed;
 
-    public AuctionStore(DbContextOptions<TelecasterContext> options, CharacterGate gate, IInventoryChangeFeed feed = null)
+    private readonly IItemUseCatalog _itemUse;
+
+    public AuctionStore(DbContextOptions<TelecasterContext> options, CharacterGate gate, IInventoryChangeFeed feed = null,
+        IItemUseCatalog itemUse = null)
     {
+        _itemUse = itemUse;
         // Every write here is a transaction begun by hand: no retrying strategy (TelecasterOptions).
         _options = TelecasterOptions.WithoutRetry(options);
         _gate = gate;
@@ -229,11 +233,22 @@ public sealed class AuctionStore : IAuctionStore
                     return new TakeOutcome(ResultCode.NotExist);
                 }
 
-                var last = await context.Items.Where(i => i.CharacterId == gold.CharacterId)
-                    .Select(i => (int?)i.Idx).MaxAsync() ?? 0;
-                item.CharacterId = gold.CharacterId;
-                item.AccountId = null;
-                item.Idx = Math.Max(InventoryArrange.FirstIndex, last + 1);
+                var code = item.ItemResourceId;
+                var carried = await context.Items.Where(i => i.CharacterId == gold.CharacterId && i.ItemResourceId == code)
+                    .ToListAsync();
+                if (ItemPiles.Join(carried, item, _itemUse) is { } pile)
+                {
+                    context.Items.Remove(item);
+                    item = pile;
+                }
+                else
+                {
+                    var last = await context.Items.Where(i => i.CharacterId == gold.CharacterId)
+                        .Select(i => (int?)i.Idx).MaxAsync() ?? 0;
+                    item.CharacterId = gold.CharacterId;
+                    item.AccountId = null;
+                    item.Idx = Math.Max(InventoryArrange.FirstIndex, last + 1);
+                }
 
                 // A creature card brings its creature along (the official summon row follows the card's owner).
                 foreach (var summon in await context.Summons.Where(s => s.CardItemId == itemId).ToListAsync())

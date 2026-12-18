@@ -43,13 +43,16 @@ public sealed class QuestService : IQuestService, IDisposable
     private readonly Progression.ITitleService _titles;
     private readonly Navislamia.Game.Scripting.IScriptService _scripts;
 
+    private readonly IItemUseCatalog _itemUse;
+
     public QuestService(ICharacterService characters, IQuestCatalogueRepository catalogue = null,
         DbContextOptions<TelecasterContext> options = null, CharacterGate gate = null,
         ILevelingService leveling = null, IPlayerVisibilityService players = null,
         IInventoryChangeFeed feed = null, IGroundItemService ground = null, IMonsterDropCatalog drops = null,
         TimeProvider timeProvider = null, Progression.ITitleService titles = null,
-        Navislamia.Game.Scripting.IScriptService scripts = null)
+        Navislamia.Game.Scripting.IScriptService scripts = null, IItemUseCatalog itemUse = null)
     {
+        _itemUse = itemUse;
         _characters = characters; _options = options; _gate = gate ?? new CharacterGate();
         _leveling = leveling; _players = players; _feed = feed; _ground = ground; _drops = drops;
         _time = timeProvider ?? TimeProvider.System;
@@ -447,8 +450,9 @@ public sealed class QuestService : IQuestService, IDisposable
                     if (id <= 0 || count <= 0) return;
                     var item = new ItemEntity { CharacterId = character.Id, ItemResourceId = id, Amount = count,
                         Level = (uint)Math.Max(1, level), WearInfo = ItemWearType.None, GenerateBySource = ItemGenerateSource.Quest,
-                        SocketItemIds = new long[4], Idx = nextIndex++ };
-                    db.Items.Add(item); added.Add(item);
+                        SocketItemIds = new long[4], Idx = nextIndex };
+                    if (ItemPiles.Join(character.Items.Concat(added), item, _itemUse) is { } pile) { added.Add(pile); return; }
+                    nextIndex++; db.Items.Add(item); added.Add(item);
                 }
                 AddReward(resource.DefaultRewardId, resource.DefaultRewardLevel, resource.DefaultRewardQuantity);
                 if (request.OptionalReward >= 0) { var r = optional[request.OptionalReward]; AddReward(r.Id, r.Level, r.Count); }
@@ -485,7 +489,7 @@ public sealed class QuestService : IQuestService, IDisposable
                 {
                     _leveling?.ApplyExperience(client);
                     if (erased.Count > 0) client.Connection.Send(GameCharacterPackets.BuildEraseItem(erased));
-                    if (added.Count > 0) foreach (var packet in GameCharacterPackets.BuildInventory(added.ToArray())) client.Connection.Send(packet);
+                    if (added.Count > 0) foreach (var packet in GameCharacterPackets.BuildInventory(added.Distinct().ToArray())) client.Connection.Send(packet);
                     client.Connection.Send(GameCharacterPackets.BuildExpUpdate(info.CharacterHandle, info.CharacterExp, info.CharacterJp));
                     client.Connection.Send(GameCharacterPackets.BuildGoldUpdate(info.CharacterGold, info.CharacterChaos));
                     client.Connection.Send(GameStatPackets.BuildProperty(info.CharacterHandle, "huntaholicpoint", info.HuntaholicPoint));

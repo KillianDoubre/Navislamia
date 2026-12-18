@@ -37,7 +37,8 @@ public enum ItemTransferOutcome
 
 /// <summary>
 /// What one line did: the giver's handle and what is left of that stack (0 when it left the bag), and
-/// the item the receiver now holds — the same entity when the whole stack moved, a new one otherwise.
+/// the item the receiver now holds: the same entity when the whole stack moved, a new one when part of it did,
+/// or the pile it joined, whose amount is then more than what changed hands.
 /// </summary>
 public readonly record struct ItemTransferred(uint GiverHandle, long GiverRemaining, ItemEntity Received);
 

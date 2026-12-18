@@ -257,6 +257,19 @@ public partial class GmCommandServiceTests
     }
 
     [Test]
+    public async Task Item_ThatJoinsAPile_AnswersTheCountAsked()
+    {
+        var (client, connection) = NewClient(permission: StaffRoles.Admin);
+        A.CallTo(() => _items.Contains(603001)).Returns(true);
+        A.CallTo(() => _characters.AddItemAsync("Tester", 603001, 3))
+            .Returns(new ItemEntity { Id = 42, ItemResourceId = 603001, Amount = 53, Idx = 7 });
+
+        await _service.HandleAsync(client, "/item 603001 3", Array.Empty<GameClient>());
+
+        Replies(connection).Single().Text.Should().Be("Item 603001 x3 added.");
+    }
+
+    [Test]
     public async Task Item_AddsTheStackAndSendsItsInventoryRecord()
     {
         var (client, connection) = NewClient(permission: StaffRoles.Admin);

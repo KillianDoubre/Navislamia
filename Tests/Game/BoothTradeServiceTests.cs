@@ -78,6 +78,22 @@ public class BoothTradeServiceTests
     }
 
     [Test]
+    public async Task ATradeThatJoinsAPile_ReportsTheUnitsSoldToTheOwner()
+    {
+        Info(_owner).OpenBooth(SellBooth(3, 100));
+        Info(_customer).BeginWatchingBooth(OwnerHandle);
+        OwnerItem(amount: 5);
+        var pile = new ItemEntity { Id = 77, ItemResourceId = 240100, Amount = 52, WearInfo = ItemWearType.None };
+        A.CallTo(() => _characters.TransferItemsAsync(A<ItemTransfer>._)).Returns(new ItemTransferResult(
+            ItemTransferOutcome.Success, new[] { new ItemTransferred(OfferedHandle, 3, pile) }));
+
+        await _service.HandleBuyAsync(_customer, BoothTradePacketsTests.BuildBuy(OwnerHandle, (OfferedHandle, 240100, 2)));
+
+        var tradeInfo = Sent(_owner).Single(frame => Id(frame) == 710);
+        BinaryPrimitives.ReadInt64LittleEndian(tradeInfo.AsSpan(14 + 16, 8)).Should().Be(2, "two units were sold");
+    }
+
+    [Test]
     public async Task Buying_MovesGoldAndItemsAndTellsBothSides()
     {
         Info(_owner).OpenBooth(SellBooth(3, 100));

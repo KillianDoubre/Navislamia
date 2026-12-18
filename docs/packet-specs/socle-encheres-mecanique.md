@@ -67,7 +67,7 @@ l'objet d'or officiel : code 0, quantité = montant.
 ## 4. Écarts et NON ÉTABLI
 
 - Échange en cours et entrepôt ouvert ne sont pas vérifiés (aucun état de session ne les expose ici).
-- Un objet repris du coffre ne rejoint pas une pile existante (nouvelle ligne).
+- Un objet empilable repris du coffre rejoint la pile du sac (`socle-piles-objets.md`).
 
 ## 5. Enchères automatiques (2026-10-04)
 

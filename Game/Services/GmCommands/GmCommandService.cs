@@ -597,7 +597,7 @@ public partial class GmCommandService : IGmCommandService
             client.Connection.Send(packet);
         }
 
-        Reply(client, $"Item {code} x{added.Amount} added.");
+        Reply(client, $"Item {code} x{count} added.");
     }
 
     /// <summary>

@@ -233,6 +233,10 @@ public interface ICharacterService
 
     Task<ItemEntity[]> SwapItemPositionsAsync(string characterName, uint itemHandle1, uint itemHandle2);
 
+    /// <summary>
+    /// Gives an item. Returns the row that holds it: a new one, or the pile of the bag it joined
+    /// (<see cref="ItemPiles"/>) — its <c>Amount</c> is then the pile's, not <paramref name="count"/>.
+    /// </summary>
     Task<ItemEntity> AddItemAsync(string characterName, int itemResourceId, long count);
 
     /// <summary><see cref="AddItemAsync(string,int,long)"/> with its four sockets written (a Return Back Feather keeps
@@ -243,7 +247,8 @@ public interface ICharacterService
     /// <summary>
     /// Moves items from one character's bag to another's and writes both gold balances, in one save under
     /// both characters' gates: every line applies or none does. A whole stack keeps its row (and so its
-    /// enhance, sockets and pet); part of a stack becomes a new row with the same attributes.
+    /// enhance, sockets and pet); part of a stack becomes a new row with the same attributes;
+    /// either joins the receiver's pile of the same item when there is one.
     /// </summary>
     Task<ItemTransferResult> TransferItemsAsync(ItemTransfer transfer);
 

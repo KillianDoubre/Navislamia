@@ -428,6 +428,7 @@ public sealed class NpcScriptService : INpcScriptService
                     var item = new ItemEntity { CharacterId = character.Id, ItemResourceId = code, Amount = count,
                         Level = 1, WearInfo = ItemWearType.None, GenerateBySource = ItemGenerateSource.Script,
                         Idx = inventory.Select(i => i.Idx).DefaultIfEmpty(-1).Max() + 1, SocketItemIds = new long[4] };
+                    if (ItemPiles.Join(inventory, item, _useCatalog) is { } pile) { changed.Add(pile); dirty = true; return Numeric(1); }
                     EtherealWearRules.Initialize(item, _items);
                     character.Items.Add(item); inventory.Add(item); created.Add(item); changed.Add(item); dirty = true;
                     return Numeric(1);

@@ -278,7 +278,7 @@ public class CraftingSocleService : ICraftingSocleService
         }
 
         // The items that changed and the items made: their records again (SendItemMessage).
-        var changed = commit.Mutated.Concat(commit.Created).ToArray();
+        var changed = commit.Mutated.Concat(commit.Created).Distinct().ToArray();
         if (changed.Length > 0)
         {
             foreach (var frame in GameCharacterPackets.BuildInventory(changed))
@@ -313,18 +313,21 @@ public class CraftingSocleService : ICraftingSocleService
         // The items a mix allocates are announced (MixManager); the copies a failure or a split leaves are not
         // (procEnhanceFail, EnhanceSkillCard). They come first in Created, in the plan's order.
         var copies = plan.Created.Count(creation => creation.CopyOf != 0);
-        foreach (var item in commit.Created.Skip(copies))
+        // Created holds the row an item went to, a pile it joined included: the count made is the plan's.
+        var made = commit.Created.Skip(copies).Zip(plan.Created.Where(creation => creation.CopyOf == 0),
+            (item, creation) => (Item: item, creation.Count)).ToArray();
+        foreach (var (item, count) in made)
         {
             if (resolution.Rule.MixType == CraftingEngine.MixCreateItem)
             {
                 // CreateItem always names the count, joinable or not.
                 if (_names?.TryGetItem((int)item.ItemResourceId, out var row) == true && row.NameId > 0)
                     client.Connection.Send(GameChatPackets.BuildChat("@SYSTEM", (byte)ChatType.Item,
-                        ItemObtainedNotice.Message(row.NameId, item.Amount, joinable: true)));
+                        ItemObtainedNotice.Message(row.NameId, count, joinable: true)));
             }
             else
             {
-                ItemObtainedNotice.Send(client, _names, _useFlags, item, item.Amount);
+                ItemObtainedNotice.Send(client, _names, _useFlags, item, count);
             }
         }
 
@@ -355,7 +358,7 @@ public class CraftingSocleService : ICraftingSocleService
         if (resolution.Rule.MixType == CraftingEngine.MixCreateItem && commit.Created.Count > 0 && _titles is not null)
         {
             _ = _titles.RecordAsync(client, Progression.TitleEvents.ItemsMixed(
-                commit.Created.Select(item => ((int)item.ItemResourceId, item.Amount)).ToArray()));
+                made.Select(entry => ((int)entry.Item.ItemResourceId, entry.Count)).ToArray()));
         }
     }
 

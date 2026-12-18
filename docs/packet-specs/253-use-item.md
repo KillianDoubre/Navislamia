@@ -489,5 +489,5 @@ reste refusée faute de lecture du sac côté sort. Le parchemin d'apprivoisemen
 - **Tiré avant la consommation** : un contenu absent des données (objet hors client, groupe inexistant) répond
   `NotActable` et le sac reste. Sur les 932 sacs connus du client, 5 sont dans ce cas (2011720, 2011740, 3600083-3600085).
 - Réponse par objet : 207, puis `TS_SC_RESULT(204, Success, handle)` comme l'officiel. Les tirages d'un même objet
-  empilable (bit `FLAG_JOIN`) arrivent en une pile ; elle ne rejoint pas une pile déjà dans le sac, comme partout ici.
+  empilable (bit `FLAG_JOIN`) arrivent en une pile, qui rejoint celle du sac (`socle-piles-objets.md`).
 - Les groupes sont ceux de `monster-drops.73.json`. Tests : `ItemUseTests`. **À vérifier en jeu.**
