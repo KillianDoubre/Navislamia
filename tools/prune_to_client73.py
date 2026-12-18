@@ -1,8 +1,8 @@
 """Remove from Postgres Arcadia the resource rows the Epic 7.3 client does not know.
 
 The 7.3 set of a table is the client's own table when it has one
-(db_item, db_skill, db_monster, db_npcresource, db_creature, db_quest: tools/client73_ids.py), and the Epic 7 dump
-(data/epic7) for the tables the client has none for (StateResource, StatResource). A row outside that set is
+(db_item, db_skill, db_monster, db_npcresource, db_creature, db_quest, db_tenacity: tools/client73_ids.py),
+and the Epic 7 dump (data/epic7) for the tables the client has none for (StatResource). A row outside that set is
 removed unless something still points at it:
 
   * a kept row of another table (foreign keys and plain id columns: an item's skill, state and summon, a quest's
@@ -142,7 +142,6 @@ def plan(client_dir):
     db["StatResources"] = {int(r[0]) for r in query("Arcadia", 'select "Id" from "StatResources"')}
 
     seven = dict(client)
-    seven["StateResources"] = epic7_ids("StateResource", "state_id")
     seven["StatResources"] = epic7_ids("StatResource", "id")
 
     # Outside references: Telecaster, catalogues, scripts and code.

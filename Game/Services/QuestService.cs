@@ -642,6 +642,14 @@ public sealed class QuestService : IQuestService, IDisposable
     private bool MatchesMonster(int key, int id) => key == id || key < 0
         && _pools.TryGetValue(key, out var members) && members.Any(p => p.QuestTargetId == id);
 
+    /// <summary>
+    /// Official <c>GameContent::GetRandomPoolInfo</c> draws within ±4 of <c>limit_level</c>. Six Epic 7.3 contracts
+    /// (9411, 9421, 9431, 9709, 9710, 9711: level 11 on pools 402/403, whose lowest monster is level 15) have only one
+    /// monster in ±4 for three distinct slots; when ±4 runs dry, widen to the closest unused level tier up to ±8.
+    /// </summary>
+    private const int OfficialRandomLevelSpread = 4;
+    private const int FallbackRandomLevelSpread = 8;
+
     private bool TryRandomTargets(QuestResourceEntity resource, out int[] targets, bool randomize = true)
     {
         targets = new int[6];
@@ -653,8 +661,16 @@ public sealed class QuestService : IQuestService, IDisposable
             if (group == 0) break;
             var min = values[i * 4 + 1]; var max = values[i * 4 + 2];
             if (min <= 0 || max < min || values[i * 4 + 3] < 0 || !_pools.TryGetValue(group, out var members)) return false;
-            var candidates = members.Where(p => Math.Abs((long)p.TargetLevel - resource.LimitLevel) <= 4 && !used.Contains(p.QuestTargetId)).ToArray();
-            if (candidates.Length == 0) return false;
+            var candidates = members.Where(p => Math.Abs((long)p.TargetLevel - resource.LimitLevel) <= OfficialRandomLevelSpread
+                && !used.Contains(p.QuestTargetId)).ToArray();
+            if (candidates.Length == 0)
+            {
+                var fallback = members.Where(p => Math.Abs((long)p.TargetLevel - resource.LimitLevel) <= FallbackRandomLevelSpread
+                    && !used.Contains(p.QuestTargetId)).ToArray();
+                if (fallback.Length == 0) return false;
+                var minDistance = fallback.Min(p => Math.Abs((long)p.TargetLevel - resource.LimitLevel));
+                candidates = fallback.Where(p => Math.Abs((long)p.TargetLevel - resource.LimitLevel) == minDistance).ToArray();
+            }
             var chosen = candidates[randomize ? Random.Shared.Next(candidates.Length) : 0].QuestTargetId;
             used.Add(chosen);
             targets[i * 2] = chosen;
@@ -695,6 +711,22 @@ public sealed class QuestService : IQuestService, IDisposable
         if (_feed is not null) _feed.Changed -= InventoryChanged;
         if (_leveling is not null) _leveling.LevelChanged -= LevelChanged;
         _stop.Cancel();
+    }
+
+    public async Task<IReadOnlyList<CharacterFavorEntry>> GetFavorsAsync(string characterName)
+    {
+        if (_options is null || string.IsNullOrWhiteSpace(characterName)) return Array.Empty<CharacterFavorEntry>();
+        await using var db = new TelecasterContext(_options);
+        var characterId = await db.Characters.AsNoTracking()
+            .Where(c => c.CharacterName == characterName)
+            .Select(c => c.Id)
+            .FirstOrDefaultAsync();
+        if (characterId == 0) return Array.Empty<CharacterFavorEntry>();
+        return await db.CharacterFavors.AsNoTracking()
+            .Where(f => f.CharacterId == characterId && f.Value != 0)
+            .OrderBy(f => f.FavorId)
+            .Select(f => new CharacterFavorEntry(f.FavorId, f.Value))
+            .ToArrayAsync();
     }
 
     public async Task LeaveWorldAsync(GameClient client)
