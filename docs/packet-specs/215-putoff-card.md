@@ -1,4 +1,11 @@
-# 215 — `TM_CS_PUTOFF_CARD` (retrait d'une carte / pierre d'âme d'une châsse)
+# 215 — `TM_CS_PUTOFF_CARD` (retirer une carte de la ceinture)
+
+> **Mise à jour 2026-12-18 (source officielle)** : la table de 6 du client décrite ci-dessous est
+> bien celle des **6 emplacements de ceinture** (`m_aBeltSlotCard`, annoncée par `TM_SC_BELT_SLOT_INFO`
+> 216). `TM_CS_PUTOFF_CARD` (215, `onPutoffCard` / `StructPlayer::PutOffBelt`) retire la carte de
+> l'emplacement `position` (0..5 ; un emplacement vide ou hors bornes, dont `0xFF`, ne change rien),
+> recalcule les stats si une carte a été retirée et renvoie `TM_SC_BELT_SLOT_INFO` (216).
+> Implémentation : `Game/Services/Belt/`.
 
 Fiche de paquet structurante. Elle est **la principale analyse disponible pour 215** : NGemity n'a
 aucun handler, rzu n'a aucun serveur, et le seul producteur côté client 7.3 identifié par lecture

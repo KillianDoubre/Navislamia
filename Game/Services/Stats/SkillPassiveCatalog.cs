@@ -20,6 +20,16 @@ public class SkillPassiveCatalog : ISkillPassiveCatalog
     public const int IncreaseSummonHpMpSp = 10031;
     public const int AmplifySummonHpMpSp = 10032;
 
+    // EF_BELT_ON_*: a creature's passives that its master gets while the creature's card is on the belt.
+    public const int BeltParameterInc = 10035;
+    public const int BeltAttributeInc = 10036;
+    public const int BeltAttributeExInc = 10037;
+    public const int BeltAttributeEx2Inc = 10038;
+    public const int BeltParameterAmp = 10042;
+    public const int BeltAttributeAmp = 10043;
+    public const int BeltAttributeExAmp = 10044;
+    public const int BeltAttributeEx2Amp = 10045;
+
     /// <summary>
     /// <c>StructPlayer::applyPassiveSkillEffect</c>, <c>CalculateStat.cpp:1492-1500, 1555-1570</c>: six
     /// <c>(base, per level)</c> pairs. The SP regeneration (pair 6) has no stat here.
@@ -29,7 +39,8 @@ public class SkillPassiveCatalog : ISkillPassiveCatalog
 
     public static readonly int[] SupportedEffectTypes = { WeaponMastery, IncreaseBaseAttribute, IncreaseHpMp,
         IncreaseElementalResistance, IncreaseExtensionAttribute, AmplifyBaseAttribute, HuntingTrainingEffect,
-        IncreaseSummonHpMpSp, AmplifySummonHpMpSp };
+        IncreaseSummonHpMpSp, AmplifySummonHpMpSp, BeltParameterInc, BeltAttributeInc, BeltAttributeExInc,
+        BeltAttributeEx2Inc, BeltParameterAmp, BeltAttributeAmp, BeltAttributeExAmp, BeltAttributeEx2Amp };
 
     /// <summary>
     /// <c>EF_INCREASE_EXTENSION_ATTRIBUTE</c>, <c>CalculateStat.cpp:749-765</c>: <c>var[i] × level</c> onto each target;
@@ -53,6 +64,35 @@ public class SkillPassiveCatalog : ISkillPassiveCatalog
         StatTarget.Avoid, StatTarget.MagicAvoid
     };
 
+    private static readonly StatTarget[] BeltParameters =
+    {
+        StatTarget.Strength, StatTarget.Vitality, StatTarget.Agility, StatTarget.Dexterity, StatTarget.Intelligence,
+        StatTarget.Wisdom, StatTarget.Luck
+    };
+
+    private static readonly StatTarget[] BeltExtensions =
+    {
+        StatTarget.HpRegenPercentage, StatTarget.HpRegenPoint, StatTarget.MpRegenPercentage, StatTarget.MpRegenPoint,
+        StatTarget.BlockChance, StatTarget.BlockDefence, StatTarget.Critical, StatTarget.CriticalPower,
+        StatTarget.MaxHp, StatTarget.MaxMp
+    };
+
+    private static readonly StatTarget[] BeltSpeeds = { StatTarget.CastingSpeed, StatTarget.CoolTimeSpeed };
+
+    /// <summary>The belt effects, all <c>(base, per level)</c> pairs (<c>CalculateStat.cpp:6054-6090, 6216-6310</c>).</summary>
+    private static readonly FrozenDictionary<int, (StatTarget[] Targets, bool Amplify)> BeltTargets =
+        new Dictionary<int, (StatTarget[], bool)>
+        {
+            [BeltParameterInc] = (BeltParameters, false),
+            [BeltAttributeInc] = (BaseAttributeTargets, false),
+            [BeltAttributeExInc] = (BeltExtensions, false),
+            [BeltAttributeEx2Inc] = (BeltSpeeds, false),
+            [BeltParameterAmp] = (BeltParameters, true),
+            [BeltAttributeAmp] = (BaseAttributeTargets, true),
+            [BeltAttributeExAmp] = (BeltExtensions, true),
+            [BeltAttributeEx2Amp] = (BeltSpeeds, true)
+        }.ToFrozenDictionary();
+
     private static readonly FrozenDictionary<int, StatTarget[]> SlotTargets =
         new Dictionary<int, StatTarget[]>
         {
@@ -66,6 +106,7 @@ public class SkillPassiveCatalog : ISkillPassiveCatalog
     private readonly FrozenDictionary<int, decimal> _firstVars;
     private readonly FrozenDictionary<int, StateEffectTemplate[]> _forSummon;
     private readonly FrozenDictionary<int, decimal[]> _hunting;
+    private readonly FrozenDictionary<int, StateEffectTemplate[]> _belt;
 
     public SkillPassiveCatalog(ISkillResourceRepository repository)
     {
@@ -73,8 +114,15 @@ public class SkillPassiveCatalog : ISkillPassiveCatalog
         var summonSp = new Dictionary<int, StateEffectTemplate>();
         var forSummon = new Dictionary<int, StateEffectTemplate[]>();
         var hunting = new Dictionary<int, decimal[]>();
+        var belt = new Dictionary<int, StateEffectTemplate[]>();
         foreach (var passive in repository.GetStatPassives())
         {
+            if (BeltTargets.TryGetValue(passive.EffectType, out var onBelt))
+            {
+                belt[passive.SkillId] = Pairs(passive.Vars, onBelt.Targets, onBelt.Amplify);
+                continue;
+            }
+
             if (passive.EffectType is 10031 or 10032 && passive.Vars is { Length: > 5 })
                 summonSp[passive.SkillId] = new StateEffectTemplate(StatTarget.MaxSp,
                     (float)passive.Vars[4], (float)passive.Vars[5], passive.EffectType == 10032);
@@ -94,6 +142,7 @@ public class SkillPassiveCatalog : ISkillPassiveCatalog
         _summonSp = summonSp.ToFrozenDictionary();
         _forSummon = forSummon.ToFrozenDictionary();
         _hunting = hunting.ToFrozenDictionary();
+        _belt = belt.ToFrozenDictionary();
         _firstVars = (repository.GetSkillRows(new[] { Creatures.DoubleSummonRules.TechnicalCreatureControlSkill })
                       ?? Array.Empty<DataAccess.Repositories.Interfaces.CastableSkillRow>())
             .Where(row => row.Vars is { Length: > 0 })
@@ -107,20 +156,28 @@ public class SkillPassiveCatalog : ISkillPassiveCatalog
         skillLevel > 0 && _forSummon.TryGetValue(skillId, out var templates)
             ? templates.Select(t => t.Resolve(skillLevel)).ToArray() : Array.Empty<StatEffect>();
 
+    public IReadOnlyList<StatEffect> ResolveBelt(int skillId, int skillLevel) =>
+        skillLevel > 0 && _belt.TryGetValue(skillId, out var templates)
+            ? templates.Select(t => t.Resolve(skillLevel)).Where(e => e.Value != 0f).ToArray() : Array.Empty<StatEffect>();
+
     public decimal[] HuntingTraining(int skillId) => _hunting.GetValueOrDefault(skillId);
 
     /// <summary>The pairs of 10031 (flat) or 10032 (amplifier) onto max HP, MP, SP and the HP/MP regeneration.</summary>
     public static StateEffectTemplate[] SummonTemplates(SkillPassiveFields passive)
     {
-        if (passive.Vars is null) return Array.Empty<StateEffectTemplate>();
-        var amplify = passive.EffectType == AmplifySummonHpMpSp;
+        return Pairs(passive.Vars, SummonTargets, passive.EffectType == AmplifySummonHpMpSp);
+    }
+
+    private static StateEffectTemplate[] Pairs(decimal[] vars, StatTarget[] targets, bool amplify)
+    {
+        if (vars is null) return Array.Empty<StateEffectTemplate>();
         var templates = new List<StateEffectTemplate>();
-        for (var slot = 0; slot < SummonTargets.Length && slot * 2 + 1 < passive.Vars.Length; slot++)
+        for (var slot = 0; slot < targets.Length && slot * 2 + 1 < vars.Length; slot++)
         {
-            var amountBase = (float)passive.Vars[slot * 2];
-            var perLevel = (float)passive.Vars[slot * 2 + 1];
+            var amountBase = (float)vars[slot * 2];
+            var perLevel = (float)vars[slot * 2 + 1];
             if (amountBase == 0f && perLevel == 0f) continue;
-            templates.Add(new StateEffectTemplate(SummonTargets[slot], amountBase, perLevel, amplify));
+            templates.Add(new StateEffectTemplate(targets[slot], amountBase, perLevel, amplify));
         }
 
         return templates.ToArray();

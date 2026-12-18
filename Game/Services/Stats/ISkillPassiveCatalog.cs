@@ -13,6 +13,12 @@ public interface ISkillPassiveCatalog
     /// </summary>
     IReadOnlyList<StatEffect> ResolveForSummon(int skillId, int skillLevel) => ResolveSummonSp(skillId, skillLevel);
 
+    /// <summary>
+    /// What a creature's passive gives its master from the belt (<c>EF_BELT_ON_*</c>, 10035-10038 flat and 10042-10045
+    /// amplifiers), empty for any other skill. <see cref="Belt.BeltRules.Combine"/> sums the amplifiers.
+    /// </summary>
+    IReadOnlyList<StatEffect> ResolveBelt(int skillId, int skillLevel) => System.Array.Empty<StatEffect>();
+
     /// <summary>The <c>var</c> row of an <c>EF_HUNTING_TRAINING</c> skill (10013), null for any other skill.</summary>
     decimal[] HuntingTraining(int skillId) => null;
     IReadOnlyList<StatEffect> Resolve(int skillId, int skillLevel, ItemType? equippedWeapon);

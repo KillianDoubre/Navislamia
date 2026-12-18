@@ -115,6 +115,12 @@ public class GameActions : IActions
             await equipment.RevalidateWornItemsAsync(character);
         }
 
+        // Then the belt's cards, put on one by one: the belt that opens their slots is judged by now.
+        if (_networkService.BeltService is { } belt)
+        {
+            await belt.RestoreAsync(client.ConnectionInfo, character);
+        }
+
         // on_login: a character without rx/ry gets its race's town as its return point. It is written at
         // once, like the script's set_flag.
         var hasReturnPoint = ReturnPointRules.TryRead(character.FlagList, out var returnPoint);

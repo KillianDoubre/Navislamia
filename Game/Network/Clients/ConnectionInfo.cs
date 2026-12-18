@@ -14,6 +14,15 @@ public class ConnectionInfo
     public List<(int Job, int JobLevel)> PreviousJobs { get; } = new();
     public long[] BeltItemIds { get; set; } = Array.Empty<long>();
 
+    /// <summary>The cards of <see cref="BeltItemIds"/>, slot for slot, null where the slot is empty.</summary>
+    public Navislamia.Game.Services.Belt.BeltCard[] BeltCards { get; set; } = Array.Empty<Navislamia.Game.Services.Belt.BeltCard>();
+
+    /// <summary>The slots the worn belt opens (<c>m_nBeltSlotMax</c>).</summary>
+    public int BeltSlotCount { get; set; }
+
+    /// <summary>One belt change at a time: each reads the session the previous one left.</summary>
+    public System.Threading.SemaphoreSlim BeltGate { get; } = new(1, 1);
+
     /// <summary>The worn items the ethereal wear can reach (<see cref="Navislamia.Game.Services.EtherealWear"/>), set with the stats.</summary>
     public IReadOnlyList<Navislamia.Game.Services.EtherealCandidate> EtherealGear { get; set; } = Array.Empty<Navislamia.Game.Services.EtherealCandidate>();
     public IReadOnlyList<StatEffect> ItemEffects { get; set; } = Array.Empty<StatEffect>();
@@ -869,6 +878,8 @@ public class ConnectionInfo
         CharacterJob = 0;
         CharacterJobLevel = 0;
         BeltItemIds = Array.Empty<long>();
+        BeltCards = Array.Empty<Navislamia.Game.Services.Belt.BeltCard>();
+        BeltSlotCount = 0;
         EtherealGear = Array.Empty<Navislamia.Game.Services.EtherealCandidate>();
         CharacterExp = 0;
         CharacterJp = 0;

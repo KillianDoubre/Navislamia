@@ -63,26 +63,42 @@ public class EquipmentService : IEquipmentService
             return;
         }
 
-        var refusal = spare
-            ? await JudgeSpareAsync(info, request.ItemHandle, (ItemWearType)request.Position)
-            : await JudgeWearAsync(info, request.ItemHandle);
-        if (refusal != (ushort)ResultCode.Success)
+        var belt = request.Position == (sbyte)ItemWearType.Belt;
+        if (belt)
         {
-            client.SendResult(EquipRequestId, refusal, 0);
-            return;
+            await info.BeltGate.WaitAsync();
         }
 
-        var step = await EquipAtSlotAsync(client, info, request.ItemHandle, (ItemWearType)request.Position);
-        if (!step.Succeeded)
+        try
         {
-            client.SendResult(EquipRequestId, step.Code, 0);
-            return;
-        }
+            var refusal = spare
+                ? await JudgeSpareAsync(info, request.ItemHandle, (ItemWearType)request.Position)
+                : await JudgeWearAsync(info, request.ItemHandle);
+            if (refusal != (ushort)ResultCode.Success)
+            {
+                client.SendResult(EquipRequestId, refusal, 0);
+                return;
+            }
 
-        var handle = info.CharacterHandle;
-        SendStatInfo(client, info, handle, step.Character);
-        client.SendResult(EquipRequestId, (ushort)ResultCode.Success, 0);
-        PublishWear(client, step.Character);
+            var step = await EquipAtSlotAsync(client, info, request.ItemHandle, (ItemWearType)request.Position);
+            if (!step.Succeeded)
+            {
+                client.SendResult(EquipRequestId, step.Code, 0);
+                return;
+            }
+
+            var handle = info.CharacterHandle;
+            SendStatInfo(client, info, handle, step.Character);
+            client.SendResult(EquipRequestId, (ushort)ResultCode.Success, 0);
+            PublishWear(client, step.Character);
+        }
+        finally
+        {
+            if (belt)
+            {
+                info.BeltGate.Release();
+            }
+        }
     }
 
     /// <summary>
@@ -167,6 +183,12 @@ public class EquipmentService : IEquipmentService
             return;
         }
 
+        var belt = request.Position == (sbyte)ItemWearType.Belt;
+        if (belt)
+        {
+            await info.BeltGate.WaitAsync();
+        }
+
         try
         {
             // Unit::putoffItem on WEAR_BAG_SLOT: TooHeavy while overloaded, or if the load would pass the
@@ -206,6 +228,13 @@ public class EquipmentService : IEquipmentService
             _logger.Error(exception, "Could not unequip slot {position} for {clientTag}", request.Position,
                 client.ClientTag);
             client.SendResult(UnequipRequestId, (ushort)ResultCode.DBError, 0);
+        }
+        finally
+        {
+            if (belt)
+            {
+                info.BeltGate.Release();
+            }
         }
     }
 
@@ -489,7 +518,14 @@ public class EquipmentService : IEquipmentService
 
     private void SendStatInfo(GameClient client, ConnectionInfo info, uint handle, CharacterEntity character)
     {
+        var beltInUse = info.BeltItemIds.Any(id => id != 0);
         _statService.Seed(info, character);
+        // StructPlayer::putoffItem on WEAR_BELT: the cards went with the belt, and the client empties its slots.
+        if (beltInUse && info.BeltItemIds.All(id => id == 0))
+        {
+            client.Connection.Send(GameCharacterPackets.BuildBeltSlotInfo(info.BeltItemIds));
+        }
+
         // The session's view once seeded: buffs, title, weapon range and a GM /speed included.
         var result = _statService.Compute(info);
         client.Connection.Send(GameStatPackets.BuildStatInfo(handle, result.Total, StatInfoType.Total));

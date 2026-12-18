@@ -14,6 +14,7 @@
     <EmbeddedResource Include="Services/Dungeons/dungeon-resources.json" LogicalName="Navislamia.DungeonResources.json" />
     <EmbeddedResource Include="Services/npc-client-flags.json" LogicalName="Navislamia.NpcClientFlags.json" />
     <EmbeddedResource Include="Services/client-later-content.json" LogicalName="Navislamia.ClientLaterContent.json" />
+    <EmbeddedResource Include="Services/Belt/belt-equipment.json" LogicalName="Navislamia.BeltEquipment.json" />
     <EmbeddedResource Include="Services/npc-event-menus.json" LogicalName="Navislamia.NpcEventMenus.json" />
     <ProjectReference Include="..\Configuration\Configuration.csproj" />
   </ItemGroup>

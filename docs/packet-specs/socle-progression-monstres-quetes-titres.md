@@ -120,15 +120,17 @@ toujours revient à l'évaluation suivante.
   bougé (`ConnectionInfo.TitleHeldItems`).
 - **3801, cartes d'une même créature sur la ceinture** (`UpdateTitleConditionBySummonPutOnBelt`) : lu en session
   (`BeltItemIds` et le `SummonCode` des cartes de créature ; un équipement de ceinture ne compte pour aucune créature).
-  **La ceinture ne change jamais en jeu ici** : chez l'officiel, `onPutonCard` (214) pose une carte sur la ceinture
-  (`StructPlayer::PutOnBelt`, puis stats et 216), alors que ce serveur lit 214 comme un sertissage de pierre d'âme
-  (`214-puton-card.md`, écrite avant que la source officielle soit disponible). Pet Stacker attend donc la ceinture.
+  La ceinture de cartes (`Game/Services/Belt/`, `TM_CS_PUTON_CARD` 214, `TM_CS_PUTOFF_CARD` 215, `TM_SC_BELT_SLOT_INFO`
+  216) remplace l'ancienne lecture « sertissage » de 214 : cartes de créature (bonus de ceinture `EF_BELT_ON_*`
+  plafonnés à 30 % par stat + 1 % par carte dès deux cartes, jusqu'à 36 % à six cartes ; amélioration ≥ 1 et ≥ 2 aux
+  emplacements 2 et 3) et une carte de boss (`GROUP_EQUIPMENT_ON_BELT`, effets et déclenchements au coup issus de
+  `belt-equipment.json`), ce qui rend Pet Stacker déblocable en jeu.
 
 - **9002003, lak échangés** (`ChipExchange_RP_num`, `NPC_ChipExchange.lua:1260`) : les lak d'**un seul** échange contre
   des rupees (condition « fixée », pas cumulée). Lak Trader en demande 5 000 d'un coup, après la quête 1032 ; Millionaire
   l'exige, puis Billionaire exige Millionaire.
 
-Bilan : 174 titres sur 185 ont toutes leurs conditions comptées (173 en jeu tant que la ceinture est figée). Restent au
+Bilan : les 174 titres non-MJ sur 185 ont toutes leurs conditions comptées et atteignables en jeu. Restent au
 staff (`/granttitle`) les 11 titres de MJ (9002004) : aucun script ni code officiel ne fixe leur condition, le client
 décrit 96 à 99 comme « Event Reward » et ne nomme pas 100 à 106.
 

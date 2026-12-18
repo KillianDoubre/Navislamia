@@ -4,6 +4,7 @@ using System.Linq;
 using Navislamia.Game.DataAccess.Entities.Enums;
 using Navislamia.Game.DataAccess.Entities.Telecaster;
 using Navislamia.Game.Network.Clients;
+using Navislamia.Game.Services.Belt;
 using Navislamia.Game.Services.Buffs;
 using Navislamia.Game.Services.Stats;
 
@@ -32,6 +33,7 @@ public class StatService : IStatService
     public void RefreshEquipment(ConnectionInfo info, IReadOnlyList<ItemEntity> items)
     {
         var character = new CharacterEntity { Items = items?.ToArray() ?? Array.Empty<ItemEntity>() };
+        SeedBelt(info, character.Items);
         info.ItemEffects = ResolveItemEffects(character);
         info.EquippedWeapon = ResolveEquippedWeapon(character);
         SeedHands(info, character);
@@ -52,14 +54,17 @@ public class StatService : IStatService
 
     public CharacterStatResult Compute(ConnectionInfo info)
     {
+        var belt = BeltRules.Active(info).ToArray();
         var result = _calculator.Compute(new StatCalculatorInput(
             info.CharacterJob,
             BuildJobHistory(info.PreviousJobs, info.CharacterJob, info.CharacterJobLevel),
             info.CharacterLevel,
-            info.ItemEffects,
+            belt.Any(card => card.Effects.Count > 0)
+                ? info.ItemEffects.Concat(belt.SelectMany(card => card.Effects)).ToArray() : info.ItemEffects,
             info.PassiveEffects,
             info.BuffEffects,
-            _titles.GetEffects(info.MainTitleId, info.SubTitleIds)));
+            _titles.GetEffects(info.MainTitleId, info.SubTitleIds),
+            BeltRules.Combine(belt.SelectMany(card => card.CreatureEffects))));
 
         // applyItemEffect: the worn weapon's range sets the attack range (50 bare-handed, the calculator's default).
         if (info.WeaponAttackRange > 0f && result.Total is not null)
@@ -89,6 +94,7 @@ public class StatService : IStatService
     public void Seed(ConnectionInfo info, CharacterEntity character)
     {
         info.BeltItemIds = character.BeltItemIds?.ToArray() ?? Array.Empty<long>();
+        SeedBelt(info, character.Items);
         info.EtherealGear = EtherealWearRules.PlayerCandidates(character.Items, info.BeltItemIds, _itemTemplates);
         info.PreviousJobs.Clear();
         info.PreviousJobs.AddRange(PreviousJobsOf(character));
@@ -100,6 +106,28 @@ public class StatService : IStatService
         SeedHands(info, character);
         info.PassiveEffects = ResolvePassiveEffects(character, info.EquippedWeapon);
         RefreshBuffs(info);
+    }
+
+    /// <summary>The open slots, and the session's cards slot for slot with the durability their items have now.</summary>
+    private void SeedBelt(ConnectionInfo info, IEnumerable<ItemEntity> items)
+    {
+        info.BeltSlotCount = BeltRules.SlotCount(items, _itemStats, _itemTemplates);
+        var known = info.BeltCards;
+        if (known.Length == 0)
+        {
+            return;
+        }
+
+        info.BeltCards = info.BeltItemIds.Select(id =>
+        {
+            if (id == 0 || Array.Find(known, candidate => candidate?.ItemId == id) is not { } card)
+            {
+                return null;
+            }
+
+            return items?.FirstOrDefault(item => item.Id == id) is { } held
+                ? card with { Exhausted = EtherealWearRules.Exhausted(held, _itemTemplates) } : card;
+        }).ToArray();
     }
 
     private static int[] SubTitlesOf(CharacterEntity character)

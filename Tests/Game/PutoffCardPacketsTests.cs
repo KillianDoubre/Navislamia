@@ -141,7 +141,6 @@ public class PutoffCardPacketsTests
         GameActionPackets.TryReadPutoffCard(ClientFrame(0xFF), out var position).Should().BeTrue();
 
         position.Should().Be((sbyte)-1);
-        position.Should().Be(GameActionPackets.PutoffCardNotInTable);
         ((int)position).Should().NotBe(255, "0xFF is the signed -1 of an int8 field");
     }
 
@@ -162,7 +161,6 @@ public class PutoffCardPacketsTests
         GameActionPackets.TryReadPutoffCard(ClientFrame(0x7F), out var position).Should().BeTrue();
 
         position.Should().Be(127);
-        position.Should().BeGreaterThan(GameActionPackets.PutoffCardMaxPosition);
     }
 
     [TestCase(0, TestName = "TryReadPutoffCard_RejectsAnEmptyFrame")]
@@ -195,55 +193,21 @@ public class PutoffCardPacketsTests
         connection.BytesAvailable.Should().Be(0, "the whole frame was consumed");
     }
 
-    [TestCase(0, TestName = "OnDataReceived_AnswersNothingForTheFirstOrdinal")]
-    [TestCase(5, TestName = "OnDataReceived_AnswersNothingForTheLastOrdinal")]
-    public void OnDataReceived_AnswersNothingForAnOrdinalInsideTheDomain(byte position)
+    [TestCase(0, 0)]
+    [TestCase(5, 5)]
+    [TestCase(6, 6)]
+    [TestCase(0xFF, -1)]
+    public void OnDataReceived_HandsTheSlotToTheBelt(byte raw, int position)
     {
-        // Nothing on master can resolve what the six entries hold, nor clear a socket and hand the stone
-        // back atomically: no state is written and no verdict is invented, so the frame is only logged.
-        // This is the same behaviour as before the id was declared, minus the generic log.
-        var connection = new FrameConnection(ClientFrame(position));
-        var client = NewGameClient(connection);
+        // The belt decides: a slot that holds nothing, 0xFF included, changes nothing and shows the belt again.
+        var belt = A.Fake<Navislamia.Game.Services.Belt.IBeltService>();
+        var connection = new FrameConnection(ClientFrame(raw));
+        var client = NewGameClient(connection, belt);
 
         client.OnDataReceived(PacketLength);
 
-        connection.Sent.Should().BeEmpty("no answer can be justified while the ordinal is not established");
-        connection.BytesAvailable.Should().Be(0);
-    }
-
-    [Test]
-    public void OnDataReceived_RefusesTheNotInTableMarker()
-    {
-        // 0xFF is the documented fallback: the target handle is not in the client's six-entry table, so the
-        // ordinal names nothing and the request is refused explicitly.
-        var connection = new FrameConnection(ClientFrame(0xFF));
-        var client = NewGameClient(connection);
-
-        var receive = () => client.OnDataReceived(PacketLength);
-
-        receive.Should().NotThrow();
-        connection.BytesAvailable.Should().Be(0);
-        connection.Sent.Should().HaveCount(1);
-
-        var answer = DecodeAnswer(connection.Sent[0]);
-        answer.Id.Should().Be((ushort)GamePackets.TM_SC_RESULT);
-        answer.RequestId.Should().Be(215, "the verdict names the request it answers");
-        answer.Result.Should().Be((ushort)ResultCode.InvalidArgument);
-        answer.Value.Should().Be(0);
-    }
-
-    [TestCase(6, TestName = "OnDataReceived_RefusesTheFirstBytePastTheDomain")]
-    [TestCase(127, TestName = "OnDataReceived_RefusesAnUnknownHighByte")]
-    public void OnDataReceived_RefusesAPositionOutsideTheEstablishedDomain(byte position)
-    {
-        // The table holds six entries, so 6..127 is no more meaningful than 0xFF: refused, not guessed at.
-        var connection = new FrameConnection(ClientFrame(position));
-        var client = NewGameClient(connection);
-
-        client.OnDataReceived(PacketLength);
-
-        connection.Sent.Should().HaveCount(1);
-        DecodeAnswer(connection.Sent[0]).Result.Should().Be((ushort)ResultCode.InvalidArgument);
+        connection.Sent.Should().BeEmpty();
+        A.CallTo(() => belt.PutOffAsync(client, position)).MustHaveHappenedOnceExactly();
     }
 
     [Test]
@@ -295,8 +259,8 @@ public class PutoffCardPacketsTests
         return frame;
     }
 
-    private static GameClient NewGameClient(FrameConnection connection)
-        => StorageTestHarness.NewGameClient(connection);
+    private static GameClient NewGameClient(FrameConnection connection,
+        Navislamia.Game.Services.Belt.IBeltService belt = null) => StorageTestHarness.NewGameClient(connection, beltService: belt);
 
     /// <summary>
     /// In-memory replacement for the socket-backed connection: it serves a plaintext frame byte by byte and

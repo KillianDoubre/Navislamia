@@ -230,6 +230,19 @@ public partial class StateProcsTests
         Info(target).ActiveBuffs.Should().HaveCount(baseCount + defenseExtra + (flags == HitFlags.Critical ? 1 : 0));
     }
 
+    [TestCase(1, 0, 1)]
+    [TestCase(0, 0, 0)]
+    [TestCase(1, 11, 0)]
+    public void A_boss_card_on_an_open_belt_slot_puts_its_state_on_the_target(int openSlots, int minLevel, int expected)
+    {
+        var h = new Harness(); var c = h.Client(1);
+        var proc = new StateProcTag(0, 36, 1, Vars(), FromState: true);
+        Info(c).BeltSlotCount = openSlots;
+        Info(c).BeltCards = new[] { new Navislamia.Game.Services.Belt.BeltCard(60, true) { MinLevel = minLevel, Procs = new[] { proc } } };
+        h.Combat.NotifyHit(new CombatActor(c), new CombatActor(c, MonsterId: h.Monster), new HitResult(10, HitFlags.None));
+        h.World.GetStates(h.Monster).Should().HaveCount(expected);
+    }
+
     [Test]
     public void A_real_swing_applies_the_passive_and_notifies_each_monster_viewer_with_its_handle()
     {

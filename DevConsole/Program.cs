@@ -591,8 +591,7 @@ public class Program
         services.AddSingleton<IEtherealSacrificeCatalog, EtherealSacrificeCatalog>();
         services.AddSingleton<IItemUseService, ItemUseService>();
         services.AddSingleton<IRecallFeatherService, RecallFeatherService>();
-        services.AddSingleton<ICardSocketCatalog, CardSocketCatalog>();
-        services.AddSingleton<ICardSocketService, CardSocketService>();
+        services.AddSingleton<Navislamia.Game.Services.Belt.IBeltService, Navislamia.Game.Services.Belt.BeltService>();
         services.AddSingleton<ISkillCardService, SkillCardService>();
         services.AddSingleton<IItemDonateService, ItemDonateService>();
         services.AddSingleton<DonationStore>();

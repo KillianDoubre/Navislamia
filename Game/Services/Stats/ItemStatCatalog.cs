@@ -22,6 +22,7 @@ public class ItemStatCatalog : IItemStatCatalog
     private readonly FrozenDictionary<int, ItemType> _weaponTypes;
     private readonly FrozenSet<int> _shields;
     private readonly FrozenDictionary<int, (int Flat, int PerLevel)> _chaos;
+    private readonly FrozenDictionary<int, int> _beltSlots;
     private readonly FrozenDictionary<int, float> _attackRanges = FrozenDictionary<int, float>.Empty;
 
     public ItemStatCatalog(IItemResourceRepository repository)
@@ -31,12 +32,21 @@ public class ItemStatCatalog : IItemStatCatalog
         var weaponTypes = new Dictionary<int, ItemType>();
         var shields = new HashSet<int>();
         var chaos = new Dictionary<int, (int, int)>();
+        var beltSlots = new Dictionary<int, int>();
         foreach (var resource in resources)
         {
             var resolved = BuildEffects(resource);
             if (resolved.Count > 0)
             {
                 effects[resource.Id] = resolved;
+            }
+
+            for (var slot = 0; slot < Math.Min(resource.OptTypes?.Length ?? 0, resource.OptVar1?.Length ?? 0); slot++)
+            {
+                if (resource.OptTypes[slot] == (short)ItemEffectPassive.BeltSlot)
+                {
+                    beltSlots[resource.Id] = beltSlots.GetValueOrDefault(resource.Id) + (int)resource.OptVar1[slot];
+                }
             }
 
             var (flat, perLevel) = ChaosOf(resource);
@@ -60,6 +70,7 @@ public class ItemStatCatalog : IItemStatCatalog
         _weaponTypes = weaponTypes.ToFrozenDictionary();
         _shields = shields.ToFrozenSet();
         _chaos = chaos.ToFrozenDictionary();
+        _beltSlots = beltSlots.ToFrozenDictionary();
         var ranges = new Dictionary<int, float>();
         foreach (var (id, range) in repository.GetWeaponRanges() ?? new Dictionary<int, decimal>())
         {
@@ -101,6 +112,18 @@ public class ItemStatCatalog : IItemStatCatalog
         // An item is never below level 1; rows older than item levels hold 0.
         var steps = Math.Max(1L, item.Level) + 10L * item.Enhance;
         return (int)Math.Clamp(chaos.Flat + chaos.PerLevel * steps, 0L, int.MaxValue);
+    }
+
+    public int GetBeltSlots(ItemEntity belt)
+    {
+        // CalculateStat.cpp: the BELT_SLOT options plus GetSocketCode(0), six at most.
+        if (!_beltSlots.TryGetValue((int)belt.ItemResourceId, out var slots))
+        {
+            return 0;
+        }
+
+        var socket = belt.SocketItemIds is { Length: > 0 } sockets ? sockets[0] : 0L;
+        return (int)Math.Clamp(slots + socket, 0L, Belt.BeltRules.Slots);
     }
 
     private static (int Flat, int PerLevel) ChaosOf(ItemEffectFields resource)

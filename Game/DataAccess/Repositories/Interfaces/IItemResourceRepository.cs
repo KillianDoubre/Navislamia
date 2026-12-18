@@ -104,9 +104,6 @@ public readonly record struct ItemSoulstoneCraftFields(
 public readonly record struct ItemWearFields(int Id, ItemWearType WearType, int Rank, int UseMinLevel,
     int UseMaxLevel, ItemRaceRestriction RaceRestriction, ItemJobRestriction JobRestriction, short JobDepth);
 
-public readonly record struct ItemSocketFields(int Id, int SocketCount, ItemBaseType BaseType, ItemType ItemType,
-    ItemGroup Group);
-
 public interface IItemResourceRepository
 {
     IReadOnlyList<ItemSortFields> GetSortFields();
@@ -146,8 +143,6 @@ public interface IItemResourceRepository
     IReadOnlyList<(int Id, int Flags)> GetUseFlags() => System.Array.Empty<(int, int)>();
 
     IReadOnlyList<ItemWearFields> GetWearFields();
-
-    IReadOnlyList<ItemSocketFields> GetSocketFields();
 
     /// <summary>
     /// The <c>rank</c> and <c>price</c> of every item resource, read once by <c>ItemSellCatalog</c>: the

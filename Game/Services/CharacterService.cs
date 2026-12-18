@@ -441,6 +441,7 @@ public partial class CharacterService : ICharacterService
             }
 
             item.WearInfo = ItemWearType.None;
+            EmptyBelt(character, position);
             await repository.SaveChangesAsync();
             return item;
         });
@@ -613,6 +614,7 @@ public partial class CharacterService : ICharacterService
             if (displaced is not null)
             {
                 displaced.WearInfo = ItemWearType.None;
+                EmptyBelt(character, position);
             }
 
             item.WearInfo = position;
@@ -680,68 +682,29 @@ public partial class CharacterService : ICharacterService
         });
     }
 
-    public Task<CardSocketResult> SocketCardAsync(string characterName, ItemWearType position,
-        uint cardHandle, ICardSocketCatalog catalog)
+    public Task<CharacterEntity> UpdateBeltAsync(string characterName, Func<CharacterEntity, long[]> decide)
     {
-        return RunInventoryAsync(characterName, async repository =>
+        return RunExclusiveAsync<CharacterEntity>(characterName, async repository =>
         {
             var character = await repository.GetCharacterByNameWithItemsAsync(characterName);
-            var target = character?.Items?.FirstOrDefault(entry => ItemWearRules.IsWornByPlayerAt(entry, position));
-            if (target is null)
+            if (character is null || decide(character) is not { } belt)
             {
-                return new CardSocketResult(ResultCode.NotExist, null, null, 0);
+                return null;
             }
 
-            var card = FindByHandle(character.Items, cardHandle);
-            if (card is null || card.Id == target.Id)
-            {
-                return new CardSocketResult(ResultCode.NotExist, target, null, 0);
-            }
-
-            // An unknown resource carries no socket count, so the target cannot be judged at all.
-            if (!catalog.TryGetTemplate(target.ItemResourceId, out var targetTemplate))
-            {
-                return new CardSocketResult(ResultCode.AccessDenied, target, card, card.Amount);
-            }
-
-            var cardIsSoulstone = catalog.TryGetTemplate(card.ItemResourceId, out var cardTemplate)
-                && cardTemplate.IsSoulstone;
-
-            var sockets = NormalizeSockets(target.SocketItemIds);
-            var code = CardSocketRules.Judge(targetTemplate.SocketCount, sockets, cardIsSoulstone,
-                card.ItemResourceId, out var socketIndex);
-            if (code != ResultCode.Success)
-            {
-                return new CardSocketResult(code, target, card, card.Amount);
-            }
-
-            // A socket holds the resource code of its stone, on both sides of the protocol
-            // (NGemity SetSocketIndex(i, ...GetCode())).
-            sockets[socketIndex] = card.ItemResourceId;
-            target.SocketItemIds = sockets;
-
-            RemoveAmount(repository, character, card, 1);
-            InventoryArrange.EnsureContiguousIndices(character.Items.ToArray());
+            character.BeltItemIds = belt;
             await repository.SaveChangesAsync();
-            return new CardSocketResult(ResultCode.Success, target, card,
-                character.Items.Contains(card) ? card.Amount : 0);
+            return character;
         });
     }
 
-    /// <summary>
-    /// The four-socket array of an item, padded: stored rows can carry a null or shorter column, and the
-    /// inventory record serialises at most four sockets (<c>TelecasterContext.cs:55</c>).
-    /// </summary>
-    private static long[] NormalizeSockets(long[] sockets)
+    /// <summary><c>StructPlayer::putoffItem</c> on <c>WEAR_BELT</c>: the cards leave with the belt that held them.</summary>
+    private static void EmptyBelt(CharacterEntity character, ItemWearType position)
     {
-        var normalized = new long[CardSocketRules.MaxSockets];
-        if (sockets is null)
+        if (position == ItemWearType.Belt && character.BeltItemIds?.Any(id => id != 0) == true)
         {
-            return normalized;
+            character.BeltItemIds = new long[Belt.BeltRules.Slots];
         }
-
-        Array.Copy(sockets, normalized, Math.Min(sockets.Length, normalized.Length));
-        return normalized;
     }
 
     public Task<ItemEntity[]> ArrangeInventoryAsync(string characterName, IItemSortCatalog catalog)

@@ -125,6 +125,7 @@ public partial class CombatService
             var info = owner.Owner.ConnectionInfo;
             learned = info.LearnedSkills.ToArray();
             if (_stateProcs is not null) tags.AddRange(_stateProcs.Learned(learned));
+            if (_stateProcs is not null) tags.AddRange(Belt.BeltRules.Active(info).SelectMany(card => card.Procs));
             weapon = info.EquippedWeapon is { } w ? (int)w : 0;
             lock (info.BuffLock) AddStates(info.ActiveBuffs.ToArray());
         }

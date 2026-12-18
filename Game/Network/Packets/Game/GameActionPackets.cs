@@ -39,9 +39,9 @@ public static class GameActionPackets
     public readonly record struct PutonItemRequest(sbyte Position, uint ItemHandle, uint TargetHandle);
 
     /// <summary>
-    /// <c>TM_CS_PUTON_CARD</c> (214), the Epic 7.3 form: the wear slot of the target equipment then
-    /// the handle of the soul stone moved into it. <c>position</c> is a single byte below
-    /// <c>EPIC_9_6_7</c>, where rzu widens it to <c>int32</c>.
+    /// <c>TM_CS_PUTON_CARD</c> (214), the Epic 7.3 form: the belt slot (0..5) then the handle of the creature or
+    /// boss card to put on it. <c>position</c> is a single byte below <c>EPIC_9_6_7</c>, where rzu widens it to
+    /// <c>int32</c>.
     /// </summary>
     public readonly record struct PutonCardRequest(sbyte Position, uint ItemHandle);
 
@@ -414,8 +414,8 @@ public static class GameActionPackets
 
     /// <summary>
     /// <c>TM_CS_PUTON_CARD</c> (214): 7 header bytes, then <c>position</c> at 7 and the card handle at 8,
-    /// for 12 bytes total. Longer frames are accepted and their trailing bytes ignored: the reference
-    /// declares 12 bytes but the frame the client really emits was never measured.
+    /// for 12 bytes total: the belt slot and the creature or boss card to put on it. Longer frames are accepted and
+    /// their trailing bytes ignored.
     /// </summary>
     public static bool TryReadPutonCard(ReadOnlySpan<byte> packet, out PutonCardRequest request)
     {
@@ -448,24 +448,9 @@ public static class GameActionPackets
     }
 
     /// <summary>
-    /// Highest ordinal <c>TM_CS_PUTOFF_CARD</c> (215) can carry: the client resolves the target through its
-    /// own table of six dwords, so 0..5 is the whole established domain.
-    /// </summary>
-    public const sbyte PutoffCardMaxPosition = 5;
-
-    /// <summary>
-    /// The fallback byte of <c>TM_CS_PUTOFF_CARD</c> (215) when the target handle is not in the client's
-    /// table of six: the field is written as 0xFF, i.e. this signed value.
-    /// </summary>
-    public const sbyte PutoffCardNotInTable = -1;
-
-    /// <summary>
-    /// <c>TM_CS_PUTOFF_CARD</c> (215), the Epic 7.3 form: a 7-byte header then one signed byte at offset 7,
-    /// 8 bytes in total, with no handle, no checksum field of its own and no padding. That byte is an
-    /// ordinal the client <em>computes</em> inside its own object table (0..5, or 0xFF), unlike the field
-    /// copied by the twin packet 214 — what the six entries hold is not established, so this reader hands
-    /// the raw signed value over and interprets nothing. The client writes the length in hard at 8, so any
-    /// other length is an anomaly and is refused rather than partially read.
+    /// <c>TM_CS_PUTOFF_CARD</c> (215): a 7-byte header then the belt slot to empty on one signed byte, 8 bytes in total.
+    /// The client looks the card up in its own six belt slots and sends 0xFF when it is in none of them. It writes the
+    /// length in hard at 8, so any other length is refused.
     /// </summary>
     public static bool TryReadPutoffCard(ReadOnlySpan<byte> packet, out sbyte position)
     {

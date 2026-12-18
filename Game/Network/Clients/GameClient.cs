@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Buffers.Binary;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -1776,11 +1777,11 @@ public class GameClient : Client
 
         try
         {
-            await _networkService.CardSocketService.SocketAsync(this, request);
+            await _networkService.BeltService.PutOnAsync(this, request);
         }
         catch (Exception exception)
         {
-            _logger.Error(exception, "Could not process puton card for {clientTag}", ClientTag);
+            _logger.Error(exception, "Could not put a card on the belt of {clientTag}", ClientTag);
         }
     }
 
@@ -2182,14 +2183,10 @@ public class GameClient : Client
     }
 
     /// <summary>
-    /// <c>TM_CS_PUTOFF_CARD</c> (215). The single payload byte is an ordinal 0..5 computed by the client
-    /// inside its own six-entry object table, or 0xFF when the target handle is not in it. What those six
-    /// entries hold is not established and no primitive on <c>master</c> can clear a socket and hand the
-    /// stone back atomically, so the value is logged and nothing else happens: reading it as an
-    /// <c>ItemWearType</c> or an inventory index is unsupported. 0xFF, and any byte outside the
-    /// established 0..5 domain, is refused with an explicit answer.
+    /// <c>TM_CS_PUTOFF_CARD</c> (215): the belt slot to empty. The client sends 0xFF for a card it does not find on its
+    /// belt; like any slot that holds nothing it changes nothing, and the belt is sent back.
     /// </summary>
-    private void HandlePutoffCard(byte[] packet)
+    private async Task HandlePutoffCardAsync(byte[] packet)
     {
         if (!GameActionPackets.TryReadPutoffCard(packet, out var position))
         {
@@ -2197,30 +2194,14 @@ public class GameClient : Client
             return;
         }
 
-        if (position == GameActionPackets.PutoffCardNotInTable)
+        try
         {
-            _logger.Warning(
-                "TM_CS_PUTOFF_CARD ({id}) from {clientTag}: 0xFF, the target handle is not in the client's object table — refused",
-                (ushort)GamePackets.TM_CS_PUTOFF_CARD, ClientTag);
-
-            SendResult((ushort)GamePackets.TM_CS_PUTOFF_CARD, (ushort)ResultCode.InvalidArgument);
-            return;
+            await _networkService.BeltService.PutOffAsync(this, position);
         }
-
-        if (position < 0 || position > GameActionPackets.PutoffCardMaxPosition)
+        catch (Exception exception)
         {
-            _logger.Warning(
-                "TM_CS_PUTOFF_CARD ({id}) from {clientTag}: position {position} is outside the established 0..{max} domain — refused",
-                (ushort)GamePackets.TM_CS_PUTOFF_CARD, ClientTag, position,
-                GameActionPackets.PutoffCardMaxPosition);
-
-            SendResult((ushort)GamePackets.TM_CS_PUTOFF_CARD, (ushort)ResultCode.InvalidArgument);
-            return;
+            _logger.Error(exception, "Could not take a card off the belt of {clientTag}", ClientTag);
         }
-
-        _logger.Information(
-            "TM_CS_PUTOFF_CARD ({id}) from {clientTag}: position {position} — no socket is cleared, the ordinal's meaning is not established",
-            (ushort)GamePackets.TM_CS_PUTOFF_CARD, ClientTag, position);
     }
 
     private async Task HandleUseItemAsync(byte[] packet)
@@ -2470,6 +2451,14 @@ public class GameClient : Client
         _networkService.HuntaholicService?.LeaveLobby(this);
     }
 
+    private long CardOfSummon(uint summonHandle)
+    {
+        lock (ConnectionInfo.SummonLock)
+        {
+            return ConnectionInfo.CreatureCards.Values.FirstOrDefault(card => card.SummonHandle == summonHandle)?.ItemId ?? 0;
+        }
+    }
+
     private async Task HandleLearnSkillAsync(byte[] packet)
     {
         const ushort requestId = (ushort)GamePackets.TM_CS_LEARN_SKILL;
@@ -2491,6 +2480,10 @@ public class GameClient : Client
             if (_networkService.CreatureService is not { } creatures || !await creatures.TryLearnSkillAsync(this, request))
             {
                 await _networkService.SkillService.LearnAsync(this, request);
+            }
+            else if (_networkService.BeltService is { } belt)
+            {
+                await belt.RefreshCardAsync(this, CardOfSummon(request.Handle));
             }
 
             if (_networkService.QuestService is not null) await _networkService.QuestService.RefreshAsync(this);
@@ -3370,7 +3363,7 @@ public class GameClient : Client
 
             if (header.ID == (ushort)GamePackets.TM_CS_PUTOFF_CARD)
             {
-                HandlePutoffCard(msgBuffer);
+                _ = HandlePutoffCardAsync(msgBuffer);
                 continue;
             }
 

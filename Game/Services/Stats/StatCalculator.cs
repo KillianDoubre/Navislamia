@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Navislamia.Game.Services.Stats;
 
@@ -10,7 +11,8 @@ public readonly record struct StatCalculatorInput(
     IReadOnlyList<StatEffect> ItemEffects,
     IReadOnlyList<StatEffect> PassiveEffects = null,
     IReadOnlyList<StatEffect> BuffEffects = null,
-    IReadOnlyList<StatEffect> TitleEffects = null);
+    IReadOnlyList<StatEffect> TitleEffects = null,
+    IReadOnlyList<StatEffect> BeltEffects = null);
 
 public readonly record struct CharacterStatResult(StatBlock Total, StatBlock ByItem);
 
@@ -35,12 +37,19 @@ public class StatCalculator
         var level = Math.Max(1, input.Level);
         SeedFromLevel(level, total);
 
-        ApplyEffects(total, input.ItemEffects, input.PassiveEffects, input.BuffEffects, input.TitleEffects);
+        ApplyEffects(total, input.ItemEffects, input.PassiveEffects, input.BuffEffects, input.TitleEffects,
+            input.BeltEffects?.Where(effect => Belt.BeltRules.IsParameter(effect.Target)).ToArray());
 
         var byItem = new StatBlock();
         ApplyEffects(byItem, input.ItemEffects, null);
 
         ApplyDerivedBonuses(total);
+        if (input.BeltEffects is { Count: > 0 } belt)
+        {
+            // m_AttributeAmplifier multiplies the whole attribute, the part the parameters give included.
+            ApplyEffects(total, belt.Where(effect => !Belt.BeltRules.IsParameter(effect.Target)).ToArray());
+            total.AccuracyLeft = total.AccuracyRight;
+        }
 
         return new CharacterStatResult(total, byItem);
     }

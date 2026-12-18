@@ -31,7 +31,7 @@ public class NetworkService : INetworkService
     public readonly IEquipmentService EquipmentService;
     public readonly IInventoryService InventoryService;
     public readonly IItemUseService ItemUseService;
-    public readonly ICardSocketService CardSocketService;
+    public readonly Navislamia.Game.Services.Belt.IBeltService BeltService;
     public readonly IItemDonateService ItemDonateService;
     public readonly IMarketSellService MarketSellService;
     public readonly IStorageService StorageService;
@@ -119,7 +119,7 @@ public class NetworkService : INetworkService
         ISoulstoneCraftService soulstoneCraftService,
         IItemDonateService itemDonateService,
         ISkillCardService skillCardService,
-        ICardSocketService cardSocketService,
+        Navislamia.Game.Services.Belt.IBeltService beltService,
         Navislamia.Game.Services.Party.IPartyService partyService,
         Navislamia.Game.Services.Trade.IPlayerTradeService playerTradeService,
         Navislamia.Game.Services.Weight.ICarriedWeightService carriedWeightService,
@@ -190,7 +190,7 @@ public class NetworkService : INetworkService
         EquipmentService = equipmentService;
         InventoryService = inventoryService;
         ItemUseService = itemUseService;
-        CardSocketService = cardSocketService;
+        BeltService = beltService;
         ItemDonateService = itemDonateService;
         StorageService = storageService;
         QuestService = questService;

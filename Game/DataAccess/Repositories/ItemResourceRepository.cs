@@ -158,15 +158,6 @@ public class ItemResourceRepository : IItemResourceRepository
             .ToList();
     }
 
-    public IReadOnlyList<ItemSocketFields> GetSocketFields()
-    {
-        return _context.ItemResources
-            .AsNoTracking()
-            .Select(item => new ItemSocketFields((int)item.Id, item.SocketCount, item.ItemBaseType,
-                item.ItemType, item.Group))
-            .ToList();
-    }
-
     public IReadOnlyList<ItemFarmFields> GetFarmFields()
     {
         return _context.ItemResources

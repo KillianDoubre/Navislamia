@@ -2228,6 +2228,21 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
 
     public async Task EquipAsync(GameClient client, IReadOnlyList<uint> cardHandles, bool openDialog)
     {
+        // A card is formed or on the belt, never both: the two changes take turns.
+        var gate = client.ConnectionInfo.BeltGate;
+        await gate.WaitAsync();
+        try
+        {
+            await FormAsync(client, cardHandles, openDialog);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task FormAsync(GameClient client, IReadOnlyList<uint> cardHandles, bool openDialog)
+    {
         var info = client.ConnectionInfo;
         var slotCount = CreatureRules.SlotCount(info.LearnedSkills.GetValueOrDefault(CreatureRules.CreatureControlSkill));
         long[] current;
@@ -2313,7 +2328,7 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
         {
             // A card at the farm is out of the bag (FarmSummon's PopItem): it cannot be formed.
             return info.CreatureCards.TryGetValue(cardId, out var card) && card.IsBound && card.Amount > 0
-                   && !CreatureFarmRules.IsFarmed(card.Flag);
+                   && !CreatureFarmRules.IsFarmed(card.Flag) && Array.IndexOf(info.BeltItemIds, cardId) < 0;
         }
     }
 

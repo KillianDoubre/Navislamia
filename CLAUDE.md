@@ -1830,10 +1830,18 @@ hard-code; `InitialCatalog` is still overridden by them. A second game server se
   (`socle-titres-secondaires-evenements.md`), and so do the official hooks: the highest level reached (9002001, never
   lowered, at world entry and on `LevelChanged`), the Vulcanus boss clears (9002002) and its entrance (5101001, a repository
   decision), the items held (2001, re-read after an `IInventoryChangeFeed` change only when a watched item moved) and the
-  cards of one creature on the belt (3801). 174 of the 185 have every condition counted, Lak Trader
-  included (9002003, the lak of **one** exchange with a lak trader); the 11 GM titles are staff-granted. **The belt never changes in game**:
-  the official `onPutonCard` (214) puts a card on the belt, while this server reads 214 as socketing, so Pet Stacker
-  waits for it. Migration `Version0013_CharacterTitles` persists ownership and counters.
+  cards of one creature on the belt (3801). All 174 non-GM titles have every condition counted in game, Lak Trader
+  (9002003, the lak of **one** exchange with a lak trader) and Pet Stacker (3801) included; the 11 GM titles are
+  staff-granted. **Card belt (`Game/Services/Belt/`, 214/215/216)**: `TM_CS_PUTON_CARD` (214) puts a bound creature
+  card (enhance >= 1/2 on slots 2/3) or one boss card (`GROUP_EQUIPMENT_ON_BELT`, level-checked) onto an open belt slot
+  (`BELT_SLOT` + first socket, 0..6), `TM_CS_PUTOFF_CARD` (215) empties a slot, and both send stats then
+  `TM_SC_BELT_SLOT_INFO` (216); taking off or replacing the belt empties its cards, world entry revalidates them, and a
+  card cannot be both formed and on the belt. Creature belt passives (`EF_BELT_ON_*`, 10035-10038 flat and 10042-10045
+  amplifiers) cap each amplified stat at 30% then add +1% per card from two cards on (`BeltRules.Combine`, up to 36%
+  with six cards); boss card options and on-hit state procs (`belt-equipment.json`, `tools/export_belt_equipment.py`)
+  count while the boss card is within its level range and not worn out (the five skill-granting boss cards' granted
+  skills are not modelled). The former `CardSocketService` reading of 214 as soulstone socketing was removed. Migration
+  `Version0013_CharacterTitles` persists ownership and counters.
   `ParameterB` resistance bits 0..6
   work for items and states; other B bits remain undecoded. **Stats drive combat**: attack, defence,
   elemental resistance, accuracy, avoid, block, critical and

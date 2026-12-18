@@ -272,6 +272,19 @@ public partial class CreatureTests
     }
 
     [Test]
+    public async Task A_card_on_the_belt_cannot_be_formed()
+    {
+        var h = new Harness();
+        Bind(h, slotted: false);
+        h.Info.LearnedSkills[CreatureRules.CreatureControlSkill] = 2;
+        h.Info.BeltItemIds = new long[] { 0, 60, 0, 0, 0, 0 };
+
+        await h.Service.EquipAsync(h.Client, new uint[] { 60, 0, 0, 0, 0, 0 }, true);
+
+        h.Info.SummonSlots.Should().OnlyContain(slot => slot == 0);
+    }
+
+    [Test]
     public void A_formed_card_is_summoned_once_and_sent_back()
     {
         var h = new Harness();

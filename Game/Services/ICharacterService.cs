@@ -136,16 +136,12 @@ public interface ICharacterService
     Task<ItemEntity> GetItemByHandleAsync(string characterName, uint itemHandle);
 
     /// <summary>
-    /// Sockets the card <paramref name="cardHandle"/> into the item worn at <paramref name="position"/>,
-    /// both resolved and written inside the database gate: a socketing judged and applied in one gate
-    /// cannot be invalidated by a packet handled in between (the card erased or dropped, the equipment
-    /// unequipped). The verdict of <paramref name="catalog"/> is applied there too, for the same reason
-    /// as <c>ArrangeInventoryAsync</c>'s own catalog. <see cref="CardSocketResult.Target"/> is
-    /// <c>null</c> when nothing is worn at that position, <see cref="CardSocketResult.Card"/> when the
-    /// handle resolves to no item of the character.
+    /// Judges and writes the belt slots in one turn of the character's gate: <paramref name="decide"/> reads the loaded
+    /// character and returns its new <c>BeltItemIds</c>, or null to change nothing. Returns the character once saved,
+    /// null when it was not found or nothing changed.
     /// </summary>
-    Task<CardSocketResult> SocketCardAsync(string characterName, ItemWearType position, uint cardHandle,
-        ICardSocketCatalog catalog);
+    Task<CharacterEntity> UpdateBeltAsync(string characterName, Func<CharacterEntity, long[]> decide) =>
+        Task.FromResult<CharacterEntity>(null);
 
     /// <summary>
     /// Writes the character's id into the bearer socket of one of its skill cards, judgement and write inside

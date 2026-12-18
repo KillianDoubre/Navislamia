@@ -36,7 +36,6 @@ public class PutonCardPacketsTests
 
         packet.Length.Should().Be(12);
         request.Position.Should().Be(2);
-        ((int)CardSocketRules.ResolveTarget(request.Position, request.ItemHandle).Slot).Should().Be(2);
         request.ItemHandle.Should().Be(0x80000123u);
     }
 
@@ -48,9 +47,7 @@ public class PutonCardPacketsTests
 
         GameActionPackets.TryReadPutonCard(packet, out var request).Should().BeTrue();
 
-        // ItemWearType.None is -1: the byte is signed and must survive as such, not as 255.
         request.Position.Should().Be(-1);
-        ((int)CardSocketRules.ResolveTarget(request.Position, 0).Slot).Should().Be(-1);
     }
 
     [Test]

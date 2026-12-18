@@ -122,8 +122,14 @@ public static class EquipmentStatRefresh
     public static void Send(GameClient client, IStatService stats, IReadOnlyList<ItemEntity> carried)
     {
         if (stats is null) return;
+        stats.RefreshEquipment(client.ConnectionInfo, carried);
+        SendStats(client, stats);
+    }
+
+    /// <summary>The same frames for a session whose equipment is already up to date.</summary>
+    public static void SendStats(GameClient client, IStatService stats)
+    {
         var info = client.ConnectionInfo;
-        stats.RefreshEquipment(info, carried);
         var result = stats.Compute(info);
         if (result.Total is null) return;
         client.Connection.Send(GameStatPackets.BuildStatInfo(info.CharacterHandle, result.Total, StatInfoType.Total));

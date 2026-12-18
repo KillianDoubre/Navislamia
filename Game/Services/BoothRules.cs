@@ -34,6 +34,8 @@ public static class BoothRules
         (ushort)GamePackets.TM_CS_PUTON_ITEM,
         (ushort)GamePackets.TM_CS_PUTON_ITEM_SET,
         (ushort)GamePackets.TM_CS_PUTOFF_ITEM,
+        (ushort)GamePackets.TM_CS_PUTON_CARD,
+        (ushort)GamePackets.TM_CS_PUTOFF_CARD,
         (ushort)GamePackets.TM_CS_BUY_ITEM,
         (ushort)GamePackets.TM_CS_SELL_ITEM,
         (ushort)GamePackets.TM_CS_DROP_ITEM,

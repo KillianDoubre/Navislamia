@@ -1,4 +1,12 @@
-# 214 — `TM_CS_PUTON_CARD` (sertir une carte dans une châsse d'équipement)
+# 214 — `TM_CS_PUTON_CARD` (poser une carte sur la ceinture)
+
+> **Mise à jour 2026-12-18 (source officielle)** : la lecture initiale ci-dessous avait été écrite
+> avant que la source officielle soit disponible et interprétait `214` comme un sertissage de pierre
+> d'âme (`CardSocketService`, désormais supprimé ; le sertissage vit sur `260` `TM_CS_SOULSTONE_CRAFT`).
+> Chez l'officiel, `TM_CS_PUTON_CARD` (214, `onPutonCard` / `StructPlayer::PutOnBelt`) pose une carte
+> de créature liée ou une carte de boss (`GROUP_EQUIPMENT_ON_BELT`) sur l'emplacement de ceinture
+> `position` (0..5), recalculant les stats (bonus de ceinture plafonnés à 30 % + 1 % par carte dès 2
+> cartes) puis renvoyant `TM_SC_BELT_SLOT_INFO` (216). Implémentation : `Game/Services/Belt/`.
 
 > Fiche d'archéologie de protocole établie par **navis-ref** le 2026-09-20, branche
 > `hermes/packet-214-puton-card`, base `master` = `ec76b218cd0bd7c6498d725f253abb8b431f0cd6`.

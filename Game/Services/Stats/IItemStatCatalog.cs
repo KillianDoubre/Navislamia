@@ -16,6 +16,9 @@ public interface IItemStatCatalog
     /// <summary><c>CLASS_SHIELD</c> (210): what <c>IsWearShield</c> asks of the shield slot.</summary>
     bool IsShield(int itemResourceId) => false;
 
+    /// <summary>The belt slots an item opens: its <c>BELT_SLOT</c> options plus its first socket, 0 to 6.</summary>
+    int GetBeltSlots(ItemEntity belt) => 0;
+
     /// <summary>The lak a worn item stores (<c>MAX_CHAOS</c>, a chaos necklace); 0 for any other item.</summary>
     int GetChaosCapacity(ItemEntity item) => 0;
 }
