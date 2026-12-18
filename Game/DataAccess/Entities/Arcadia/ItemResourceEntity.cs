@@ -61,14 +61,14 @@ public class ItemResourceEntity : Entity
     /// 
     /// Permutations: [] [123] [123, 456] [null, 123] [123, null] where last one most likely will be visible as [123] unless you explicitly set the second it to null
     /// </summary>
-    public long[]? EnhanceIds { get; set; } // = new int[2]; 
+    public long[] EnhanceIds { get; set; } // = new int[2]; 
     public decimal[,] EnhanceValues { get; set; } // = new decimal[2,4];
 
     public int StateLevel { get; set; }
     public int StateTime { get; set; }
     public int CoolTime { get; set; }
     public short CoolTimeGroup { get; set; } // Groupid of items sharing a cooldown timer could be refractored into an enum -> referr to captain or usage later on
-    public string? ScriptText { get; set; }
+    public string ScriptText { get; set; }
 
     public long? NameId { get; set; } 
     public virtual StringResourceEntity Name { get; set; }

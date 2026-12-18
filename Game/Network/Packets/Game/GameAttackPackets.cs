@@ -114,7 +114,7 @@ public static class GameAttackPackets
         return packet;
     }
 
-    public static byte[] BuildEndAttack(uint attackerHandle, uint targetHandle)
+    public static byte[] BuildEndAttack(uint attackerHandle, uint targetHandle, byte attackFlag = AttackFlagNone)
     {
         var total = HeaderSize + EventHeaderSize;
         var packet = new byte[total];
@@ -124,7 +124,7 @@ public static class GameAttackPackets
         BinaryPrimitives.WriteUInt32LittleEndian(p.Slice(7, 4), attackerHandle);
         BinaryPrimitives.WriteUInt32LittleEndian(p.Slice(11, 4), targetHandle);
         p[19] = ActionEndAttack;
-        p[20] = AttackFlagNone;
+        p[20] = attackFlag;
         p[21] = 0;
 
         WriteChecksum(packet);

@@ -17,14 +17,15 @@ public static class SkillAreaRules
     public static bool IsSupportedDamage(int effect) => effect is
         101 or 111 or 112 or 113 or 117 or 151 or 152
         or 201 or 211 or 212 or 213 or 231 or 232 or 233 or 234 or 235 or 237 or 239 or 240 or 241
-        or 261 or 262 or 263 or 267 or 271
+        or 261 or 262 or 263 or 265 or 267 or 271 or 273
+        or 511
         or 30001 or 30002 or 30004 or 30006 or 30008 or 30009 or 30011 or 30012 or 30013 or 30015 or 30016
-        or 30017 or 30018 or 30019 or 30020 or 32021 or 32251;
+        or 30017 or 30018 or 30019 or 30020 or 32021 or 32062 or 32251;
 
-    public static bool IsMagical(int effect) => effect is (>= 201 and <= 273) or 382 or 384 or 1001 or 32021 or 32062;
+    public static bool IsMagical(int effect) => effect is (>= 201 and <= 273) or 382 or 384 or 511 or 1001 or 32021 or 32062;
 
     public static bool IsArea(int effect) => effect is
-        111 or 112 or 113 or 211 or 212 or 213 or 261 or 262 or 263 or 265 or 267 or 271
+        111 or 112 or 113 or 211 or 212 or 213 or 261 or 262 or 263 or 265 or 267 or 271 or 273
         or 1001 or 30008 or 30011 or 30012 or 30013 or 30015 or 30018 or 30020;
 
     /// <summary>Several hits in one <c>ST_Fire</c>.</summary>
@@ -51,12 +52,14 @@ public static class SkillAreaRules
         267 => new((Var(f, 7) + Var(f, 8) * level) * UnitSize, Distribution: (int)Var(f, 9),
             TargetMax: (int)(Var(f, 10) + Var(f, 11) * level)),
         271 => new(Var(f, 9) * UnitSize, Distribution: (int)Var(f, 16), TargetMax: (int)Var(f, 17)),
+        273 => new(Var(f, 15) * UnitSize, Distribution: (int)Var(f, 16), TargetMax: (int)Var(f, 17)),
         1001 => new(Var(f, 2) * UnitSize, Distribution: (int)Var(f, 3), TargetMax: (int)Var(f, 4)),
         30008 or 30015 => new(Var(f, 4) * UnitSize, TargetOrigin: false, (int)Var(f, 7), Var(f, 8),
             Distribution: (int)Var(f, 5), TargetMax: (int)Var(f, 6)),
         30011 or 30012 or 30018 or 30020 => new(Var(f, 4) * UnitSize, Distribution: (int)Var(f, 5), TargetMax: (int)Var(f, 6)),
         30013 => new(Var(f, 4) * UnitSize, Var(f, 8) != 0, (int)Var(f, 7), Var(f, 10),
             Var(f, 9) != 0, (int)Var(f, 5), (int)Var(f, 6)),
+        32062 => new(f.CastRange * 2f * UnitSize),
         _ => default
     };
 

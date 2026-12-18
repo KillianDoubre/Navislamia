@@ -55,15 +55,21 @@ public class EquipmentService : IEquipmentService
         }
 
         // A spare slot (24..27) takes the item of its main twin unjudged: StructPlayer::TranslateWearPosition judges
-        // a spare item when the swap (223) brings it to the main slot, not before.
+        // a spare item when the swap (223) brings it to the main slot, not before. Twohand (99) and TwofingerRing (94)
+        // fold onto Weapon (0) and Ring (8) just like on TM_CS_PUTON_ITEM_SET (281).
         var spare = request.Position is >= (sbyte)ItemWearType.SpareWeapon and <= (sbyte)ItemWearType.SpareDecoShield;
-        if (!spare && !ItemWearRules.IsWearableSlot(request.Position))
+        ItemWearType slot;
+        if (spare)
+        {
+            slot = (ItemWearType)request.Position;
+        }
+        else if (!ItemWearRules.TryResolveSlot((ItemWearType)request.Position, out slot))
         {
             client.SendResult(EquipRequestId, (ushort)ResultCode.InvalidArgument, 0);
             return;
         }
 
-        var belt = request.Position == (sbyte)ItemWearType.Belt;
+        var belt = slot == ItemWearType.Belt;
         if (belt)
         {
             await info.BeltGate.WaitAsync();
@@ -72,7 +78,7 @@ public class EquipmentService : IEquipmentService
         try
         {
             var refusal = spare
-                ? await JudgeSpareAsync(info, request.ItemHandle, (ItemWearType)request.Position)
+                ? await JudgeSpareAsync(info, request.ItemHandle, slot)
                 : await JudgeWearAsync(info, request.ItemHandle);
             if (refusal != (ushort)ResultCode.Success)
             {
@@ -80,7 +86,7 @@ public class EquipmentService : IEquipmentService
                 return;
             }
 
-            var step = await EquipAtSlotAsync(client, info, request.ItemHandle, (ItemWearType)request.Position);
+            var step = await EquipAtSlotAsync(client, info, request.ItemHandle, slot);
             if (!step.Succeeded)
             {
                 client.SendResult(EquipRequestId, step.Code, 0);

@@ -32,9 +32,6 @@ public class WorldObject
         IsInWorld = false;
 
         prevRX = prevRY = -1;
-        isRegionChanging = false;
-
-        listIndex = activeIndex = 0;
 
         Region = null;
 
@@ -171,15 +168,11 @@ public class WorldObject
     public volatile bool IsNearClient;
 
     int prevRX, prevRY;
-    bool isRegionChanging;
     ulong lastStepTime;
 
     public WorldRegion Region;
 
     public ObjectType Type;
-
-    ulong listIndex;
-    ulong activeIndex;
 
     protected dynamic tag;
     protected WorldMoveVector mv;

@@ -39,7 +39,7 @@ public class PaidItemRepository : IPaidItemRepository
         return await VisibleRows(context, character).AsNoTracking().ToArrayAsync();
     }
 
-    public async Task<PaidItemEntity?> ResolveAsync(string characterName, uint uid)
+    public async Task<PaidItemEntity> ResolveAsync(string characterName, uint uid)
     {
         await using var context = new TelecasterContext(_options);
         var character = await CharacterOf(context, characterName);
@@ -89,7 +89,7 @@ public class PaidItemRepository : IPaidItemRepository
     }
 
     /// <summary>The character in session, resolved by name like every other repository of the depot.</summary>
-    private static Task<CharacterEntity?> CharacterOf(TelecasterContext context, string characterName)
+    private static Task<CharacterEntity> CharacterOf(TelecasterContext context, string characterName)
         => context.Characters.AsNoTracking().FirstOrDefaultAsync(c => c.CharacterName == characterName);
 
     /// <summary>

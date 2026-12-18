@@ -155,7 +155,10 @@ public static class SummonProgression
 
         // onBeforeCalculateStat: a summon walks at its own run_speed (120 + run_speed − 120).
         block.MoveSpeed = Math.Max(10f, summon.RunSpeed > 0 ? summon.RunSpeed : 120);
-        block.AttackRange = summon.AttackRange;
+        // StructCreature::CalculateStat: nAttackRange uses ATTACK_RANGE_UNIT (range * 100, default 0.5 -> 50).
+        // Raw meters (e.g. 0.2) truncate to (short)0 in TS_SC_STAT_INFO, causing the 7.3 client to skip its
+        // chase check (SStateMachine.cpp:170 `if (infoState.fRange > 0.f)`) and never walk toward its target.
+        block.AttackRange = (summon.AttackRange > 0 ? summon.AttackRange : CreatureRules.DefaultAttackRange) * 100f;
         return block;
     }
 

@@ -40,7 +40,7 @@ public class SummonResourceEntity : Entity
 	public long? CardId { get; set; }
 	public virtual ItemResourceEntity Card { get; set; }
 	
-	public long?[]? SkillIds { get; set; } // 5
+	public long?[] SkillIds { get; set; } // 5
 	public virtual ICollection<SkillResourceEntity> Skills { get; set; }
 	
 	// only 3 entities use those, but the id does not exist in the StringResource anymore

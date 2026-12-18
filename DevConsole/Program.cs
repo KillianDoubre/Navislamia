@@ -305,6 +305,8 @@ public class Program
             options.NamePrefixes = catalog.NamePrefixes;
             options.NamePostfixes = catalog.NamePostfixes;
             options.TamableMonsterNames = catalog.TamableMonsterNames;
+            options.SummonExp = catalog.SummonExp;
+            options.Enhance = catalog.Enhance;
         });
     }
 

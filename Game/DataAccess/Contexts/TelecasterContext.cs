@@ -137,7 +137,7 @@ public class TelecasterContext : SoftDeletionContext
             .WithOne(a => a.Item)
             .HasForeignKey<ItemStorageEntity>(a => a.ItemId);
         
-        modelBuilder.Entity<ItemEntity>().Property(i => i.SocketItemIds).HasMaxLength(4);
+        modelBuilder.Entity<ItemEntity>().PrimitiveCollection(i => i.SocketItemIds).HasMaxLength(4);
 
         // The counter storage is read by account (StorageRepository.StorageRows): without an index every
         // storage open and every storage move scanned the whole item table.
@@ -192,8 +192,8 @@ public class TelecasterContext : SoftDeletionContext
             .HasIndex(quest => new { quest.CharacterId, quest.Code })
             .IsUnique().HasFilter("\"DeletedOn\" IS NULL");
 
-        modelBuilder.Entity<CharacterQuestEntity>().Property(quest => quest.Value).HasMaxLength(6);
-        modelBuilder.Entity<CharacterQuestEntity>().Property(quest => quest.Status).HasMaxLength(6);
+        modelBuilder.Entity<CharacterQuestEntity>().PrimitiveCollection(quest => quest.Value).HasMaxLength(6);
+        modelBuilder.Entity<CharacterQuestEntity>().PrimitiveCollection(quest => quest.Status).HasMaxLength(6);
         modelBuilder.Entity<CharacterQuestCompletionEntity>()
             .HasIndex(quest => new { quest.CharacterId, quest.Code })
             .IsUnique();
@@ -239,12 +239,12 @@ public class TelecasterContext : SoftDeletionContext
             .WithOne(g => g.Character)
             .HasForeignKey<CharacterEntity>(c => c.PetId);
         
-        modelBuilder.Entity<CharacterEntity>().Property(c => c.Position).HasMaxLength(3);
-        modelBuilder.Entity<CharacterEntity>().Property(c => c.PreviousJobs).HasMaxLength(3);
-        modelBuilder.Entity<CharacterEntity>().Property(c => c.JobLvs).HasMaxLength(3);
-        modelBuilder.Entity<CharacterEntity>().Property(c => c.Models).HasMaxLength(5);
-        modelBuilder.Entity<CharacterEntity>().Property(c => c.BeltItemIds).HasMaxLength(6);
-        modelBuilder.Entity<CharacterEntity>().Property(c => c.SummonSlotItemIds).HasMaxLength(6);
+        modelBuilder.Entity<CharacterEntity>().PrimitiveCollection(c => c.Position).HasMaxLength(3);
+        modelBuilder.Entity<CharacterEntity>().PrimitiveCollection(c => c.PreviousJobs).HasMaxLength(3);
+        modelBuilder.Entity<CharacterEntity>().PrimitiveCollection(c => c.JobLvs).HasMaxLength(3);
+        modelBuilder.Entity<CharacterEntity>().PrimitiveCollection(c => c.Models).HasMaxLength(5);
+        modelBuilder.Entity<CharacterEntity>().PrimitiveCollection(c => c.BeltItemIds).HasMaxLength(6);
+        modelBuilder.Entity<CharacterEntity>().PrimitiveCollection(c => c.SummonSlotItemIds).HasMaxLength(6);
     }
     
     private static void ConfigureAuctions(ModelBuilder modelBuilder)
@@ -296,8 +296,8 @@ public class TelecasterContext : SoftDeletionContext
     
     private static void ConfigureSummons(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<SummonEntity>().Property(s => s.PreviousLevel).HasMaxLength(2);
-        modelBuilder.Entity<SummonEntity>().Property(s => s.PreviousSummonResourceIds).HasMaxLength(2);
+        modelBuilder.Entity<SummonEntity>().PrimitiveCollection(s => s.PreviousLevel).HasMaxLength(2);
+        modelBuilder.Entity<SummonEntity>().PrimitiveCollection(s => s.PreviousSummonResourceIds).HasMaxLength(2);
     }
     
     private static void ConfigureGuilds(ModelBuilder modelBuilder)
@@ -331,8 +331,8 @@ public class TelecasterContext : SoftDeletionContext
         modelBuilder.Entity<GuildSiegeParticipantEntity>().HasOne<GuildSiegeEntity>().WithMany().HasForeignKey(r => r.SiegeId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<GuildSiegeParticipantEntity>().HasOne<CharacterEntity>().WithMany().HasForeignKey(r => r.CharacterId).OnDelete(DeleteBehavior.Cascade);
         
-        modelBuilder.Entity<GuildEntity>().Property(g => g.PermissionNames).HasMaxLength(6);
-        modelBuilder.Entity<GuildEntity>().Property(g => g.PermissionSets).HasMaxLength(6);
+        modelBuilder.Entity<GuildEntity>().PrimitiveCollection(g => g.PermissionNames).HasMaxLength(6);
+        modelBuilder.Entity<GuildEntity>().PrimitiveCollection(g => g.PermissionSets).HasMaxLength(6);
 
         
         // usage could not be found in Captain

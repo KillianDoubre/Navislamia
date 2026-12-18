@@ -325,6 +325,8 @@ public class GameActions : IActions
             client.Connection.Send(inventoryPacket);
         }
 
+        _networkService.SkillCardService?.SendBoundSkillCards(client, handle, character.Items);
+
         // StructPlayer::Login sends the pet info of every cage: the client registers each pet, and a call only puts it
         // in the world under the same handle.
         if (_networkService.PetSummonService is { } pets)

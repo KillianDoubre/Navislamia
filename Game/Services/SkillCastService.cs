@@ -1995,6 +1995,11 @@ public partial class SkillCastService : ISkillCastService
         {
             var mapped = hits.Select(h => (h.Hit, Handle: DamageHandle(recipient, h.InstanceId)))
                 .Where(h => h.Handle != 0).Select(h => h.Hit with { TargetHandle = h.Handle }).ToArray();
+            for (var i = 0; i < mapped.Length; i++)
+            {
+                if (mapped[i].Type is SkillHitType.ChainDamage or SkillHitType.ChainMagicDamage)
+                    mapped[i] = mapped[i] with { From = i == 0 ? client.ConnectionInfo.CharacterHandle : mapped[i - 1].TargetHandle };
+            }
             var target = targetId != -1 ? DamageHandle(recipient, targetId) : request.Target;
             return GameSkillPackets.BuildSkill(request.SkillId, request.SkillLevel, client.ConnectionInfo.CharacterHandle,
                 target, request.X, request.Y, request.Z, (byte)request.Layer, type, 0, 0,

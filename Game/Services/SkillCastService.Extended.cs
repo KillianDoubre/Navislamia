@@ -339,9 +339,9 @@ public partial class SkillCastService
         var info = client.ConnectionInfo;
         var stats = _statService.Compute(info).Total;
         var baseDamage = SkillAreaRules.Damage(fields, level, stats.AttackPointRight, stats.MagicPoint);
-        var maxHops = Math.Clamp(Math.Max(1, (int)SupportVar(fields, 4)), 1, 20);
+        var maxHops = Math.Clamp(Math.Max(1, (int)(SupportVar(fields, 4) + SupportVar(fields, 5) * level)), 1, 20);
         var bounceRadius = Math.Max(SupportVar(fields, 9), 10f) * CombatRange.PlayerUnitSize;
-        var hopDecay = SupportVar(fields, 6);
+        var hopStep = SupportVar(fields, 6) + SupportVar(fields, 7) * level;
 
         DamageTarget current = primaryPlayer is not null
             ? new DamageTarget(targetId, Player: primaryPlayer)
@@ -350,13 +350,14 @@ public partial class SkillCastService
         var visited = new HashSet<long>();
         var hits = new List<(long, SkillHit)>();
         var hop = 0;
+        var fromHandle = info.CharacterHandle;
 
         while (current is not null && hop < maxHops)
         {
             visited.Add(current.Id);
             if (DamageTargetAlive(client, fields, current))
             {
-                var scale = Math.Max(0.1f, MathF.Pow(1f + hopDecay, hop));
+                var scale = Math.Max(0.1f, 1f + hop * hopStep);
                 var hopDamage = baseDamage * scale;
                 var accuracy = SkillDamageCurve.HitBonus(fields, info.CharacterLevel, current.Level);
                 var critical = SkillDamageCurve.CriticalBonus(fields, level);
@@ -372,8 +373,9 @@ public partial class SkillCastService
                         HateRules.SkillHate(fields.HateMod, fields.HateBasic, fields.HatePerSkl, level, hit.Damage));
                 SkillHitProcs(client, current.Player, current.Id, hit, fields);
                 ApplyExtendedAttackEffects(client, fields, level, hit, current.Player, current.Id, hp, now);
-                hits.Add((current.Id, new SkillHit(SkillHitType.MagicDamage, handle, hp, hit.Damage, (byte)hit.Flags,
-                    ElementalType: (byte)fields.ElementalType)));
+                hits.Add((current.Id, new SkillHit(SkillHitType.ChainMagicDamage, handle, hp, hit.Damage, (byte)hit.Flags,
+                    ElementalType: (byte)fields.ElementalType, From: fromHandle)));
+                fromHandle = handle;
             }
 
             hop++;
@@ -421,12 +423,15 @@ public partial class SkillCastService
         var decay = SupportVar(fields, 6);
         var visited = new HashSet<uint>();
         var current = anchor;
+        var fromHandle = casterSummon != 0 ? casterSummon : caster.ConnectionInfo.CharacterHandle;
 
         for (var hop = 0; hop < maxHops && current is not null; hop++)
         {
             visited.Add(current.Handle);
-            var scale = Math.Max(0.1f, MathF.Pow(1f + decay, hop));
-            hits.Add(HealSupport(caster, current, fields, level, casterMagic, casterSummon, scale));
+            var scale = Math.Max(0.1f, 1f + hop * decay);
+            var healed = HealSupport(caster, current, fields, level, casterMagic, casterSummon, scale);
+            hits.Add(healed with { Type = SkillHitType.ChainHeal, From = fromHandle });
+            fromHandle = current.Handle;
             NotifySkillHit(new Combat.CombatActor(caster, casterSummon),
                 new Combat.CombatActor(current.Owner, current.Summon?.Handle ?? 0), fields);
 

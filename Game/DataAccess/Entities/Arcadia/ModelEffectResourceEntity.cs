@@ -9,8 +9,8 @@ public class ModelEffectResourceEntity : Entity
     
     public bool LoopEffect {get;set;} // was int previously with values 0 and 1 check usage and adjust
     public int? EffectPosition {get;set;} // 0 1 or 3 -> enum? check usage and adjust
-    public string?[]? BoneNames { get; set; } // = new string[15];
-    public long?[]? BoneEffectIds { get; set; } // = new int[15];
+    public string[] BoneNames { get; set; } // = new string[15];
+    public long?[] BoneEffectIds { get; set; } // = new int[15];
     
     public virtual ICollection<EffectResourceEntity> BoneEffects { get; set; }
     public virtual ICollection<SummonResourceEntity> SummonModels { get; set; }

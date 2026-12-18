@@ -15,6 +15,10 @@ public class WorldPosition
 
     public static bool operator !=(WorldPosition lh, WorldPosition rh) => !(lh == rh);
 
+    public override bool Equals(object obj) => obj is WorldPosition other && this == other;
+
+    public override int GetHashCode() => HashCode.Combine((int)X, (int)Y, (int)Z);
+
     public WorldPosition()
     {
         X = Y = Z = 0;

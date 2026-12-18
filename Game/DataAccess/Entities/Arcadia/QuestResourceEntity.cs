@@ -190,19 +190,19 @@ public class QuestResourceEntity
     public string IsAutoQuest { get; set; }
 
     /// <summary>The accept script of the schema; never executed here — NavisLamia runs no Lua.</summary>
-    public string? ScriptStartText { get; set; }
+    public string ScriptStartText { get; set; }
 
     /// <summary>The clear script of the schema; never executed here — NavisLamia runs no Lua.</summary>
-    public string? ScriptEndText { get; set; }
+    public string ScriptEndText { get; set; }
 
     /// <summary>The drop script of the schema; never executed here — NavisLamia runs no Lua.</summary>
-    public string? ScriptDropText { get; set; }
+    public string ScriptDropText { get; set; }
 
-    public string? ShowTargetType { get; set; }
+    public string ShowTargetType { get; set; }
 
     public int? ShowTargetId { get; set; }
 
-    public string? MarkHide { get; set; }
+    public string MarkHide { get; set; }
 
     public int CoolTime { get; set; }
 

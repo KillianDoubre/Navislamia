@@ -117,6 +117,22 @@ public class SummonProgressionTests
         SummonProgression.DeathPenalty(6, Need).Should().Be((long)(480 * (0.15 / 5 + 0.0005)));
     }
 
+    [Test]
+    public void AttackRange_is_scaled_by_100_so_stat_info_never_truncates_melee_summons_to_zero()
+    {
+        Catalog().TryGetSummon(2101, out var melee).Should().BeTrue();
+        var fallback = melee! with { AttackRange = 0f };
+
+        var meleeStats = SummonProgression.Stats(melee, 1, new SummonStatContext(10));
+        meleeStats.AttackRange.Should().Be(20f);
+        SummonProgression.Stats(fallback, 1, new SummonStatContext(10)).AttackRange.Should().Be(50f);
+
+        var frame = Navislamia.Game.Network.Packets.Game.GameStatPackets.BuildStatInfo(100, meleeStats,
+            Navislamia.Game.Network.Packets.Game.StatInfoType.Total);
+        // Header (7) + handle (4) + 8 base shorts (16) + 16 attrib shorts before AttackRange (32) = offset 59
+        BinaryPrimitives.ReadInt16LittleEndian(frame.AsSpan(59, 2)).Should().Be(20);
+    }
+
     private static CreatureCatalog Catalog() => new(Options.Create(new CreatureCatalogOptions
     {
         Summons =

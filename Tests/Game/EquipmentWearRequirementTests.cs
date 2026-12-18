@@ -245,6 +245,20 @@ public class EquipmentWearRequirementTests
         A.CallTo(() => harness.Characters.GetItemByHandleAsync(Character, A<uint>._)).MustNotHaveHappened();
     }
 
+    [TestCase((sbyte)ItemWearType.Twohand, ItemWearType.Weapon)]
+    [TestCase((sbyte)ItemWearType.TwofingerRing, ItemWearType.Ring)]
+    public async Task EquipAsync_FoldsTwohandAndTwofingerRingOntoWeaponAndRingSlots(sbyte wirePosition, ItemWearType expectedSlot)
+    {
+        var harness = Build(100, Items((HeadyHandle, HeadyResource)),
+            Wear(HeadyResource, (ItemWearType)wirePosition, rank: 1));
+
+        await harness.Service.EquipAsync(harness.Client, new GameActionPackets.PutonItemRequest(wirePosition, HeadyHandle, 0));
+
+        A.CallTo(() => harness.Characters.EquipItemAsync(Character, HeadyHandle, expectedSlot))
+            .MustHaveHappenedOnceExactly();
+        SingleResult(harness).Result.Should().Be((ushort)ResultCode.AccessDenied);
+    }
+
     // ---- 281: the branch in EquipmentService.EquipSetAsync ------------------------------------
 
     [Test]

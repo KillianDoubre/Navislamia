@@ -20,6 +20,10 @@ namespace Navislamia.Game.Filer
 
         public static bool operator !=(KPoint p1, KPoint p2) => p1.X != p2.X || p1.Y != p2.Y;
 
+        public override bool Equals(object obj) => obj is KPoint other && this == other;
+
+        public override int GetHashCode() => HashCode.Combine(X, Y);
+
         public static KPoint operator +(KPoint p1, KPoint p2) => new KPoint(p1.X + p2.X, p1.Y + p2.Y);
 
         public static KPoint operator -(KPoint p1, KPoint p2) => new KPoint(p1.X - p2.X, p1.Y - p2.Y);
@@ -71,6 +75,10 @@ namespace Navislamia.Game.Filer
         public static bool operator ==(KRect k1, KRect k2) => k1.Left == k2.Left && k1.Top == k2.Top && k1.Right == k2.Right && k1.Bottom == k2.Bottom;
 
         public static bool operator !=(KRect k1, KRect k2) => k1.Left != k2.Left || k1.Top != k2.Top || k1.Right != k2.Right || k1.Bottom != k2.Bottom;
+
+        public override bool Equals(object obj) => obj is KRect other && this == other;
+
+        public override int GetHashCode() => HashCode.Combine(Left, Top, Right, Bottom);
 
         public bool IsInRect(int x, int y)
         {
@@ -125,6 +133,10 @@ namespace Navislamia.Game.Filer
         public static bool operator !=(KTripleColor r, KTripleColor r2) =>
             r.r == r2.r && r.g == r2.g && r.b == r2.b;
 
+        public override bool Equals(object obj) => obj is KTripleColor other && r == other.r && g == other.g && b == other.b;
+
+        public override int GetHashCode() => HashCode.Combine(r, g, b);
+
         public byte b, g, r;
     }
 
@@ -151,6 +163,10 @@ namespace Navislamia.Game.Filer
         public static bool operator ==(KColor c1, KColor c2) => c1._color == c2._color;
 
         public static bool operator !=(KColor c1, KColor c2) => c1._color != c2._color;
+
+        public override bool Equals(object obj) => obj is KColor other && _color == other._color;
+
+        public override int GetHashCode() => _color.GetHashCode();
 
         public static bool operator <(KColor c1, KColor c2) => c1.Color < c2.Color;
 

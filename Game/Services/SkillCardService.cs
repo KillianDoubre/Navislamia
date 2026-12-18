@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using Navislamia.Game.DataAccess.Entities.Enums;
+using Navislamia.Game.DataAccess.Entities.Telecaster;
 using Navislamia.Game.Network.Clients;
 using Navislamia.Game.Network.Packets;
 using Navislamia.Game.Network.Packets.Enums;
@@ -95,5 +98,18 @@ public class SkillCardService : ISkillCardService
         // The only success answer: the 286 whose null target says the card left its bearer. NGemity
         // sends no TS_SC_RESULT there (Messages::SendSkillCardInfo, WorldSession.cpp:1719).
         client.Connection.Send(GameCharacterPackets.BuildSkillCardInfo(request.ItemHandle, 0));
+    }
+
+    public void SendBoundSkillCards(GameClient client, uint characterHandle, IEnumerable<ItemEntity> items)
+    {
+        if (items is null || characterHandle == 0) return;
+        foreach (var item in items)
+        {
+            if (item.WearInfo != ItemWearType.None || !SkillCardBindRules.IsBound(item)) continue;
+            if (_itemGroupCatalog.TryGetGroup(item.ItemResourceId, out var group) && group == ItemGroup.Skillcard)
+            {
+                client.Connection.Send(GameCharacterPackets.BuildSkillCardInfo((uint)item.Id, characterHandle));
+            }
+        }
     }
 }

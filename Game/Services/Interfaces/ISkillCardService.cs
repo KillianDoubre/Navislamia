@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using Navislamia.Game.DataAccess.Entities.Telecaster;
 using Navislamia.Game.Network.Clients;
 using Navislamia.Game.Network.Packets.Game;
 
@@ -19,4 +21,10 @@ public interface ISkillCardService
     /// echo when it can. Nothing else is sent on success: the reference has no success result.
     /// </summary>
     Task UnbindAsync(GameClient client, GameActionPackets.UnbindSkillCardRequest request);
+
+    /// <summary>
+    /// Emits <c>TM_SC_SKILLCARD_INFO</c> (286) at login for every skill card already bound to the character
+    /// so the client shows it as equipped and sends 285 (unbind) instead of 284 (bind).
+    /// </summary>
+    void SendBoundSkillCards(GameClient client, uint characterHandle, IEnumerable<ItemEntity> items) { }
 }

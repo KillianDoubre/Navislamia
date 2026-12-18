@@ -25,7 +25,6 @@ public class Connection : IConnection
     /// <summary>0 while the connection is alive, 1 once the disconnect has been signalled.</summary>
     private int _disconnectSignaled;
 
-    internal volatile int BytesSent;
     internal volatile int BytesReceived;
 
     /// <summary>

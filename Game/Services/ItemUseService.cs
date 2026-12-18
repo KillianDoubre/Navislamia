@@ -251,7 +251,9 @@ public class ItemUseService : IItemUseService
         // NGemity erases the unit inside Player::UseItem, so the stack update (TS_SC_UPDATE_ITEM_COUNT,
         // or TS_SC_DESTROY_ITEM for the last unit) leaves before the result. A return feather is spent when its
         // spell fires instead (StructPlayer::UseItem's item code list, StructPlayer.cpp:3836-3852).
-        if (_catalog.IsConsumedOnUse((int)item.ItemResourceId) && !ReturnItems.IsSpentWhenCast((int)item.ItemResourceId))
+        if (_catalog.IsConsumedOnUse((int)item.ItemResourceId)
+            && !ReturnItems.IsSpentWhenCast((int)item.ItemResourceId)
+            && !(hasFields && HasEffect(fields, ItemEffectInstant.WarpToSpecialPosition)))
         {
             long? remaining;
             try
@@ -501,6 +503,9 @@ public class ItemUseService : IItemUseService
             {
                 case ItemEffectInstant.Recall:
                     _recall?.Offer(client, targetHandle, amount);
+                    break;
+                case ItemEffectInstant.WarpToSpecialPosition when levels is not null && i < levels.Length:
+                    _states.ReturnTo(client, (float)values[i], (float)levels[i], 0);
                     break;
                 case ItemEffectInstant.AddImmoralPoint:
                     MoralityRules.Set(client, Math.Max(0m, info.ImmoralPoint + values[i]));

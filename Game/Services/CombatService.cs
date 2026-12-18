@@ -173,9 +173,10 @@ public partial class CombatService : ICombatService
             _sessions.Remove(client);
         }
 
-        client.Connection.Send(GameAttackPackets.BuildEndAttack(session.AttackerHandle, session.TargetHandle));
+        var endFlag = Combat.AttackMechanics.AttackFlag(false, false, client.ConnectionInfo.EquippedWeapon);
+        client.Connection.Send(GameAttackPackets.BuildEndAttack(session.AttackerHandle, session.TargetHandle, endFlag));
         ObserverFrames.SendMonsterFrame(_players, client, session.TargetInstanceId,
-            (_, handle) => GameAttackPackets.BuildEndAttack(session.AttackerHandle, handle));
+            (_, handle) => GameAttackPackets.BuildEndAttack(session.AttackerHandle, handle, endFlag));
     }
 
     public void DropAggro(GameClient client)

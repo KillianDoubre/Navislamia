@@ -304,6 +304,10 @@ public class PolygonF
 
     public static bool operator !=(PolygonF lh, PolygonF rh) => !(lh == rh);
 
+    public override bool Equals(object obj) => obj is PolygonF other && this == other;
+
+    public override int GetHashCode() => HashCode.Combine(_points.Count, _isValid, _isClockWise);
+
     public bool IsIncluded(PolygonF rh)
     {
         if (!_bxArea.IsIncluded(rh._bxArea))

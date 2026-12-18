@@ -30,7 +30,7 @@ public interface IPaidItemRepository
     /// One visible row by its uid, read only. <c>null</c> covers every refusal: unknown uid, foreign
     /// account, another character's delivery, cancelled row, empty row.
     /// </summary>
-    Task<PaidItemEntity?> ResolveAsync(string characterName, uint uid);
+    Task<PaidItemEntity> ResolveAsync(string characterName, uint uid);
 
     /// <summary>
     /// Takes <paramref name="count"/> units off the line: <c>rest_item_count</c> is lowered and the

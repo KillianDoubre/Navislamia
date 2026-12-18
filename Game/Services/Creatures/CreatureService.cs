@@ -2964,12 +2964,17 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
             client.ClientTag, summonHandle, targetHandle, instanceId);
         lock (_lock)
         {
+            var lastCantAttack = _swings.TryGetValue(summonHandle, out var previous)
+                && previous.TargetInstanceId == instanceId
+                ? previous.LastCantAttackTick
+                : 0u;
             _swings[summonHandle] = new SummonSwing
             {
                 Master = client,
                 CardItemId = card.ItemId,
                 TargetInstanceId = instanceId,
-                NextSwingAt = DateTime.UtcNow
+                NextSwingAt = DateTime.UtcNow,
+                LastCantAttackTick = lastCantAttack
             };
         }
     }

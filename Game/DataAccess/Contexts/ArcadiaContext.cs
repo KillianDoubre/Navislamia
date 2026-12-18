@@ -194,15 +194,13 @@ public class ArcadiaContext : SoftDeletionContext
                 .HasCheckConstraint(
                     $"CK_{nameof(ItemResourceEntity)}_{nameof(ItemResourceEntity.BaseVar1)}_MaxSize4",
                     $"cardinality(\"{nameof(ItemResourceEntity.BaseVar1)}\") <= 4"))
-            .Property(i => i.BaseVar1)
-            .HasPrecision(12, 2);
+            .PrimitiveCollection(i => i.BaseVar1);
 
         modelBuilder.Entity<ItemResourceEntity>().ToTable(i => i
                 .HasCheckConstraint(
                     $"CK_{nameof(ItemResourceEntity)}_{nameof(ItemResourceEntity.BaseVar2)}_MaxSize4",
                     $"cardinality(\"{nameof(ItemResourceEntity.BaseVar2)}\") <= 4"))
-            .Property(i => i.BaseVar2)
-            .HasPrecision(12, 2);
+            .PrimitiveCollection(i => i.BaseVar2);
 
         modelBuilder.Entity<ItemResourceEntity>().ToTable(i => i
             .HasCheckConstraint(
@@ -213,15 +211,13 @@ public class ArcadiaContext : SoftDeletionContext
                 .HasCheckConstraint(
                     $"CK_{nameof(ItemResourceEntity)}_{nameof(ItemResourceEntity.OptVar1)}_MaxSize4",
                     $"cardinality(\"{nameof(ItemResourceEntity.OptVar1)}\") <= 4"))
-            .Property(i => i.OptVar1)
-            .HasPrecision(12, 2);
+            .PrimitiveCollection(i => i.OptVar1);
 
         modelBuilder.Entity<ItemResourceEntity>().ToTable(i => i
                 .HasCheckConstraint(
                     $"CK_{nameof(ItemResourceEntity)}_{nameof(ItemResourceEntity.OptVar2)}_MaxSize4",
                     $"cardinality(\"{nameof(ItemResourceEntity.OptVar2)}\") <= 4"))
-            .Property(i => i.OptVar2)
-            .HasPrecision(12, 2);
+            .PrimitiveCollection(i => i.OptVar2);
 
         modelBuilder.Entity<ItemResourceEntity>().ToTable(i => i
             .HasCheckConstraint(
@@ -253,8 +249,7 @@ public class ArcadiaContext : SoftDeletionContext
                 .HasCheckConstraint(
                     $"CK_{nameof(EnhanceResourceEntity)}_{nameof(EnhanceResourceEntity.Percentage)}_MaxSize25",
                     $"cardinality(\"{nameof(EnhanceResourceEntity.Percentage)}\") <= 25"))
-            .Property(enhance => enhance.Percentage)
-            .HasPrecision(10, 3);
+            .PrimitiveCollection(enhance => enhance.Percentage);
     }
 
     /// <summary>
@@ -287,7 +282,7 @@ public class ArcadiaContext : SoftDeletionContext
                 .HasCheckConstraint(
                     $"CK_{nameof(SetItemEffectResourceEntity)}_{nameof(SetItemEffectResourceEntity.BaseTypes)}_MaxSize4",
                     $"cardinality(\"{nameof(SetItemEffectResourceEntity.BaseTypes)}\") <= 4"))
-            .Property(set => set.BaseTypes);
+            .PrimitiveCollection(set => set.BaseTypes);
         
         modelBuilder.Entity<SetItemEffectResourceEntity>().ToTable(set => set
                 .HasCheckConstraint(
@@ -300,7 +295,7 @@ public class ArcadiaContext : SoftDeletionContext
                 .HasCheckConstraint(
                     $"CK_{nameof(SetItemEffectResourceEntity)}_{nameof(SetItemEffectResourceEntity.OptTypes)}_MaxSize4",
                     $"cardinality(\"{nameof(SetItemEffectResourceEntity.OptTypes)}\") <= 4"))
-            .Property(set => set.OptTypes);
+            .PrimitiveCollection(set => set.OptTypes);
         
         modelBuilder.Entity<SetItemEffectResourceEntity>().ToTable(set => set
                 .HasCheckConstraint(
@@ -377,8 +372,7 @@ public class ArcadiaContext : SoftDeletionContext
                 .HasCheckConstraint(
                     $"CK_{nameof(SkillResourceEntity)}_{nameof(SkillResourceEntity.Values)}_MaxSize20",
                     $"cardinality(\"{nameof(SkillResourceEntity.Values)}\") <= 20"))
-            .Property(s => s.Values)
-            .HasPrecision(10, 2);
+            .PrimitiveCollection(s => s.Values);
         modelBuilder.Entity<SkillResourceEntity>().Property(s => s.ProjectileSpeed).HasPrecision(10, 2);
         modelBuilder.Entity<SkillResourceEntity>().Property(s => s.ProjectileAcceleration).HasPrecision(10, 2);
     }
@@ -401,10 +395,9 @@ public class ArcadiaContext : SoftDeletionContext
             .HasCheckConstraint(
                 $"CK_{nameof(StateResourceEntity)}_{nameof(StateResourceEntity.Values)}_MaxSize20",
                 $"cardinality(\"{nameof(StateResourceEntity.Values)}\") <= 20"))
-            .Property(i => i.Values)
-            .HasPrecision(13, 3);
+            .PrimitiveCollection(i => i.Values);
         
-        modelBuilder.Entity<StateResourceEntity>().Property(i => i.DuplicateGroup).HasMaxLength(3);
+        modelBuilder.Entity<StateResourceEntity>().PrimitiveCollection(i => i.DuplicateGroup).HasMaxLength(3);
     }
 
     private static void ConfigureSummonResources(ModelBuilder modelBuilder)
@@ -413,7 +406,7 @@ public class ArcadiaContext : SoftDeletionContext
         modelBuilder.Entity<SummonResourceEntity>().Property(i => i.TargetFxSize).HasPrecision(10, 2);
         modelBuilder.Entity<SummonResourceEntity>().Property(i => i.Scale).HasPrecision(10, 2);
         modelBuilder.Entity<SummonResourceEntity>().Property(i => i.AttackRange).HasPrecision(10, 2);
-        modelBuilder.Entity<SummonResourceEntity>().Property(i => i.TargetPosition).HasPrecision(10, 2);
+        modelBuilder.Entity<SummonResourceEntity>().PrimitiveCollection(i => i.TargetPosition);
         
         modelBuilder.Entity<SummonResourceEntity>()
             .HasOne(s => s.Model)
@@ -470,8 +463,7 @@ public class ArcadiaContext : SoftDeletionContext
                     .HasCheckConstraint(
                         $"CK_{nameof(ItemEffectResourceEntity)}_{nameof(ItemEffectResourceEntity.Values)}_MaxSize20", 
                         $"cardinality(\"{nameof(ItemEffectResourceEntity.Values)}\") <= 20"))
-            .Property(i => i.Values)
-            .HasPrecision(12, 2);
+            .PrimitiveCollection(i => i.Values);
         
         modelBuilder.Entity<ItemEffectResourceEntity>()
             .HasKey(i => new { i.Id, i.OrdinalId });
