@@ -1588,6 +1588,7 @@ public class GameClient : Client
             _networkService.FriendService?.OnWorldExit(this);
             if (_networkService.GuildService is { } guilds) await guilds.OnWorldExitAsync(this);
             _networkService.DungeonRooms?.OnWorldExit(this);
+            _networkService.ChannelManager?.Leave(this);
 
             if (_networkService.QuestService is not null) await _networkService.QuestService.LeaveWorldAsync(this);
             await SaveProgressSafelyAsync("while disconnecting");
@@ -1625,6 +1626,7 @@ public class GameClient : Client
             _networkService.FriendService?.OnWorldExit(this);
             if (_networkService.GuildService is { } guilds) await guilds.OnWorldExitAsync(this);
             _networkService.DungeonRooms?.OnWorldExit(this);
+            _networkService.ChannelManager?.Leave(this);
             if (_networkService.QuestService is not null) await _networkService.QuestService.LeaveWorldAsync(this);
             await SaveProgressSafelyAsync("before returning to character selection");
             info.ClearCharacterSession();

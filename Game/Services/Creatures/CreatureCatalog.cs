@@ -32,6 +32,14 @@ public interface ICreatureCatalog
     /// <summary>The lowest form among the summons a card holds (three forms share one card), null for none.</summary>
     SummonResourceInfo FirstSummonForCard(int cardCode);
 
+    /// <summary>
+    /// The base taming code (form 1) for a summon code, resolving evolved forms back to the card's base summon so
+    /// title conditions (<c>nTamingCode</c> in 3101/3201/3301/3801/3901) match regardless of evolution stage.
+    /// </summary>
+    int TamingCodeOf(int summonId) =>
+        TryGetSummon(summonId, out var summon) && summon.CardId != 0 && FirstSummonForCard(summon.CardId) is { } first
+            ? first.Id : summonId;
+
     /// <summary><c>GameContent::GetSummonName()</c>: one prefix and one postfix, drawn at random.</summary>
     string RandomName(Func<int, int> next);
 
@@ -94,6 +102,10 @@ public sealed class CreatureCatalog : ICreatureCatalog
     public SummonResourceInfo FirstSummonForCard(int cardCode) =>
         _summons.Values.Where(s => s.CardId == cardCode && cardCode != 0).OrderBy(s => s.Form).ThenBy(s => s.Id)
             .FirstOrDefault();
+
+    public int TamingCodeOf(int summonId) =>
+        TryGetSummon(summonId, out var summon) && summon.CardId != 0 && FirstSummonForCard(summon.CardId) is { } first
+            ? first.Id : summonId;
 
     public string RandomName(Func<int, int> next)
     {

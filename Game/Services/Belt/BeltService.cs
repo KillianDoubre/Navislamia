@@ -41,9 +41,11 @@ public sealed class BeltService : IBeltService
     private readonly IItemMatchCatalog _items;
     private readonly IItemWearCatalog _wear;
     private readonly Progression.ITitleService _titles;
+    private readonly ISkillCastService _casts;
 
     public BeltService(ICharacterService characters, IStatService stats, ISkillPassiveCatalog passives,
-        IItemStatCatalog itemStats, IItemMatchCatalog items, IItemWearCatalog wear, Progression.ITitleService titles = null)
+        IItemStatCatalog itemStats, IItemMatchCatalog items, IItemWearCatalog wear,
+        Progression.ITitleService titles = null, ISkillCastService casts = null)
     {
         _characters = characters;
         _stats = stats;
@@ -52,6 +54,7 @@ public sealed class BeltService : IBeltService
         _items = items;
         _wear = wear;
         _titles = titles;
+        _casts = casts;
     }
 
     public async Task PutOnAsync(GameClient client, GameActionPackets.PutonCardRequest request)
@@ -223,9 +226,30 @@ public sealed class BeltService : IBeltService
             byId[added.ItemId] = added;
         }
 
+        var beforeSkills = BeltRules.ActiveAddedSkills(info);
+
         info.BeltItemIds = character.BeltItemIds.ToArray();
         info.BeltCards = info.BeltItemIds.Select(id => id != 0 && byId.TryGetValue(id, out var card) ? card : null).ToArray();
+
+        var afterSkills = BeltRules.ActiveAddedSkills(info);
+        if (beforeSkills.Count > 0)
+        {
+            var removedAuras = beforeSkills
+                .Where(entry => BeltRules.EffectiveSkillLevel(info, entry.SkillId) == 0)
+                .Select(entry => entry.SkillId)
+                .ToArray();
+            if (removedAuras.Length > 0)
+            {
+                _casts?.TurnOffAurasOf(client, removedAuras);
+            }
+        }
+
         EquipmentStatRefresh.Send(client, _stats, character.Items.ToArray());
+        if (!beforeSkills.SequenceEqual(afterSkills))
+        {
+            client.Connection.Send(GameCharacterPackets.BuildAddedSkillList(info.CharacterHandle, afterSkills));
+        }
+
         client.Connection.Send(GameCharacterPackets.BuildBeltSlotInfo(info.BeltItemIds));
     }
 
@@ -289,7 +313,8 @@ public sealed class BeltService : IBeltService
             MinLevel = Math.Max(ItemWearRules.RankLevelFloor(wear.Rank), wear.UseMinLevel),
             MaxLevel = wear.UseMaxLevel,
             Effects = effects.ToArray(),
-            Procs = BeltEquipmentCatalog.Procs(item.ItemResourceId)
+            Procs = BeltEquipmentCatalog.Procs(item.ItemResourceId),
+            AddedSkills = BeltEquipmentCatalog.Skills(item.ItemResourceId)
         };
     }
 

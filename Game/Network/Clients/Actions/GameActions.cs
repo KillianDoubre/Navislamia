@@ -131,9 +131,13 @@ public class GameActions : IActions
         }
 
         var position = character.Position ?? new[] { 0, 0, 0 };
+        var savedInUserLimitChannel = position.Length >= 2 && _networkService.ChannelManager is { } cm
+            && cm.GetChannelId(position[0], position[1]) is var savedCid && savedCid != 0
+            && cm.GetChannelType(savedCid) == Navislamia.Game.DataAccess.Entities.Enums.ChannelType.UserLimit;
         // Private layers belong to this process's live rooms. A saved layer after a crash cannot
-        // recreate its ownership or monsters; recover at the return point instead.
-        if (character.Layer != 0)
+        // recreate its ownership or monsters; recover at the return point instead (user-limited channels
+        // keep their position and pick a live channel layer below).
+        if (character.Layer != 0 && !savedInUserLimitChannel)
         {
             character.Layer = 0;
             position = new[] { returnPoint.X, returnPoint.Y, 0 };
@@ -161,6 +165,13 @@ public class GameActions : IActions
                 returnPoint.X, returnPoint.Y);
             position = new[] { (int)placed.X, (int)placed.Y, position[2] };
             layer = placed.Layer;
+        }
+
+        // DB_Login (ChannelManager::GetProperLayer): a character logging in inside a user-limited channel
+        // (e.g. Trainee Island 1000) takes the lowest layer under capacity.
+        if (_networkService.ChannelManager is { } channels)
+        {
+            layer = channels.PlaceAtLogin(position[0], position[1], layer);
         }
 
         var level = character.Lv > 0 ? character.Lv : 1;
@@ -354,7 +365,8 @@ public class GameActions : IActions
             client.Connection.Send(GameCharacterPackets.BuildSkillList(handle, skills));
         }
 
-        client.Connection.Send(GameCharacterPackets.BuildEmptyAddedSkillList(handle));
+        client.Connection.Send(GameCharacterPackets.BuildAddedSkillList(handle,
+            Navislamia.Game.Services.Belt.BeltRules.ActiveAddedSkills(client.ConnectionInfo)));
         client.Connection.Send(GameCharacterPackets.BuildBeltSlotInfo(character.BeltItemIds));
         _networkService.SkillCastService.Register(client);
         _networkService.SkillCastService.SynchronizeBuffs(client);
@@ -417,6 +429,7 @@ public class GameActions : IActions
         _logger.Debug("{clientTag} entered game as {name} (lv {lv}) at ({x},{y},{z})", client.ClientTag,
             character.CharacterName, enter.Level, result.X, result.Y, result.Z);
 
+        _networkService.ChannelManager?.Enter(client, info.X, info.Y, info.Layer);
         _npcSpawnService.Sync(client);
         _monsterSpawnService.Sync(client);
 

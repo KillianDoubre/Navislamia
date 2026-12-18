@@ -33,8 +33,10 @@ public class WarpService : IWarpService
         Casting.ICastInterrupts casts = null, Compete.ICompeteService compete = null,
         Creatures.ICreatureService creatures = null, Dungeons.DungeonRooms dungeons = null,
         Huntaholic.IHuntaholicEvents huntaholic = null, EventAreaTransitions areas = null,
-        IPlayerLocationService locations = null, Deathmatch.IDeathmatchEvents deathmatch = null)
+        IPlayerLocationService locations = null, Deathmatch.IDeathmatchEvents deathmatch = null,
+        Channels.IChannelManager channels = null)
     {
+        _channels = channels;
         _deathmatch = deathmatch;
         _locations = locations;
         _huntaholic = huntaholic;
@@ -57,6 +59,7 @@ public class WarpService : IWarpService
     private readonly Compete.ICompeteService _compete;
     private readonly Huntaholic.IHuntaholicEvents _huntaholic;
     private readonly Deathmatch.IDeathmatchEvents _deathmatch;
+    private readonly Channels.IChannelManager _channels;
 
     public void Warp(GameClient client, float x, float y)
         => Warp(client, x, y, client.ConnectionInfo.Layer);
@@ -87,12 +90,14 @@ public class WarpService : IWarpService
 
             LeaveEverything(client);
 
-            info.Layer = _dungeons?.OnWarp(client, x, y, layer) ?? layer;
+            var resolvedLayer = _dungeons?.OnWarp(client, x, y, layer) ?? layer;
+            info.Layer = _channels?.ResolveWarpLayer(client, x, y, resolvedLayer) ?? resolvedLayer;
             info.X = x;
             info.Y = y;
             info.DestinationX = x;
             info.DestinationY = y;
             info.MoveStartTick = ServerClock.Now;
+            _channels?.Enter(client, x, y, info.Layer);
             client.Connection.Send(GameSpawnPackets.BuildWarp(x, y, 0f, (sbyte)info.Layer));
 
             _npcSpawnService.Sync(client);

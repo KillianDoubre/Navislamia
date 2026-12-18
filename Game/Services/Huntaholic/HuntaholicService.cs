@@ -72,6 +72,7 @@ public sealed class HuntaholicService : IHuntaholicService, IHuntaholicEventList
     private readonly Random _random;
     private readonly Auction.IAuctionCatalog _names;
     private readonly IItemUseCatalog _useFlags;
+    private readonly Deathmatch.IDeathmatchEvents _deathmatch;
     private readonly System.Threading.Lock _lock = new();
     private readonly List<Room> _rooms = new();
     private readonly Dictionary<long, Room> _roomOfMonster = new();
@@ -81,10 +82,12 @@ public sealed class HuntaholicService : IHuntaholicService, IHuntaholicEventList
         ICharacterService characters, IPlayerVisibilityService players, HuntaholicEvents events = null,
         ILevelingService leveling = null, Func<uint> clock = null, Func<DateTime> localNow = null,
         Random random = null, bool runTicks = true, Props.IDynamicFieldProps dynamicProps = null,
-        IFieldPropService fieldProps = null, Auction.IAuctionCatalog names = null, IItemUseCatalog useFlags = null)
+        IFieldPropService fieldProps = null, Auction.IAuctionCatalog names = null, IItemUseCatalog useFlags = null,
+        Deathmatch.IDeathmatchEvents deathmatch = null)
     {
         _names = names;
         _useFlags = useFlags;
+        _deathmatch = deathmatch;
         _dynamicProps = dynamicProps;
         _fieldProps = fieldProps;
         _catalog = catalog;
@@ -355,6 +358,7 @@ public sealed class HuntaholicService : IHuntaholicService, IHuntaholicEventList
         ResultCode result;
         if (info.CharacterHandle == 0) result = ResultCode.NotExist;
         else if (_catalog.GetHuntaholicId(info.X, info.Y) != 0) result = ResultCode.NotActableInHuntaholic;
+        else if (_deathmatch?.IsInDeathmatch(client) == true) result = ResultCode.NotActableInDeathmatch;
         else if (instanceGameType != 0) result = ResultCode.InvalidArgument;
         else
         {
@@ -401,6 +405,7 @@ public sealed class HuntaholicService : IHuntaholicService, IHuntaholicEventList
     {
         var info = client.ConnectionInfo;
         if (_catalog.GetHuntaholicId(info.X, info.Y) != 0) return ResultCode.NotActableInHuntaholic;
+        if (_deathmatch?.IsInDeathmatch(client) == true) return ResultCode.NotActableInDeathmatch;
         if (info.PkMode || info.TurnOnPkAt != 0) return ResultCode.PKLimit;
         if (!_catalog.TryGet(huntaholicId, out var huntaholic) || huntaholic.LobbyX == 0 || huntaholic.LobbyY == 0)
             return ResultCode.NotExist;

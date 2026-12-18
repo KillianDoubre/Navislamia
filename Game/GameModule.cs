@@ -104,6 +104,7 @@ public class GameModule : IGameModule
         {
             if (DateTime.UtcNow < maxTime)
             {
+                System.Threading.Thread.Sleep(50);
                 continue;
             }
 

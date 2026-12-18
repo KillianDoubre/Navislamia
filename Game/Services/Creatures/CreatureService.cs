@@ -2460,7 +2460,7 @@ public sealed partial class CreatureService : ICreatureService, ICreatureEventLi
     /// <summary><c>m_nDoubleSummonTime</c> from the master's Technical Creature Control and creature parameter states.</summary>
     private uint DoubleSummonTime(ConnectionInfo info)
     {
-        var level = info.LearnedSkills.GetValueOrDefault(DoubleSummonRules.TechnicalCreatureControlSkill);
+        var level = Belt.BeltRules.EffectiveSkillLevel(info, DoubleSummonRules.TechnicalCreatureControlSkill);
         var var0 = _passives?.FirstVar(DoubleSummonRules.TechnicalCreatureControlSkill) ?? 0m;
         return DoubleSummonRules.DoubleSummonTime(level, var0,
             StatesWithEffect(info, DoubleSummonRules.CreatureParameterAmpEffect, 4));

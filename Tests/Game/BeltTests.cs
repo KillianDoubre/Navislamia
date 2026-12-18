@@ -3,6 +3,8 @@ using FakeItEasy;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Navislamia.Configuration.Options;
 using Navislamia.Game.DataAccess.Contexts;
 using Navislamia.Game.DataAccess.Entities.Enums;
 using Navislamia.Game.DataAccess.Entities.Telecaster;
@@ -14,8 +16,11 @@ using Navislamia.Game.Network.Packets.Enums;
 using Navislamia.Game.Network.Packets.Game;
 using Navislamia.Game.Services;
 using Navislamia.Game.Services.Belt;
+using Navislamia.Game.Services.Buffs;
 using Navislamia.Game.Services.Creatures;
+using Navislamia.Game.Services.Interfaces;
 using Navislamia.Game.Services.Progression;
+using Navislamia.Game.Services.Props;
 using Navislamia.Game.Services.Stats;
 
 namespace Tests.Game;
@@ -633,5 +638,164 @@ public class BeltTests
 
         A.CallTo(() => service.PutOnAsync(client, new GameActionPackets.PutonCardRequest(2, 50))).MustHaveHappenedOnceExactly();
         A.CallTo(() => service.PutOffAsync(client, 3)).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void All_five_boss_cards_export_their_granted_skills()
+    {
+        BeltEquipmentCatalog.Skills(307010).Should().Equal(
+            new AddedSkillEntry(3202, 1), new AddedSkillEntry(63008, 1), new AddedSkillEntry(3425, 1));
+        BeltEquipmentCatalog.Skills(307014).Should().Equal(
+            new AddedSkillEntry(2601, 2), new AddedSkillEntry(1891, 2), new AddedSkillEntry(3201, 2));
+        BeltEquipmentCatalog.Skills(307015).Should().Equal(
+            new AddedSkillEntry(3401, 1), new AddedSkillEntry(2621, 1),
+            new AddedSkillEntry(61017, 2), new AddedSkillEntry(61015, 2), new AddedSkillEntry(61016, 2));
+        BeltEquipmentCatalog.Skills(307021).Should().Equal(
+            new AddedSkillEntry(1881, 1), new AddedSkillEntry(2682, 1));
+        BeltEquipmentCatalog.Skills(307029).Should().Equal(
+            new AddedSkillEntry(50401, 2));
+    }
+
+    [Test]
+    public void BuildAddedSkillList_encodes_opcode_404_wire_format()
+    {
+        var frame = GameCharacterPackets.BuildAddedSkillList(0x12345678u, new[]
+        {
+            new AddedSkillEntry(3202, 1, false),
+            new AddedSkillEntry(50401, 2, true)
+        });
+
+        frame.Length.Should().Be(7 + 6 + 2 * 6);
+        BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(0, 4)).Should().Be((uint)frame.Length);
+        BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(4, 2)).Should().Be((ushort)GamePackets.TM_SC_ADDED_SKILL_LIST);
+        frame[6].Should().Be((byte)frame.Take(6).Sum(b => b));
+        BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(7, 4)).Should().Be(0x12345678u);
+        BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(11, 2)).Should().Be(2);
+
+        BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(13, 4)).Should().Be(3202);
+        frame[17].Should().Be(0);
+        frame[18].Should().Be(1);
+
+        BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(19, 4)).Should().Be(50401);
+        frame[23].Should().Be(1);
+        frame[24].Should().Be(2);
+    }
+
+    [Test]
+    public async Task Boss_card_with_skills_sends_404_grants_effective_levels_and_clears_on_putoff()
+    {
+        const int skillBossId = 307010; // Likirus: 3202 Lv1, 63008 Lv1, 3425 Lv1
+        var h = await Harness.New();
+        await using (var db = new TelecasterContext(h.Options))
+        {
+            db.Items.Add(new ItemEntity
+            {
+                Id = 62, CharacterId = 1, ItemResourceId = skillBossId, Amount = 1, Idx = 9,
+                WearInfo = ItemWearType.None, EtherealDurability = 590000
+            });
+            await db.SaveChangesAsync();
+        }
+
+        // Register 307010 in the harness catalogs.
+        var items = A.Fake<IItemMatchCatalog>();
+        var bossMatch = new ItemMatchFields(skillBossId, ItemGroup.EquipmentOnBelt, ItemType.Etc, 5, ItemWearType.None)
+            { Mix = new ItemMixFields(0, 0, 0, 0, 590000, 0, 0, 0, 0, 0, 0) };
+        var beltMatch = new ItemMatchFields(BeltId, ItemGroup.Belt, ItemType.Belt, 1, ItemWearType.Belt)
+            { Mix = ItemMixFields.Empty };
+        A.CallTo(() => items.TryGetFields(skillBossId, out bossMatch)).Returns(true).AssignsOutAndRefParameters(bossMatch);
+        A.CallTo(() => items.TryGetFields(BeltId, out beltMatch)).Returns(true).AssignsOutAndRefParameters(beltMatch);
+        var wear = A.Fake<IItemWearCatalog>();
+        var bossWear = new ItemWearFields(skillBossId, ItemWearType.None, 5, 0, 0,
+            ItemRaceRestriction.Deva | ItemRaceRestriction.Asura | ItemRaceRestriction.Gaia,
+            ItemJobRestriction.Fighter | ItemJobRestriction.Hunter | ItemJobRestriction.Magician | ItemJobRestriction.Summoner, 0);
+        A.CallTo(() => wear.TryGetWearFields(skillBossId, out bossWear)).Returns(true).AssignsOutAndRefParameters(bossWear);
+        var itemStats = A.Fake<IItemStatCatalog>();
+        A.CallTo(() => itemStats.GetBeltSlots(A<ItemEntity>.That.Matches(i => i.ItemResourceId == BeltId))).Returns(4);
+        var casts = A.Fake<ISkillCastService>();
+
+        var service = new BeltService(h.Characters, h.Stats, A.Fake<ISkillPassiveCatalog>(), itemStats, items, wear,
+            h.Titles, casts);
+
+        h.Info.LearnedSkills[3202] = 3;
+        h.Sent.Clear();
+
+        await service.PutOnAsync(h.Client, new GameActionPackets.PutonCardRequest(0, 62));
+
+        BeltRules.EffectiveSkillLevel(h.Info, 3202).Should().Be(4, "learned 3 + Likirus +1");
+        BeltRules.EffectiveSkillLevel(h.Info, 63008).Should().Be(1, "unlearned 0 + Likirus +1");
+        BeltRules.EffectiveSkillLevel(h.Info, 3425).Should().Be(1);
+        h.Sent.Any(frame =>
+            BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(4, 2)) == (ushort)GamePackets.TM_SC_ADDED_SKILL_LIST
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(11, 2)) == 3).Should().BeTrue();
+
+        // Exhausted or out-of-level boss card stops granting skills.
+        h.Info.CharacterLevel = 10; // below rank 5 floor (100)
+        BeltRules.EffectiveSkillLevel(h.Info, 63008).Should().Be(0);
+        BeltRules.EffectiveSkillLevel(h.Info, 3202).Should().Be(3);
+        h.Info.CharacterLevel = 100;
+
+        // Taking the card off sends an empty 404 and turns off auras of lost skills (63008 and 3425; 3202 is still learned).
+        h.Sent.Clear();
+        await service.PutOffAsync(h.Client, 0);
+
+        BeltRules.EffectiveSkillLevel(h.Info, 63008).Should().Be(0);
+        BeltRules.EffectiveSkillLevel(h.Info, 3202).Should().Be(3);
+        h.Sent.Any(frame =>
+            BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(4, 2)) == (ushort)GamePackets.TM_SC_ADDED_SKILL_LIST
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(11, 2)) == 0).Should().BeTrue();
+        A.CallTo(() => casts.TurnOffAurasOf(h.Client, A<IReadOnlyCollection<int>>.That.Matches(
+            ids => ids.Contains(63008) && ids.Contains(3425) && !ids.Contains(3202)))).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void Active_boss_card_skill_can_be_cast_and_passive_boss_skill_raises_stats()
+    {
+        const int buffSkill = 2601;
+        const int buffState = 12601;
+        var fields = new CastableBuffFields(buffSkill, SkillCastKind.Buff, buffState, 0, new decimal[20],
+            60, 0, 2, 0, 10, 0, 0, 0, 0, 0, 0, 0, EffectType: 301, Target: 1, CastRange: 20, ValidRange: 0, UseOnSelf: true);
+        var buffCatalog = A.Fake<IBuffCatalog>();
+        A.CallTo(() => buffCatalog.TryGet(buffSkill, out fields)).Returns(true).AssignsOutAndRefParameters(fields);
+        var stateCatalog = A.Fake<IStateCatalog>();
+        A.CallTo(() => stateCatalog.Exists(buffState)).Returns(true);
+        var passives = A.Fake<ISkillPassiveCatalog>();
+        A.CallTo(() => passives.Resolve(1891, 2, A<ItemType?>._, A<bool>._))
+            .Returns(new[] { new StatEffect(StatTarget.MaxHp, 500, false) });
+        var stats = new StatService(StatCatalogTestFactory.Create(), A.Fake<IItemStatCatalog>(), passives, stateCatalog);
+
+        var casts = new SkillCastService(buffCatalog, stats, stateCatalog,
+            new MonsterWorldState(A.Fake<IMonsterResourceRepository>(), Options.Create(new MonsterSpawnOptions())),
+            A.Fake<ICombatService>(), A.Fake<IFieldPropCatalog>(), A.Fake<IWarpService>(), runTicks: false);
+
+        var client = StorageTestHarness.NewGameClient(new StorageTestHarness.FrameConnection(Array.Empty<byte>()));
+        var info = StorageTestHarness.Session(client);
+        info.CharacterHandle = 1;
+        info.CharacterName = "BossUser";
+        info.CharacterLevel = 120;
+        info.CharacterJob = StatCatalogTestFactory.KnownJob;
+        info.CharacterHp = 1000;
+        info.CharacterMp = 500;
+        info.BeltSlotCount = 4;
+
+        var baseMaxHp = stats.Compute(info).Total.MaxHp;
+
+        // Without Rakhaus (307014): skill 2601 cannot be cast.
+        casts.Cast(client, new GameActionPackets.SkillRequest(buffSkill, 1, 1, 0, 0, 0, 0, 2));
+        info.ActiveBuffs.Should().BeEmpty();
+
+        // Equip Rakhaus (307014): grants 2601 Lv2 (active) and 1891 Lv2 (passive +500 MaxHP).
+        info.BeltCards = new[]
+        {
+            new BeltCard(62, true)
+            {
+                MinLevel = 100,
+                AddedSkills = BeltEquipmentCatalog.Skills(307014)
+            }
+        };
+        stats.RefreshPassives(info);
+        stats.Compute(info).Total.MaxHp.Should().BeApproximately(baseMaxHp + 500f, 0.01f);
+
+        casts.Cast(client, new GameActionPackets.SkillRequest(buffSkill, 1, 1, 0, 0, 0, 0, 2));
+        info.ActiveBuffs.Should().Contain(b => b.StateId == buffState);
     }
 }

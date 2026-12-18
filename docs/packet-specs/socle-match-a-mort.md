@@ -49,8 +49,8 @@ le voient, pas par toute l'arène.
 
 ## 4. Écarts et `NON ÉTABLI`
 
-- L'officiel retire aussi les états des invocations à l'entrée et leurs états du bit 9 à la sortie : non porté.
-- L'entrée HuntaHolic (4250 type 0) ne passe pas par ce tableau : `HuntaholicService` garde ses propres refus.
+- ~~L'officiel retire aussi les états des invocations à l'entrée et leurs états du bit 9 à la sortie~~ : porté (`SkillCastService.RemoveStatesForDeathmatchEnter` / `RemoveStatesWithTimeFlag`).
+- ~~L'entrée HuntaHolic (4250 type 0) ne refusait pas depuis le match à mort~~ : porté (`HuntaholicService.InstanceGameEnter` / `CheckLobbyEnterable` renvoient `NotActableInDeathmatch`).
+- ~~Une seule couche par zone, sans débordement~~ : porté via `ChannelManager` (débordement sur 2 couches de 64 joueurs par arène).
 - PV/PM d'entrée (`hhp`/`hmp`) en session seulement : la connexion remet les PV/PM au maximum.
-- Une seule couche par zone, sans débordement.
 - Rien n'a encore été vu avec le client 7.3.

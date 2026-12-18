@@ -916,4 +916,106 @@ public class DeathmatchTests
         casts.Cast(caster, new GameActionPackets.SkillRequest(DeathmatchRules.HealTreeSkill, 1, propHandle, DmX, DmY, 0, 0, 1));
         StorageTestHarness.Session(caster).CharacterHp.Should().Be(500);
     }
+
+    [Test]
+    public void Summon_states_are_stripped_on_deathmatch_enter_and_leave()
+    {
+        const int erasableState = 1001, keptState = 1002, quitState = 1003;
+        var states = A.Fake<IStateCatalog>();
+        A.CallTo(() => states.GetRule(erasableState))
+            .Returns(new StateRule(erasableState, Array.Empty<int>(), 0, StateTimeType.EraseOnDead, 0, Array.Empty<decimal>()));
+        A.CallTo(() => states.GetRule(keptState))
+            .Returns(new StateRule(keptState, Array.Empty<int>(), 0, StateTimeType.NotErasableOnEnterDeathmatch, 0, Array.Empty<decimal>()));
+        A.CallTo(() => states.GetRule(quitState))
+            .Returns(new StateRule(quitState, Array.Empty<int>(), 0, StateTimeType.EraseOnQuitDeathmatch, 0, Array.Empty<decimal>()));
+        A.CallTo(() => states.Resolve(A<int>._, A<int>._)).Returns(Array.Empty<StatEffect>());
+
+        var stats = A.Fake<IStatService>();
+        A.CallTo(() => stats.Compute(A<ConnectionInfo>._))
+            .Returns(new CharacterStatResult(new StatBlock { MaxHp = 2000, MaxMp = 1000 }, new StatBlock()));
+
+        var events = new DeathmatchEvents();
+        var casts = new SkillCastService(A.Fake<IBuffCatalog>(), stats, states,
+            new MonsterWorldState(A.Fake<IMonsterResourceRepository>(), Options.Create(new MonsterSpawnOptions())),
+            A.Fake<ICombatService>(), A.Fake<IFieldPropCatalog>(), A.Fake<IWarpService>(), runTicks: false, deathmatch: events);
+        _ = new DeathmatchService(NewCatalog(), A.Fake<IWarpService>(), casts, A.Fake<IPartyService>(), stats,
+            A.Fake<ICharacterService>(), A.Fake<IItemUseCatalog>(), A.Fake<IPlayerVisibilityService>(), events);
+
+        var client = NewClient(1, "Summoner", TownX, TownY);
+        var sent = SentOf(client);
+        var info = StorageTestHarness.Session(client);
+        var entry = new SummonWorldEntry
+        {
+            CardHandle = 100,
+            Code = 2101,
+            Name = "Pet",
+            Level = 10,
+            Hp = 500,
+            MaxHp = 500,
+            Mp = 300,
+            MaxMp = 300,
+            BaseStats = new StatBlock { MaxHp = 500, MaxMp = 300, MaxSp = 100 }
+        };
+        var summon = new SummonPresence(0x20000001u, entry, TownX, TownY, 0);
+        summon.ActiveBuffs.Add(new ActiveBuff(1, erasableState, 0, 1, 0, uint.MaxValue));
+        summon.ActiveBuffs.Add(new ActiveBuff(2, keptState, 0, 1, 0, uint.MaxValue));
+        info.Summons = new[] { summon };
+
+        // Enter Deathmatch: erasable summon buff disappears, NotErasableOnEnterDeathmatch stays.
+        events.BeforeWarp(client, DmX, DmY);
+        StorageTestHarness.StandAt(client, DmX, DmY);
+        events.AfterWarp(client, wasInDeathmatch: false, DmX, DmY);
+
+        summon.ActiveBuffs.Should().NotContain(b => b.StateId == erasableState);
+        summon.ActiveBuffs.Should().Contain(b => b.StateId == keptState);
+        sent.Any(frame =>
+            BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(4)) == (ushort)GamePackets.TM_SC_STATE
+            && BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(7)) == summon.Handle
+            && BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(13)) == (uint)erasableState).Should().BeTrue();
+
+        // Leave Deathmatch: EraseOnQuitDeathmatch summon buff is stripped.
+        summon.ActiveBuffs.Add(new ActiveBuff(3, quitState, 0, 1, 0, uint.MaxValue));
+        sent.Clear();
+        events.BeforeWarp(client, TownX, TownY);
+        StorageTestHarness.StandAt(client, TownX, TownY);
+        events.AfterWarp(client, wasInDeathmatch: true, TownX, TownY);
+
+        summon.ActiveBuffs.Should().NotContain(b => b.StateId == quitState);
+        summon.ActiveBuffs.Should().Contain(b => b.StateId == keptState);
+        sent.Any(frame =>
+            BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(4)) == (ushort)GamePackets.TM_SC_STATE
+            && BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(7)) == summon.Handle
+            && BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(13)) == (uint)quitState).Should().BeTrue();
+    }
+
+    [Test]
+    public void Huntaholic_entry_is_refused_from_deathmatch()
+    {
+        var dmEvents = new DeathmatchEvents();
+        _ = new DeathmatchService(NewCatalog(), A.Fake<IWarpService>(), A.Fake<ISkillCastService>(),
+            A.Fake<IPartyService>(), A.Fake<IStatService>(), A.Fake<ICharacterService>(),
+            A.Fake<IItemUseCatalog>(), A.Fake<IPlayerVisibilityService>(), dmEvents);
+
+        var huntCatalog = A.Fake<IHuntaholicCatalog>();
+        var row = new HuntaholicRow { Id = HuntaholicRules.BearRoadId, LobbyX = 1800, LobbyY = 1800 };
+        A.CallTo(() => huntCatalog.TryGet(HuntaholicRules.BearRoadId, out row))
+            .Returns(true).AssignsOutAndRefParameters(row);
+
+        var huntService = new HuntaholicService(huntCatalog, A.Fake<IPartyService>(), A.Fake<IWarpService>(),
+            new MonsterWorldState(A.Fake<IMonsterResourceRepository>(), Options.Create(new MonsterSpawnOptions())),
+            A.Fake<IMonsterSpawnService>(), A.Fake<ISkillCastService>(), A.Fake<ICharacterService>(),
+            A.Fake<IPlayerVisibilityService>(), runTicks: false, deathmatch: dmEvents);
+
+        var client = NewClient(1, "Fighter", DmX, DmY);
+        var sent = SentOf(client);
+
+        huntService.InstanceGameEnter(client, 0);
+        sent.Count(frame =>
+            BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(4)) == (ushort)GamePackets.TM_SC_RESULT
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(7)) == (ushort)GamePackets.TM_CS_INSTANCE_GAME_ENTER
+            && BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(9)) == (ushort)ResultCode.NotActableInDeathmatch).Should().Be(1);
+
+        huntService.OnCheckInstanceSkill(client, HuntaholicService.WarpSkill)
+            .Should().Be(ResultCode.NotActableInDeathmatch);
+    }
 }

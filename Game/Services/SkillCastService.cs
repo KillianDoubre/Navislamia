@@ -187,7 +187,8 @@ public partial class SkillCastService : ISkillCastService
         try
         {
             var info = client.ConnectionInfo;
-            if (!info.LearnedSkills.TryGetValue(request.SkillId, out var learned) || learned == 0)
+            var learned = Belt.BeltRules.EffectiveSkillLevel(info, request.SkillId);
+            if (learned == 0)
             {
                 SendCastFailed(client, request, ResultCode.AccessDenied);
                 return;
@@ -1005,7 +1006,7 @@ public partial class SkillCastService : ISkillCastService
                 error = ResultCode.AccessDenied;
                 return false;
             }
-            else if (!info.LearnedSkills.TryGetValue(request.SkillId, out skillLevel) || skillLevel == 0)
+            else if ((skillLevel = Belt.BeltRules.EffectiveSkillLevel(info, request.SkillId)) == 0)
             {
                 error = ResultCode.AccessDenied;
                 return false;
@@ -1454,6 +1455,12 @@ public partial class SkillCastService : ISkillCastService
             if (RemoveState(client, stateId)) removed++;
         }
 
+        foreach (var summon in info.Summons)
+        {
+            removed += RemoveSummonStates(client, summon,
+                buff => (_stateCatalog.GetRule(buff.StateId).TimeType & flag) != 0);
+        }
+
         return removed;
     }
 
@@ -1476,6 +1483,40 @@ public partial class SkillCastService : ISkillCastService
         {
             RemoveState(client, stateId);
         }
+
+        foreach (var summon in info.Summons)
+        {
+            RemoveSummonStates(client, summon,
+                buff => !buff.AuraProjection
+                    && !(buff.SkillId != 0 && summon.ActiveAuras.ContainsValue(buff.SkillId))
+                    && !Deathmatch.DeathmatchRules.IsKeptOnEnter(_stateCatalog.GetRule(buff.StateId).TimeType));
+        }
+    }
+
+    private int RemoveSummonStates(GameClient client, SummonPresence summon, Func<ActiveBuff, bool> predicate)
+    {
+        List<ActiveBuff> removed = null;
+        lock (summon.BuffLock)
+        {
+            for (var i = summon.ActiveBuffs.Count - 1; i >= 0; i--)
+            {
+                if (!predicate(summon.ActiveBuffs[i])) continue;
+                removed ??= new List<ActiveBuff>();
+                removed.Add(summon.ActiveBuffs[i]);
+                summon.ActiveBuffs.RemoveAt(i);
+            }
+        }
+
+        if (removed is null) return 0;
+
+        foreach (var state in removed)
+        {
+            SendToSelfAndWatchers(client,
+                GameSkillPackets.BuildStateRemoval(summon.Handle, state.StateHandle, (uint)state.StateId));
+        }
+
+        RefreshSupportStats(new SupportTarget(client, summon));
+        return removed.Count;
     }
 
     private ResultCode CheckInstanceGameSkill(GameClient client, int skillId)

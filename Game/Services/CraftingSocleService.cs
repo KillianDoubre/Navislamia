@@ -338,7 +338,7 @@ public class CraftingSocleService : ICraftingSocleService
 
         if (plan.CardEnhance is { } card)
         {
-            OnCreatureCardEnhanced(client, card);
+            await OnCreatureCardEnhancedAsync(client, card);
         }
 
         // CreateItem and the recycling report the last item made; the skill card its new unit; the others their plan.
@@ -366,7 +366,7 @@ public class CraftingSocleService : ICraftingSocleService
     /// <c>EnhanceCreatureCard</c> after the save: the session's card takes its new enhancement (a success reborns the
     /// summon full), and a success counts for the titles (<c>UpdateTitleConditionBySummonEnhance</c>).
     /// </summary>
-    private void OnCreatureCardEnhanced(GameClient client, CraftCardEnhance change)
+    private async Task OnCreatureCardEnhancedAsync(GameClient client, CraftCardEnhance change)
     {
         var info = client.ConnectionInfo;
         Creatures.CreatureCard card;
@@ -399,8 +399,9 @@ public class CraftingSocleService : ICraftingSocleService
 
         if (change.Succeeded && _titles is not null && card.SummonCode != 0)
         {
+            var tamingCode = _creatures?.TamingCodeOf(card.SummonCode) ?? card.SummonCode;
             var rate = _creatures is not null && _creatures.TryGetSummon(card.SummonCode, out var summon) ? summon.Rate : 0;
-            _ = _titles.RecordAsync(client, Progression.TitleEvents.SummonEnhance(card.SummonCode, rate, change.Enhance));
+            await _titles.RecordAsync(client, Progression.TitleEvents.SummonEnhance(tamingCode, rate, change.Enhance));
         }
     }
 

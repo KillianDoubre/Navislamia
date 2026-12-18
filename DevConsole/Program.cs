@@ -692,6 +692,8 @@ public class Program
             provider.GetRequiredService<Navislamia.Game.Services.Huntaholic.HuntaholicEvents>());
         services.AddSingleton<Navislamia.Game.Services.Huntaholic.IHuntaholicService,
             Navislamia.Game.Services.Huntaholic.HuntaholicService>();
+        services.AddSingleton<Navislamia.Game.Services.Channels.IChannelManager,
+            Navislamia.Game.Services.Channels.ChannelManager>();
         services.AddSingleton<Navislamia.Game.Services.Deathmatch.IDeathmatchCatalog,
             Navislamia.Game.Services.Deathmatch.DeathmatchCatalog>();
         services.AddSingleton<Navislamia.Game.Services.Deathmatch.DeathmatchEvents>();

@@ -64,6 +64,7 @@ public class NetworkService : INetworkService
     public readonly Navislamia.Game.Services.Party.IPartyService PartyService;
     public readonly Navislamia.Game.Services.Huntaholic.IHuntaholicService HuntaholicService;
     public readonly Navislamia.Game.Services.Deathmatch.IDeathmatchService DeathmatchService;
+    public readonly Navislamia.Game.Services.Channels.IChannelManager ChannelManager;
     public readonly Navislamia.Game.Services.Auction.IAuctionService AuctionService;
     public readonly IEtherealWear EtherealWear;
     public readonly Navislamia.Game.Services.Trade.IPlayerTradeService PlayerTradeService;
@@ -140,8 +141,10 @@ public class NetworkService : INetworkService
         Navislamia.Game.Services.Creatures.ICreatureFarmDepositService creatureFarmDepositService = null,
         Navislamia.Game.Services.ItemShop.IItemShopService itemShopService = null,
         SecurityNoService securityNoService = null,
-        Navislamia.Game.Services.Deathmatch.IDeathmatchService deathmatchService = null)
+        Navislamia.Game.Services.Deathmatch.IDeathmatchService deathmatchService = null,
+        Navislamia.Game.Services.Channels.IChannelManager channelManager = null)
     {
+        ChannelManager = channelManager;
         DeathmatchService = deathmatchService;
         ItemShopService = itemShopService;
         SecurityNoService = securityNoService;
@@ -214,17 +217,17 @@ public class NetworkService : INetworkService
 
     public bool IsReady()
     {
-        return AuthClient.Ready && UploadClient.Ready;
+        return AuthClient?.Ready == true && UploadClient?.Ready == true;
     }
 
     public void SendMessageToAuth(IPacket packet)
     {
-        AuthClient.SendMessage(packet);
+        AuthClient?.SendMessage(packet);
     }
 
     public void SendMessageToUpload(IPacket packet)
     {
-        UploadClient.SendMessage(packet);
+        UploadClient?.SendMessage(packet);
     }
 
     public void CreateAuthClient()

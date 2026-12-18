@@ -65,6 +65,7 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
     private readonly Random _random;
     private readonly IWorldLocationService _locations;
     private readonly DungeonRooms _dungeonRooms;
+    private readonly Channels.IChannelManager _channels;
 
     public DeathmatchService(
         IDeathmatchCatalog catalog,
@@ -79,8 +80,10 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
         IHuntaholicCatalog huntaholic = null,
         Random random = null,
         IWorldLocationService locations = null,
-        DungeonRooms dungeonRooms = null)
+        DungeonRooms dungeonRooms = null,
+        Channels.IChannelManager channels = null)
     {
+        _channels = channels;
         _locations = locations;
         _dungeonRooms = dungeonRooms;
         _catalog = catalog;
@@ -181,7 +184,7 @@ public sealed class DeathmatchService : IDeathmatchService, IDeathmatchEventList
         var entry = new ReturnPoint((int)fromX, (int)fromY);
         info.DeathmatchEntry = entry;
         _ = SaveEntrySafeAsync(info.CharacterName, entry);
-        _warp.Warp(client, spawn.X, spawn.Y, DeathmatchRules.ProperLayer(zone));
+        _warp.Warp(client, spawn.X, spawn.Y, _channels?.GetProperLayer(spawn.X, spawn.Y) ?? DeathmatchRules.ProperLayer(zone));
         return ResultCode.Success;
     }
 

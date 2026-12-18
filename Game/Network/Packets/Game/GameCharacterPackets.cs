@@ -14,6 +14,12 @@ public readonly record struct SkillListEntry(
     uint TotalCoolTimeTicks,
     uint RemainCoolTimeTicks);
 
+/// <summary>An item-granted skill entry for <c>TM_SC_ADDED_SKILL_LIST</c> (404).</summary>
+public readonly record struct AddedSkillEntry(
+    int SkillId,
+    byte Level,
+    bool RestrictedToType = false);
+
 public static class GameCharacterPackets
 {
     private const int HeaderSize = 7;
@@ -331,10 +337,33 @@ public static class GameCharacterPackets
         return packet;
     }
 
-    public static byte[] BuildEmptyAddedSkillList(uint handle)
+    public static byte[] BuildEmptyAddedSkillList(uint handle) =>
+        BuildAddedSkillList(handle, Array.Empty<AddedSkillEntry>());
+
+    /// <summary>
+    /// <c>TS_SC_ADDED_SKILL_LIST</c> (404): skills granted by worn equipment or boss cards on the belt
+    /// (<c>target</c> u32, <c>count</c> u16, then <c>count</c> × 6-byte records: <c>skill_id</c> i32,
+    /// <c>restricted_to_type</c> u8, <c>added_skill_level</c> i8).
+    /// </summary>
+    public static byte[] BuildAddedSkillList(uint handle, IReadOnlyCollection<AddedSkillEntry> skills)
     {
-        var packet = CreatePacket(GamePackets.TM_SC_ADDED_SKILL_LIST, HeaderSize + 6);
+        const int recordSize = 6;
+        var count = skills?.Count ?? 0;
+        var packet = CreatePacket(GamePackets.TM_SC_ADDED_SKILL_LIST, HeaderSize + 6 + count * recordSize);
         BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(HeaderSize, 4), handle);
+        BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(HeaderSize + 4, 2), (ushort)count);
+        if (count > 0)
+        {
+            var offset = HeaderSize + 6;
+            foreach (var skill in skills!)
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(packet.AsSpan(offset, 4), skill.SkillId);
+                packet[offset + 4] = skill.RestrictedToType ? (byte)1 : (byte)0;
+                packet[offset + 5] = skill.Level;
+                offset += recordSize;
+            }
+        }
+
         WriteChecksum(packet);
         return packet;
     }

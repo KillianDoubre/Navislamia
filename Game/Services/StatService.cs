@@ -104,7 +104,7 @@ public class StatService : IStatService
         info.SubTitleIds = SubTitlesOf(character);
         info.TitleEffects = _titles.GetEffects(character.MainTitleId, info.SubTitleIds);
         SeedHands(info, character);
-        info.PassiveEffects = ResolvePassiveEffects(character, info.EquippedWeapon);
+        info.PassiveEffects = ResolvePassiveEffects(character, info.EquippedWeapon, BeltRules.ActiveAddedSkills(info));
         RefreshBuffs(info);
     }
 
@@ -143,7 +143,7 @@ public class StatService : IStatService
 
     public void RefreshPassives(ConnectionInfo info)
     {
-        info.PassiveEffects = ResolveEffects(info.LearnedSkills, info.EquippedWeapon, info.WearsShield);
+        info.PassiveEffects = ResolveEffects(BeltRules.EffectiveSkills(info), info.EquippedWeapon, info.WearsShield);
     }
 
     public void RefreshBuffs(ConnectionInfo info)
@@ -228,20 +228,45 @@ public class StatService : IStatService
         return null;
     }
 
-    private IReadOnlyList<StatEffect> ResolvePassiveEffects(CharacterEntity character, ItemType? equippedWeapon)
+    private IReadOnlyList<StatEffect> ResolvePassiveEffects(CharacterEntity character, ItemType? equippedWeapon,
+        IReadOnlyList<Navislamia.Game.Network.Packets.Game.AddedSkillEntry> addedSkills = null)
     {
-        if (character.Skills is null)
+        var hasLearned = character.Skills is { Count: > 0 };
+        var hasAdded = addedSkills is { Count: > 0 };
+        if (!hasLearned && !hasAdded)
         {
             return Array.Empty<StatEffect>();
         }
 
-        List<StatEffect> effects = null;
-        foreach (var skill in character.Skills)
+        var wearsShield = WearsShield(character);
+        if (!hasAdded)
         {
-            Append(_passives.Resolve(skill.SkillId, skill.Level, equippedWeapon, WearsShield(character)), ref effects);
+            List<StatEffect> effects = null;
+            foreach (var skill in character.Skills!)
+            {
+                Append(_passives.Resolve(skill.SkillId, skill.Level, equippedWeapon, wearsShield), ref effects);
+            }
+
+            return (IReadOnlyList<StatEffect>)effects ?? Array.Empty<StatEffect>();
         }
 
-        return (IReadOnlyList<StatEffect>)effects ?? Array.Empty<StatEffect>();
+        var combined = new Dictionary<int, byte>((character.Skills?.Count ?? 0) + addedSkills!.Count);
+        if (hasLearned)
+        {
+            foreach (var skill in character.Skills!)
+            {
+                combined[skill.SkillId] = skill.Level;
+            }
+        }
+
+        foreach (var entry in addedSkills)
+        {
+            var learned = combined.GetValueOrDefault(entry.SkillId);
+            if (entry.RestrictedToType && learned == 0) continue;
+            combined[entry.SkillId] = (byte)Math.Min(byte.MaxValue, learned + entry.Level);
+        }
+
+        return ResolveEffects(combined, equippedWeapon, wearsShield);
     }
 
     private IReadOnlyList<StatEffect> ResolveEffects(IReadOnlyDictionary<int, byte> learnedSkills,

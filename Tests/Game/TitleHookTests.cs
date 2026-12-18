@@ -1,10 +1,14 @@
+using System.Buffers.Binary;
 using FakeItEasy;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Navislamia.Game.DataAccess.Contexts;
+using Navislamia.Game.DataAccess.Entities.Arcadia;
 using Navislamia.Game.DataAccess.Entities.Enums;
 using Navislamia.Game.DataAccess.Entities.Telecaster;
+using Navislamia.Game.DataAccess.Repositories.Interfaces;
 using Navislamia.Game.Network.Clients;
+using Navislamia.Game.Network.Packets.Enums;
 using Navislamia.Game.Services;
 using Navislamia.Game.Services.Creatures;
 using Navislamia.Game.Services.Interfaces;
@@ -34,7 +38,8 @@ public class TitleHookTests
     }
 
     private static async Task<Harness> NewHarness(TitleConditionType[] types, TitleCondition[] conditions, int[] titles,
-        IInventoryChangeFeed? feed = null, IPlayerVisibilityService? players = null, ILevelingService? leveling = null)
+        IInventoryChangeFeed? feed = null, IPlayerVisibilityService? players = null, ILevelingService? leveling = null,
+        ICreatureCatalog? creatures = null)
     {
         var options = new DbContextOptionsBuilder<TelecasterContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString(), o => o.EnableNullChecks(false)).Options;
@@ -53,7 +58,7 @@ public class TitleHookTests
         return new Harness
         {
             Options = options, Client = client,
-            Service = new TitleService(options, new CharacterGate(), catalog, stats, null, feed, players, leveling)
+            Service = new TitleService(options, new CharacterGate(), catalog, stats, creatures, feed, players, leveling)
         };
     }
 
@@ -235,6 +240,152 @@ public class TitleHookTests
 
         Belt(4001, 4001, 4001, 4001);
         (await Owned(h)).Should().Equal(71);
+    }
+
+    [Test]
+    public async Task Enhancing_an_evolved_creature_card_opens_and_forming_it_acquires_the_stager_title()
+    {
+        // Cerberus Stager (54): open by enhancing Cerberus (2801) to +1 (3201003), achieve by forming it at +1 (3101001).
+        var creatures = new CreatureCatalog(Microsoft.Extensions.Options.Options.Create(
+            new Navislamia.Configuration.Options.CreatureCatalogOptions
+            {
+                Summons =
+                {
+                    new() { Id = 2801, Name = "Cerberus", Rate = 4, Form = 1, CardId = 540036 },
+                    new() { Id = 2802, Name = "Cerberus Evo2", Rate = 4, Form = 2, CardId = 540036 }
+                }
+            }));
+        var types = new[]
+        {
+            new TitleConditionType(3201003, TitleEvents.SummonEnhanceByCode, new[] { 2801, 1, 0 }, false, true),
+            new TitleConditionType(3101001, TitleEvents.SummonEquipByCode, new[] { 2801, 1, 1 }, false, true),
+            new TitleConditionType(3202001, TitleEvents.SummonEnhanceByRate, new[] { 4, 1, 0 }, false, true)
+        };
+        var conditions = new[]
+        {
+            new TitleCondition(54, 1, 3201003, 1, false),
+            new TitleCondition(54, 1, 3101001, 1, true),
+            new TitleCondition(99, 1, 3202001, 1, false)
+        };
+        var h = await NewHarness(types, conditions, new[] { 54, 99 }, creatures: creatures);
+
+        // Enhancing an evolved Cerberus (2802) resolves its base taming code (2801) for 3201 and rate 4 for 3202.
+        var tamingCode = creatures.TamingCodeOf(2802);
+        tamingCode.Should().Be(2801);
+        await h.Service.RecordAsync(h.Client, TitleEvents.SummonEnhance(tamingCode, 4, 1));
+
+        var sheet = await h.Service.GetSheetAsync(h.Client);
+        sheet.Opened.Should().Contain(54);
+        sheet.Owned.Should().Contain(99).And.NotContain(54);
+
+        // Forming the evolved +1 Cerberus card also resolves to 2801 and satisfies 3101001.
+        lock (h.Info.SummonLock)
+        {
+            h.Info.CreatureCards[500] = new CreatureCard
+            {
+                ItemId = 500, SummonId = 1, SummonCode = 2802, Enhance = 1, Flag = ItemFlag.Summon
+            };
+            h.Info.SummonSlots = new long[] { 500 };
+        }
+
+        (await Owned(h)).Should().Contain(54);
+    }
+
+    [Test]
+    public async Task CraftingSocleService_mix_104_opens_3201_title_on_success_and_skips_on_failure()
+    {
+        var creatures = new CreatureCatalog(Microsoft.Extensions.Options.Options.Create(
+            new Navislamia.Configuration.Options.CreatureCatalogOptions
+            {
+                Summons =
+                {
+                    new() { Id = 2801, Name = "Cerberus", Rate = 4, Form = 1, CardId = 540036 },
+                    new() { Id = 2802, Name = "Cerberus Evo2", Rate = 4, Form = 2, CardId = 540036 }
+                }
+            }));
+        var types = new[] { new TitleConditionType(3201003, TitleEvents.SummonEnhanceByCode, new[] { 2801, 1, 0 }, false, true) };
+        var conditions = new[] { new TitleCondition(54, 1, 3201003, 1, false) };
+        var h = await NewHarness(types, conditions, new[] { 54 }, creatures: creatures);
+
+        var mainCard = new ItemEntity { Id = 10, ItemResourceId = 540036, Amount = 1, Enhance = 0, Flag = ItemFlag.Summon, WearInfo = ItemWearType.None };
+        var subCard = new ItemEntity { Id = 11, ItemResourceId = 540036, Amount = 1, Enhance = 0, Flag = ItemFlag.Summon, WearInfo = ItemWearType.None };
+        var catalyst = new ItemEntity { Id = 12, ItemResourceId = 990001, Amount = 1, WearInfo = ItemWearType.None };
+        lock (h.Info.SummonLock)
+        {
+            h.Info.CreatureCards[10] = new CreatureCard { ItemId = 10, SummonId = 1, SummonCode = 2802, Level = 50, Enhance = 0, Flag = ItemFlag.Summon };
+            h.Info.CreatureCards[11] = new CreatureCard { ItemId = 11, SummonId = 2, SummonCode = 2801, Level = 50, Enhance = 0, Flag = ItemFlag.Summon };
+        }
+
+        var characters = A.Fake<ICharacterService>();
+        A.CallTo(() => characters.GetItemByHandleAsync("Hooks", 10)).Returns(mainCard);
+        A.CallTo(() => characters.GetItemByHandleAsync("Hooks", 11)).Returns(subCard);
+        A.CallTo(() => characters.GetItemByHandleAsync("Hooks", 12)).Returns(catalyst);
+        A.CallTo(() => characters.ApplyMixAsync("Hooks", A<CraftPlan>._))
+            .Returns(new CraftCommitted(new[] { (11u, 0L), (12u, 0L) }, null) { Mutated = new[] { mainCard } });
+
+        var itemCatalog = A.Fake<IItemMatchCatalog>();
+        var cardFields = new ItemMatchFields(540036, ItemGroup.Summoncard, ItemType.Etc, 4, ItemWearType.None) { Mix = ItemMixFields.Empty };
+        var catFields = new ItemMatchFields(990001, ItemGroup.Etc, ItemType.Etc, 1, ItemWearType.None) { Mix = ItemMixFields.Empty };
+        A.CallTo(() => itemCatalog.TryGetFields(540036, out cardFields)).Returns(true).AssignsOutAndRefParameters(cardFields);
+        A.CallTo(() => itemCatalog.TryGetFields(990001, out catFields)).Returns(true).AssignsOutAndRefParameters(catFields);
+
+        var mixRule = new MixResourceEntity
+        {
+            Id = 1040,
+            MixType = CraftingEngine.MixEnhanceCreatureCard,
+            MixValue01 = 500,
+            SubMaterialCount = 2,
+            MainType01 = MixResourceMatcher.CheckItemId, MainValue01 = 540036,
+            Sub01Type01 = MixResourceMatcher.CheckItemId, Sub01Value01 = 540036,
+            Sub02Type01 = MixResourceMatcher.CheckItemId, Sub02Value01 = 990001
+        };
+        var mixCatalog = A.Fake<IMixResourceCatalog>();
+        A.CallTo(() => mixCatalog.Rules).Returns(new[] { mixRule });
+
+        var enhanceRow = new EnhanceResourceEntity
+        {
+            Id = 500,
+            MaxEnhance = 5,
+            FailResult = (FailResultType)1,
+            Percentage = new[] { 0.5m, 0.3m, 0.2m, 0.1m, 0.05m }
+        };
+        var enhanceCatalog = A.Fake<IEnhanceResourceCatalog>();
+        A.CallTo(() => enhanceCatalog.TryGetForServer(500, A<int>._, out enhanceRow))
+            .Returns(true).AssignsOutAndRefParameters(enhanceRow);
+
+        var mixPacket = new byte[7 + 8 + 2 * 6];
+        BinaryPrimitives.WriteUInt32LittleEndian(mixPacket.AsSpan(0, 4), (uint)mixPacket.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(mixPacket.AsSpan(4, 2), (ushort)GamePackets.TM_CS_MIX);
+        BinaryPrimitives.WriteUInt32LittleEndian(mixPacket.AsSpan(7, 4), 10u);
+        BinaryPrimitives.WriteUInt16LittleEndian(mixPacket.AsSpan(11, 2), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(mixPacket.AsSpan(13, 2), 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(mixPacket.AsSpan(15, 4), 11u);
+        BinaryPrimitives.WriteUInt16LittleEndian(mixPacket.AsSpan(19, 2), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(mixPacket.AsSpan(21, 4), 12u);
+        BinaryPrimitives.WriteUInt16LittleEndian(mixPacket.AsSpan(25, 2), 1);
+
+        // Failed roll (100% > chance) must NOT open or own the title.
+        var failingCraft = new CraftingSocleService(characters, mixCatalog, itemCatalog,
+            enhanceCatalog: enhanceCatalog, creatures: creatures, titles: h.Service)
+        {
+            Roll = (_, _) => CraftingEngine.RollScale
+        };
+        await failingCraft.HandleAsync(h.Client, (ushort)GamePackets.TM_CS_MIX, mixPacket);
+        (await h.Service.GetSheetAsync(h.Client)).Owned.Should().BeEmpty();
+
+        // Restore card in session and run with a winning roll (0 <= chance): title 54 is acquired synchronously!
+        lock (h.Info.SummonLock)
+        {
+            h.Info.CreatureCards[10] = new CreatureCard { ItemId = 10, SummonId = 1, SummonCode = 2802, Level = 50, Enhance = 0, Flag = ItemFlag.Summon };
+        }
+
+        var winningCraft = new CraftingSocleService(characters, mixCatalog, itemCatalog,
+            enhanceCatalog: enhanceCatalog, creatures: creatures, titles: h.Service)
+        {
+            Roll = (_, _) => 0
+        };
+        await winningCraft.HandleAsync(h.Client, (ushort)GamePackets.TM_CS_MIX, mixPacket);
+        (await h.Service.GetSheetAsync(h.Client)).Owned.Should().Equal(54);
     }
 
     private static async Task<IReadOnlyList<int>> Owned(Harness h) => (await h.Service.GetSheetAsync(h.Client)).Owned;

@@ -48,7 +48,8 @@ public class Client : IDisposable
                     throw new ArgumentOutOfRangeException();
             }
 
-            clientTag += $"@{Connection.RemoteIp}:{Connection.RemotePort}";
+            var conn = Connection;
+            clientTag += conn is not null ? $"@{conn.RemoteIp}:{conn.RemotePort}" : "@disconnected";
 
             return clientTag;
         }
@@ -78,7 +79,7 @@ public class Client : IDisposable
         {
             case ClientType.Auth:
             case ClientType.Upload:
-                // TODO: handle auth disconnection
+                OnServiceDisconnected();
                 break;
 
             case ClientType.Game:
@@ -94,7 +95,7 @@ public class Client : IDisposable
 
                     var logoutMsg = new Packet<TS_GA_CLIENT_LOGOUT>((ushort)AuthPackets.TS_GA_CLIENT_LOGOUT, new TS_GA_CLIENT_LOGOUT(ConnectionInfo.AccountName, (uint)ConnectionInfo.ContinuousPlayTime));
 
-                    _networkService.AuthClient.SendMessage(logoutMsg);
+                    _networkService.AuthClient?.SendMessage(logoutMsg);
 
                     Dispose();
                 }
@@ -108,11 +109,13 @@ public class Client : IDisposable
         }
     }
 
+    protected virtual void OnServiceDisconnected() { }
+
     public virtual void OnDataReceived(int bytesReceived) { }
 
     public virtual void SendMessage(IPacket msg)
     {
-        Connection.Send(msg.Data);
+        Connection?.Send(msg.Data);
     }
 
     private int _released;
@@ -127,14 +130,14 @@ public class Client : IDisposable
     /// abandoned for every player, and a monster hit by a player who left could no longer die (found by the load
     /// test). They stay; a send to the closed connection is dropped.
     /// </remarks>
-    public void Dispose()
+    public virtual void Dispose()
     {
         if (Interlocked.Exchange(ref _released, 1) != 0)
         {
             return;
         }
 
-        Connection.Disconnect();
+        Connection?.Disconnect();
     }
 
     internal bool IsDisposed => Volatile.Read(ref _released) != 0;

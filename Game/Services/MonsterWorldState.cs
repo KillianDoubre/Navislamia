@@ -121,6 +121,8 @@ public partial class MonsterWorldState
     private SpatialIndex<MonsterInstance> _index;
     private Dictionary<long, MonsterInstance> _byId;
     private readonly Dictionary<long, MonsterInstance> _scriptSpawns = new();
+    private readonly Dictionary<(int ChannelId, byte Layer), long[]> _channelLayerMonsters = new();
+    private const int DefaultChannelRespawnSeconds = 30;
     private long _nextInstanceId;
 
     public MonsterWorldState(IMonsterResourceRepository repository, IOptions<MonsterSpawnOptions> options,
@@ -213,6 +215,55 @@ public partial class MonsterWorldState
             RemoveDungeonMonsters(_scriptSpawns.Values.Where(m => m.Layer == layer
                 && (layer != 1 || (int)(m.X / 16128) == cellX && (int)(m.Y / 16128) == cellY))
                 .Select(m => m.InstanceId).ToArray());
+    }
+
+    /// <summary>
+    /// Clones layer-0 world monsters inside a <c>UserLimit</c> channel rectangle onto an overflow layer (<paramref name="layer"/> &gt; 0)
+    /// so players placed on overflow channels (e.g. Trainee Island layer 1+) have their own live monsters.
+    /// </summary>
+    public int EnsureChannelLayer(int channelId, byte layer, float minX, float minY, float maxX, float maxY)
+    {
+        if (layer == 0) return 0;
+        var index = GetIndex();
+        lock (_stateLock)
+        {
+            if (_channelLayerMonsters.ContainsKey((channelId, layer))) return 0;
+            if (_byId is null || _byId.Count == 0)
+            {
+                _channelLayerMonsters[(channelId, layer)] = Array.Empty<long>();
+                return 0;
+            }
+
+            var ids = new List<long>();
+            foreach (var template in _byId.Values)
+            {
+                if (template.Layer != 0 || template.X < minX || template.X > maxX || template.Y < minY || template.Y > maxY)
+                {
+                    continue;
+                }
+
+                var clone = template with { InstanceId = _nextInstanceId++, Layer = layer };
+                _scriptSpawns.Add(clone.InstanceId, clone);
+                _dungeonRegen[clone.InstanceId] = DefaultChannelRespawnSeconds;
+                ids.Add(clone.InstanceId);
+            }
+
+            _channelLayerMonsters[(channelId, layer)] = ids.ToArray();
+            return ids.Count;
+        }
+    }
+
+    /// <summary>Removes cloned monsters of an overflow <c>UserLimit</c> channel layer once the last player leaves it.</summary>
+    public void RemoveChannelLayer(int channelId, byte layer)
+    {
+        if (layer == 0) return;
+        lock (_stateLock)
+        {
+            if (_channelLayerMonsters.Remove((channelId, layer), out var ids) && ids.Length > 0)
+            {
+                RemoveDungeonMonsters(ids);
+            }
+        }
     }
 
     /// <summary>Script reinforcements start at the caster, spread out, and inherit its enemy.</summary>

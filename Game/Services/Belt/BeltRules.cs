@@ -4,6 +4,7 @@ using System.Linq;
 using Navislamia.Game.DataAccess.Entities.Enums;
 using Navislamia.Game.DataAccess.Entities.Telecaster;
 using Navislamia.Game.Network.Clients;
+using Navislamia.Game.Network.Packets.Game;
 using Navislamia.Game.Services.Combat;
 using Navislamia.Game.Services.Stats;
 
@@ -27,6 +28,9 @@ public sealed record BeltCard(long ItemId, bool IsBoss)
 
     /// <summary>The states a boss card puts on at a hit.</summary>
     public IReadOnlyList<StateProcTag> Procs { get; init; } = Array.Empty<StateProcTag>();
+
+    /// <summary>The skills a boss card grants while active (<c>effect_type = 3, effect_id = 203</c>).</summary>
+    public IReadOnlyList<AddedSkillEntry> AddedSkills { get; init; } = Array.Empty<AddedSkillEntry>();
 
     /// <summary>The belt effects of a creature's passives (<see cref="ISkillPassiveCatalog.ResolveBelt"/>).</summary>
     public IReadOnlyList<StatEffect> CreatureEffects { get; init; } = Array.Empty<StatEffect>();
@@ -114,5 +118,80 @@ public static class BeltRules
         var level = info.CharacterLevel;
         return info.BeltCards.Take(info.BeltSlotCount).Where(card => card is not null && (!card.IsBoss
             || !card.Exhausted && level >= card.MinLevel && (card.MaxLevel == 0 || level <= card.MaxLevel)));
+    }
+
+    /// <summary>Skills currently granted by active boss cards on the belt.</summary>
+    public static IReadOnlyList<AddedSkillEntry> ActiveAddedSkills(ConnectionInfo info)
+    {
+        List<AddedSkillEntry> result = null;
+        foreach (var card in Active(info))
+        {
+            if (card.AddedSkills.Count == 0) continue;
+            result ??= new List<AddedSkillEntry>(card.AddedSkills.Count);
+            foreach (var entry in card.AddedSkills)
+            {
+                if (entry.SkillId <= 0 || entry.Level == 0) continue;
+                var idx = result.FindIndex(existing => existing.SkillId == entry.SkillId);
+                if (idx >= 0)
+                {
+                    var prev = result[idx];
+                    result[idx] = prev with
+                    {
+                        Level = (byte)Math.Min(byte.MaxValue, prev.Level + entry.Level),
+                        RestrictedToType = prev.RestrictedToType && entry.RestrictedToType
+                    };
+                }
+                else
+                {
+                    result.Add(entry);
+                }
+            }
+        }
+
+        return (IReadOnlyList<AddedSkillEntry>)result ?? Array.Empty<AddedSkillEntry>();
+    }
+
+    /// <summary>Effective skill level of a player: learned level plus any active boss-card bonus.</summary>
+    public static byte EffectiveSkillLevel(ConnectionInfo info, int skillId)
+    {
+        var learned = info.LearnedSkills.GetValueOrDefault(skillId);
+        var bonus = 0;
+        foreach (var card in Active(info))
+        {
+            foreach (var entry in card.AddedSkills)
+            {
+                if (entry.SkillId == skillId && (!entry.RestrictedToType || learned > 0))
+                {
+                    bonus += entry.Level;
+                }
+            }
+        }
+
+        return (byte)Math.Min(byte.MaxValue, learned + bonus);
+    }
+
+    /// <summary>Learned skills combined with active boss-card granted skills (zero-allocation fast path when none).</summary>
+    public static IReadOnlyDictionary<int, byte> EffectiveSkills(ConnectionInfo info)
+    {
+        var added = ActiveAddedSkills(info);
+        if (added.Count == 0)
+        {
+            return info.LearnedSkills;
+        }
+
+        var combined = new Dictionary<int, byte>(info.LearnedSkills.Count + added.Count);
+        foreach (var (id, level) in info.LearnedSkills)
+        {
+            combined[id] = level;
+        }
+
+        foreach (var entry in added)
+        {
+            var learned = combined.GetValueOrDefault(entry.SkillId);
+            if (entry.RestrictedToType && learned == 0) continue;
+            combined[entry.SkillId] = (byte)Math.Min(byte.MaxValue, learned + entry.Level);
+        }
+
+        return combined;
     }
 }

@@ -2,15 +2,14 @@
 
 Usage: python tools/export_belt_equipment.py [<Epic 7 CSV directory>]      (tools/rdu.py writes data/epic7)
 
-A boss card carries no option of its own; its effect_id names rows of ItemEffectResource. Two kinds are read
+A boss card carries no option of its own; its effect_id names rows of ItemEffectResource. Three kinds are read
 (StructPlayer::onApplyStat, applyBeltStat and _applyEffect):
   effect_type 2, effect_id 2: up to four (option type, var1, var2) triplets, the values of an ordinary item option;
-  effect_type 3, effect_id 36-39: a state put on at a hit, the twenty values of a state trigger (StateProcs).
-effect_type 3, effect_id 203 grants skills while the card is on; nothing here models a granted skill, so those rows are
-listed on the console and left out.
+  effect_type 3, effect_id 36-39: a state put on at a hit, the twenty values of a state trigger (StateProcs);
+  effect_type 3, effect_id 203: up to six (skill_id, added_level, restricted_to_type) triplets granted while active.
 
 Writes Game/Services/Belt/belt-equipment.json (embedded):
-{"item id": {"Options": [[type, var1, var2], ...], "Procs": [{"Effect": 36, "Level": 1, "Values": [...]}]}}.
+{"item id": {"Options": [[type, var1, var2], ...], "Procs": [...], "Skills": [{"SkillId": ..., "Level": ..., "RestrictedToType": ...}]}}.
 """
 import csv
 import json
@@ -40,7 +39,7 @@ result = {}
 for item in rows('ItemResource'):
     if item['group'] != EQUIPMENT_ON_BELT or item['effect_id'] in ('', '0'):
         continue
-    card = {'Options': [], 'Procs': []}
+    card = {'Options': [], 'Procs': [], 'Skills': []}
     for row in sorted(effects.get(item['effect_id'], []), key=lambda r: int(r['ordinal_id'])):
         kind, effect = int(row['effect_type']), int(row['effect_id'])
         values = [number(row[f'value_{i}']) for i in range(20)]
@@ -52,10 +51,18 @@ for item in rows('ItemResource'):
             # A per-level value needs a level; a row without one has none, and level 1 then changes nothing.
             card['Procs'].append({'Effect': effect, 'Level': max(1, int(row['effect_level'])), 'Values': values})
         elif kind == 3 and effect == 203:
-            granted = [(values[i], values[i + 1]) for i in range(0, 18, 3) if values[i]]
-            print(f"item {item['id']}: grants the skills {granted}, not exported")
+            for i in range(0, 18, 3):
+                skill_id, level, restricted = values[i], values[i + 1], values[i + 2]
+                if skill_id and level > 0:
+                    card['Skills'].append({
+                        'SkillId': int(skill_id),
+                        'Level': int(level),
+                        'RestrictedToType': bool(restricted),
+                    })
         else:
             sys.exit(f"item {item['id']}: unknown effect {kind}/{effect}")
+    if not card['Skills']:
+        del card['Skills']
     result[item['id']] = card
 
 target = root / 'Game/Services/Belt/belt-equipment.json'

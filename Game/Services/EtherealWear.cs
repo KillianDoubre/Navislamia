@@ -122,8 +122,15 @@ public static class EquipmentStatRefresh
     public static void Send(GameClient client, IStatService stats, IReadOnlyList<ItemEntity> carried)
     {
         if (stats is null) return;
-        stats.RefreshEquipment(client.ConnectionInfo, carried);
+        var info = client.ConnectionInfo;
+        var beforeSkills = Belt.BeltRules.ActiveAddedSkills(info);
+        stats.RefreshEquipment(info, carried);
         SendStats(client, stats);
+        var afterSkills = Belt.BeltRules.ActiveAddedSkills(info);
+        if (info.CharacterHandle != 0 && !beforeSkills.SequenceEqual(afterSkills))
+        {
+            client.Connection.Send(GameCharacterPackets.BuildAddedSkillList(info.CharacterHandle, afterSkills));
+        }
     }
 
     /// <summary>The same frames for a session whose equipment is already up to date.</summary>

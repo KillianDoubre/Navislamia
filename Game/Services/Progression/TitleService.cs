@@ -137,16 +137,19 @@ public sealed class TitleService : ITitleService
     }
 
     /// <summary>The summon codes of the creature cards on the belt; belt equipment counts for no creature.</summary>
-    private static IReadOnlyCollection<int> BeltCodesOf(ConnectionInfo info)
+    private IReadOnlyCollection<int> BeltCodesOf(ConnectionInfo info)
     {
         var belt = info.BeltItemIds;
         if (belt is not { Length: > 0 }) return Array.Empty<int>();
         lock (info.SummonLock)
         {
             return belt.Where(id => id != 0 && info.CreatureCards.ContainsKey(id))
-                .Select(id => info.CreatureCards[id].SummonCode).ToArray();
+                .Select(id => TamingCodeOf(info.CreatureCards[id].SummonCode)).ToArray();
         }
     }
+
+    private int TamingCodeOf(int summonCode) =>
+        summonCode != 0 && _creatures is not null ? _creatures.TamingCodeOf(summonCode) : summonCode;
 
     public Task RecordAsync(GameClient client, Func<TitleConditionType, long?> increment) => UpdateAsync(client, counts =>
     {
@@ -162,7 +165,7 @@ public sealed class TitleService : ITitleService
         {
             if (info.CreatureCards.Count == 0) return Array.Empty<TitleEvents.Card>();
             var formed = info.SummonSlots.Where(slot => slot != 0).ToHashSet();
-            return info.CreatureCards.Values.Select(card => new TitleEvents.Card(card.SummonCode,
+            return info.CreatureCards.Values.Select(card => new TitleEvents.Card(TamingCodeOf(card.SummonCode),
                 _creatures is not null && _creatures.TryGetSummon(card.SummonCode, out var summon) ? summon.Rate : 0,
                 card.Enhance, Creatures.CreatureRules.IsBound(card.Flag), formed.Contains(card.ItemId),
                 info.RideHandle != 0 && card.SummonHandle == info.RideHandle)).ToArray();
