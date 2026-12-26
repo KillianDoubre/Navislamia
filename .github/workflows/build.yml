@@ -1,0 +1,100 @@
+name: Build Status
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [ master, stage-** ]
+  pull_request:
+    branches: [ master, stage-** ]
+
+jobs:
+  # A hung test must not hold a runner for the six hours GitHub allows.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      # Migrations, constraints and transactions are judged on the real provider: the tests marked NeedsPostgres.
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: [ "5432:5432" ]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NAVIS_POSTGRES_TEST_CONNECTION: Host=127.0.0.1;Port=5432;Username=postgres;Password=ci;Database=postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore
+      # A known vulnerability is reported and does not stop a build that has nothing to do with it.
+      - run: dotnet build --no-restore -warnaserror "-p:WarningsNotAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904"
+      - run: dotnet test Tests/Tests.csproj --no-build
+
+  tools:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Data tools
+        run: python -m unittest discover -s tools/tests -v
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [ AuthServer, DevConsole ]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg PROJECT=${{ matrix.project }} .
+
+  # The scenarios need the resources of the game, which git does not hold: the repository variable E2E_DATA_PACK gives the
+  # address of a data pack (setup pack). Without it this job is shown as skipped.
+  e2e:
+    if: vars.E2E_DATA_PACK != ''
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      # The build tools/Setup installs (tools/Setup/PostgresTools.cs): the pack is dumped by the same version.
+      POSTGRES_VERSION: 18.7.0
+      POSTGRES_SHA256: 6e054adb854dbed1f78f9933a1c65737d85a47d2446ce0e9b5f055fb3794fe5c
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: PostgreSQL, the resources and the maps
+        shell: pwsh
+        env:
+          DATA_PACK: ${{ vars.E2E_DATA_PACK }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $target = "postgresql-$env:POSTGRES_VERSION-x86_64-pc-windows-msvc"
+          $archive = "$env:RUNNER_TEMP\postgres.tar.gz"
+          Invoke-WebRequest "https://github.com/theseus-rs/postgresql-binaries/releases/download/$env:POSTGRES_VERSION/$target.tar.gz" -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:POSTGRES_SHA256) { throw 'unexpected PostgreSQL archive' }
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\postgres" | Out-Null
+          tar -xzf $archive -C "$env:RUNNER_TEMP\postgres"
+          "E2E_PG_BIN=$env:RUNNER_TEMP\postgres\$target\bin" >> $env:GITHUB_ENV
+
+          Invoke-WebRequest $env:DATA_PACK -OutFile "$env:RUNNER_TEMP\pack.zip"
+          Expand-Archive "$env:RUNNER_TEMP\pack.zip" "$env:RUNNER_TEMP\pack"
+          Copy-Item "$env:RUNNER_TEMP\pack\Maps" DevConsole\Maps -Recurse
+          "E2E_ARCADIA_DUMP=$env:RUNNER_TEMP\pack\Arcadia.dump" >> $env:GITHUB_ENV
+
+          Copy-Item DevConsole\appsettings.example.json DevConsole\appsettings.json
+          Copy-Item AuthServer\appsettings.example.json AuthServer\appsettings.json
+      - run: .\run-e2e.ps1
+        shell: pwsh
+      - name: Logs of the servers
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: data/e2e/*.log

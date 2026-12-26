@@ -1,0 +1,61 @@
+Navislamia, a server for Rappelz Epic 7.3
+Copyright (C) 2021-2026 the authors of Navislamia
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public
+License version 3, as published by the Free Software Foundation. It is distributed WITHOUT ANY WARRANTY. The full text is in
+the file LICENSE. If you run a modified version that other people use over a network, section 13 of the license asks you to
+offer them its source code.
+
+
+AUTHORS
+
+This project continues Navislamia by rzLabs (https://github.com/rzLabs/Navislamia), under the same license. Its authors keep
+the copyright of their work:
+
+  iSmokeDrow   https://github.com/iSmokeDrow   founder and main author of the original project
+  Nexitis      https://github.com/Nexitisyo
+  Aodai        https://github.com/Aodai
+  and the other contributors of that repository
+
+Version for Epic 7.3, since July 2026:
+
+  Freezeraid   https://github.com/KillianDoubre
+
+
+INCLUDED IN THIS REPOSITORY
+
+  DataCore 4.2.0, by rzLabs (https://github.com/rzLabs/DataCore)
+    In tools/Export-FieldProps/DataCore, under the GNU General Public License version 3: see the LICENSE file of that folder.
+    Only the tool Export-FieldProps is built with it. The servers do not contain it.
+
+
+WORKS THIS PROJECT RELIED ON
+
+  rzu and rzu_packet_dotnet, by glandu2 (https://github.com/glandu2)
+    Reference for the packet formats. The checksum of the packets is ported from rzu_packet_dotnet.
+
+  NGemity
+    Reference for many mechanics of the game. Some rules are ported from it; the comments of the code name them.
+
+
+LIBRARIES
+
+Downloaded when the project is built, each under its own license:
+
+  Entity Framework Core, Microsoft.Extensions, Microsoft.Data.SqlClient, TraceEvent   MIT
+  Npgsql and its Entity Framework Core provider                                       PostgreSQL License
+  Serilog and its sinks                                                               Apache License 2.0
+  Serilog.Exceptions                                                                  MIT
+  MoonSharp                                                                           BSD 3-Clause
+  NUnit, FakeItEasy (tests)                                                           MIT
+  FluentAssertions 7 (tests)                                                          Apache License 2.0
+
+
+WHAT THE LICENSE DOES NOT COVER
+
+Rappelz, its name, its texts, its maps and its data belong to their respective owners. The license of this project gives no
+right to them. This applies to the game data found in this repository and in the data pack of its releases.
+
+This repository holds no source file or script of the official server, and no file of the game client.
+
+This project is non-commercial. It is not affiliated with, endorsed by or supported by Gala Lab or any publisher of the game.

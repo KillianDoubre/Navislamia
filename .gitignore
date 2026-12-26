@@ -1,0 +1,80 @@
+# Build outputs.
+[Bb]in/
+[Oo]bj/
+publish/
+artifacts/
+*.binlog
+*.nupkg
+*.pdb
+
+# Python.
+__pycache__/
+*.pyc
+
+# Logs, test results and traces.
+[Ll]ogs/
+*.log
+*.tmp
+[Tt]est[Rr]esult*/
+*.trx
+*.coverage
+*.nettrace
+*.etlx
+BenchmarkDotNet.Artifacts/
+
+# Editor settings.
+/.idea/
+/.vscode/
+.vs/
+*.user
+*.suo
+*~
+
+# Secrets and machine settings: never commit them.
+DevConsole/appsettings.json
+AuthServer/appsettings.json
+.env
+*.pfx
+*.pubxml
+/.claude/settings.local.json
+/launch-client.ps1
+/tools/provision-navislamia/
+
+# Documentation stays local.
+/docs/*
+/op_codes.md
+/Bug Noté.md
+/CODE_OF_CONDUCT.md
+/.github/ISSUE_TEMPLATE/
+
+# Taken from the official Lua by tools/export_official_scripts.py: official code is never committed.
+/Game/Scripting/Scripts/event_area_functions.json
+/Game/Scripting/Scripts/guild_dialogs.json
+/Game/Scripting/Scripts/monster_deaths.json
+/Game/Scripting/Scripts/monster_triggers.lua
+/Game/Scripting/Scripts/npc_dialogs.json
+/Game/Scripting/Scripts/npc_pages.json
+/Game/Scripting/Scripts/quest_scripts.json
+*.rdu
+*.pdb
+
+# Source data of the importers (tools/Export-SqlServerData.ps1, tools/rdu.py): regenerate it, never commit it.
+/data/sqlserver/
+/data/epic7/
+
+# End-to-end suite (run-e2e.ps1) and load tests (tools/LoadTest/bench.py): their databases, builds and logs.
+/data/e2e/
+/data/loadtest/
+
+# State of a running server: /rate and world events, backups.
+DevConsole/rate-events.json
+DevConsole/world-events.json
+DevConsole/backups/
+DevConsole/rescue/
+
+# What setup.ps1 and setup.sh install: the SDK, PostgreSQL and its databases; and the data pack they read.
+/.runtime/
+/navislamia-data.zip
+
+# Client map files, extracted by tools/Export-FieldProps --extract-maps.
+DevConsole/Maps/

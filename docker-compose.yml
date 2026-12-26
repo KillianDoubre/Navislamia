@@ -1,0 +1,115 @@
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    ports:
+      # This machine only: nobody else has a reason to reach the database.
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: "postgres"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - navislamia
+
+  auth:
+    build:
+      context: .
+      args:
+        PROJECT: AuthServer
+    restart: unless-stopped
+    ports:
+      # The players' login. The lines of the game server, 4502 and 4616, stay inside the network below.
+      - "4601:4601"
+    volumes:
+      - ./AuthServer/appsettings.json:/app/appsettings.json:ro
+      - auth-logs:/app/Logs
+    environment:
+      Database__Host: db
+      Database__Port: 5432
+      Database__Password: "${POSTGRES_PASSWORD}"
+      # The settings name addresses of this machine, which a container does not own.
+      Client__Ip: 0.0.0.0
+      Auth__Ip: 0.0.0.0
+      Upload__Ip: 0.0.0.0
+      Auth__AllowedAddresses: 172.28.73.3
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      navislamia:
+        ipv4_address: 172.28.73.2
+
+  game:
+    build:
+      context: .
+      args:
+        PROJECT: DevConsole
+    restart: unless-stopped
+    # It saves every player before it stops.
+    stop_grace_period: 90s
+    ports:
+      - "4515:4515"
+      - "4680:4680"
+    volumes:
+      - ./DevConsole/appsettings.json:/app/appsettings.json:ro
+      # The client's extracted maps (tools/Export-FieldProps --extract-maps), which git ignores.
+      - ./DevConsole/Maps:/app/Maps:ro
+      # What the server writes and must find again: backups, running events, characters the database refused to take.
+      - game-data:/app/state
+      - game-rescue:/app/rescue
+      - game-logs:/app/Logs
+    environment:
+      Database__DataSource: db
+      Database__Port: 5432
+      Database__Password: "${POSTGRES_PASSWORD}"
+      Network__Auth__Ip: 172.28.73.2
+      Network__Upload__Ip: 172.28.73.2
+      # Network:Game:Ip of the settings is announced to the players: the address of this machine on their network.
+      Network__Game__ListenIp: 0.0.0.0
+      ItemShop__Url: "http://0.0.0.0:4680"
+      Backup__Directory: /app/state/backups
+      Rates__EventStatePath: /app/state/rate-events.json
+      GameRules__WorldEventsPath: /app/state/world-events.json
+    depends_on:
+      db:
+        condition: service_healthy
+      auth:
+        condition: service_started
+    networks:
+      navislamia:
+        ipv4_address: 172.28.73.3
+
+  pgadmin:
+    image: dpage/pgadmin4
+    restart: unless-stopped
+    profiles: ["tools"]
+    ports:
+      - "127.0.0.1:5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: "postgres@navislamia.local"
+      # pgAdmin refuses to start without one.
+      PGADMIN_DEFAULT_PASSWORD: "${PGADMIN_PASSWORD:-}"
+    networks:
+      - navislamia
+
+volumes:
+  pgdata:
+  auth-logs:
+  game-data:
+  game-rescue:
+  game-logs:
+
+networks:
+  navislamia:
+    driver: bridge
+    # Fixed, because the login server only listens to the game servers it is told the address of.
+    ipam:
+      config:
+        - subnet: 172.28.73.0/24

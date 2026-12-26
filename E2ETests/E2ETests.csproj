@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <Platforms>x64</Platforms>
+        <RootNamespace>Navislamia.E2ETests</RootNamespace>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+        <NoWarn>$(NoWarn);NUnit1032;AD0001</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="FluentAssertions" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="NUnit" />
+        <PackageReference Include="NUnit3TestAdapter" />
+        <PackageReference Include="NUnit.Analyzers" />
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AuthServer\AuthServer.csproj" />
+        <ProjectReference Include="..\Game\Game.csproj" />
+        <Compile Include="..\Tests\NeedsOfficialScriptsAttribute.cs" />
+        <ProjectReference Include="..\tools\LoadTest\LoadTest.csproj" />
+        <!-- Built with the suite, run as its own process: only its output folder is used. -->
+        <ProjectReference Include="..\DevConsole\DevConsole.csproj" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+</Project>

@@ -1,0 +1,9 @@
+<Project>
+  <!-- One target framework and language for the whole repository. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>15</LangVersion>
+    <!-- A System.Threading.Lock used as an object falls back to Monitor and loses its own lock: refused. -->
+    <WarningsAsErrors>$(WarningsAsErrors);CS9216</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

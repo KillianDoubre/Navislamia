@@ -1,0 +1,33 @@
+{
+ "Source": "7.3 client: quest titles marked version > 7.3 in db_string.rdb, instance tiles absent from data.000",
+ "Quests": [
+  3600,
+  3601,
+  3602,
+  3603,
+  3604,
+  3605,
+  3606,
+  3607,
+  3608,
+  3609
+ ],
+ "Npcs": [
+  11690,
+  11691,
+  11698,
+  11699,
+  11700
+ ],
+ "Instances": [
+  30000
+ ],
+ "Evidence": {
+  "InstanceTiles": [
+   {
+    "Id": 30000,
+    "Tile": "m006_001.nfm"
+   }
+  ]
+ }
+}

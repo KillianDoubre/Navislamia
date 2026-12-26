@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Navislamia.Game</RootNamespace>
+    <Platforms>x64</Platforms>
+    <AssemblyName>Modules.Game</AssemblyName>
+    <Features>runtime-async=on</Features>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- "Exists": taken from the official Lua and never committed, see OfficialScripts. -->
+    <EmbeddedResource Include="Scripting/Scripts/event_area_functions.json" Condition="Exists('Scripting/Scripts/event_area_functions.json')" LogicalName="Navislamia.EventAreaFunctions.json" />
+    <EmbeddedResource Include="DataAccess/Migrations/Arcadia/EventAreaResources.sql" LogicalName="Navislamia.EventAreaResources.sql" />
+    <EmbeddedResource Include="Scripting/Scripts/npc_dialogs.json" Condition="Exists('Scripting/Scripts/npc_dialogs.json')" LogicalName="Navislamia.NpcDialogs.json" />
+    <EmbeddedResource Include="Scripting/Scripts/guild_dialogs.json" Condition="Exists('Scripting/Scripts/guild_dialogs.json')" LogicalName="Navislamia.GuildDialogs.json" />
+    <EmbeddedResource Include="Scripting/Scripts/npc_pages.json" Condition="Exists('Scripting/Scripts/npc_pages.json')" LogicalName="Navislamia.NpcPages.json" />
+    <EmbeddedResource Include="Scripting/Scripts/quest_scripts.json" Condition="Exists('Scripting/Scripts/quest_scripts.json')" LogicalName="Navislamia.QuestScripts.json" />
+    <EmbeddedResource Include="Scripting/Scripts/monster_deaths.json" Condition="Exists('Scripting/Scripts/monster_deaths.json')" LogicalName="Navislamia.MonsterDeaths.json" />
+    <EmbeddedResource Include="Services/Dungeons/dungeon-resources.json" LogicalName="Navislamia.DungeonResources.json" />
+    <EmbeddedResource Include="Services/npc-client-flags.json" LogicalName="Navislamia.NpcClientFlags.json" />
+    <EmbeddedResource Include="Services/client-later-content.json" LogicalName="Navislamia.ClientLaterContent.json" />
+    <EmbeddedResource Include="Services/Stats/client-state-icons.73.json" LogicalName="Navislamia.ClientStateIcons.73.json" />
+    <EmbeddedResource Include="Services/Belt/belt-equipment.json" LogicalName="Navislamia.BeltEquipment.json" />
+    <EmbeddedResource Include="Services/Stats/item-growth.json" LogicalName="Navislamia.ItemGrowth.json" />
+    <EmbeddedResource Include="Services/Stats/skill-enchants.json" LogicalName="Navislamia.SkillEnchants.json" />
+    <EmbeddedResource Include="Services/Deathmatch/deathmatch-resources.json" LogicalName="Navislamia.DeathmatchResources.json" />
+    <EmbeddedResource Include="Services/Channels/channel-resources.json" LogicalName="Navislamia.ChannelResources.json" />
+    <EmbeddedResource Include="Services/npc-event-menus.json" LogicalName="Navislamia.NpcEventMenus.json" />
+    <EmbeddedResource Include="Services/event-monster-spawns.json" LogicalName="Navislamia.EventMonsterSpawns.json" />
+    <ProjectReference Include="..\Configuration\Configuration.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="MoonSharp" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Serilog" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Scripting/Scripts/monster_triggers.lua" Condition="Exists('Scripting/Scripts/monster_triggers.lua')" LogicalName="Navislamia.MonsterTriggers.lua" />
+    <EmbeddedResource Include="Scripting/Scripts/monster_trigger_profiles.lua" LogicalName="Navislamia.MonsterTriggerProfiles.lua" />
+    <EmbeddedResource Include="Services/Progression/progression-resources.json" LogicalName="Navislamia.ProgressionResources.json" />
+    <EmbeddedResource Include="DataAccess/Migrations/Arcadia/ClientStatesAndSkills.sql" LogicalName="Navislamia.ClientStatesAndSkills.sql" />
+    <EmbeddedResource Include="DataAccess/Migrations/Arcadia/ItemWearRestrictions.sql" LogicalName="Navislamia.ItemWearRestrictions.sql" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+.git
+.runtime
+artifacts
+data
+**/bin
+**/obj
+**/appsettings.json

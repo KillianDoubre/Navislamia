@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <!-- The game server they call is not annotated: its nulls would all be warned about. -->
+        <Nullable>annotations</Nullable>
+
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+        <!-- NUnit.Analyzers 3.10: the test fixtures keep their sessions and fakes for the fixture's life (no TearDown dispose). -->
+        <NoWarn>$(NoWarn);NUnit1032;AD0001</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="FakeItEasy" />
+        <PackageReference Include="FluentAssertions" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="NUnit" />
+        <PackageReference Include="NUnit3TestAdapter" />
+        <PackageReference Include="NUnit.Analyzers" />
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+        <PackageReference Include="coverlet.collector" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\AuthServer\AuthServer.csproj" />
+      <ProjectReference Include="..\Configuration\Configuration.csproj" />
+      <ProjectReference Include="..\DevConsole\DevConsole.csproj" />
+      <ProjectReference Include="..\Game\Game.csproj" />
+      <ProjectReference Include="..\tools\LoadTest\LoadTest.csproj" />
+      <ProjectReference Include="..\tools\Setup\Setup.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Configuration>
+  <Format>cobertura</Format>
+  <CodeCoverage>
+    <ModulePaths><Include>
+      <ModulePath>.*\\Modules\.Game\.dll$</ModulePath><ModulePath>.*\\Game\.dll$</ModulePath>
+      <ModulePath>.*\\DevConsole\.dll$</ModulePath><ModulePath>.*\\AuthServer\.dll$</ModulePath>
+    </Include></ModulePaths>
+    <EnableStaticManagedInstrumentation>False</EnableStaticManagedInstrumentation>
+    <EnableDynamicManagedInstrumentation>True</EnableDynamicManagedInstrumentation>
+    <CollectFromChildProcesses>True</CollectFromChildProcesses>
+  </CodeCoverage>
+</Configuration>
